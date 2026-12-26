@@ -20,6 +20,8 @@ After any code change, use the regression-tests skill before you commit. A commi
   `docs/api/backend-contract.md` (PDF next to it) and shows a clear "not available yet" state on 404/501.
 - **Every new piece of work goes on its own branch.** Create a custom branch from `main` first, then do all
   the work and commits there; never work on `main`.
+- **Ask before every pull request.** When work is done, ask the owner whether to open a PR for it; never
+  open one on your own.
 - **Every pull request has a description of its own**: what it changes and why, how it was tested (results,
   failures included) and what is left open. After each push to the PR's branch, update the description
   so it matches all the PR's changes; no one needs to ask for that.
