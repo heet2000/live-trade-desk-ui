@@ -1,0 +1,40 @@
+// Shared ESLint flat config for the desk's apps and packages (typed linting, React hooks).
+import js from '@eslint/js'
+import { defineConfig, globalIgnores } from 'eslint/config'
+import reactHooks from 'eslint-plugin-react-hooks'
+import { reactRefresh } from 'eslint-plugin-react-refresh'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+
+/**
+ * @param {string} dir the package folder (import.meta.dirname)
+ * @param {object[]} extra more config blocks
+ * @param {string[]} looseFiles config files that no tsconfig includes (linted with a default project)
+ */
+export function deskConfig(dir, extra = [], looseFiles = ['*.config.ts']) {
+  return defineConfig([
+    globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', '**/schema.d.ts', 'scripts']),
+    {
+      files: ['**/*.{ts,tsx}'],
+      extends: [
+        js.configs.recommended,
+        tseslint.configs.strictTypeChecked,
+        tseslint.configs.stylisticTypeChecked,
+        reactHooks.configs.flat.recommended,
+        reactRefresh.configs.vite(),
+      ],
+      languageOptions: {
+        globals: { ...globals.browser },
+        parserOptions: {
+          projectService: looseFiles.length ? { allowDefaultProject: looseFiles } : true,
+          tsconfigRootDir: dir,
+        },
+      },
+      rules: {
+        '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+        '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
+      },
+    },
+    ...extra,
+  ])
+}

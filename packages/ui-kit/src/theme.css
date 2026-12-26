@@ -1,0 +1,480 @@
+/* Desk design tokens: the "Desk theme" variables of the Figma file (docs/design). Each token has a light and a
+ * dark value in one place (light-dark()); <html data-theme> picks light or dark, and "system" follows the
+ * computer (lib/ui.ts resolves it). Components use these names only, never a raw colour. */
+:root {
+  color-scheme: dark;
+  /* surfaces */
+  --strip: light-dark(#d5dce8, #050911); /* left rail and tab strip */
+  --bg-sidebar: var(--strip);
+  --bg: light-dark(#ffffff, #0a101c);
+  --panel: light-dark(#f5f7fb, #0f1726);
+  --panel-2: light-dark(#e9eef7, #16213a);
+  --border-soft: light-dark(#e4e9f1, #172235);
+  --border: light-dark(#d2dae6, #1e2a3e);
+  --border-strong: light-dark(#b3bfd1, #2a3a55);
+  /* text */
+  --text: light-dark(#111a2b, #e6ebf2);
+  --text-2: light-dark(#36435a, #c9d3e1);
+  --muted: light-dark(#4f5b71, #8b98ad);
+  --muted-2: light-dark(#5f6b80, #6f7c92);
+  /* accent (amber): live price, focus, primary buttons */
+  --accent: light-dark(#d79a1c, #e0b455);
+  --accent-hover: light-dark(#c48a12, #eac46c);
+  --on-accent: #0a101c;
+  --act: light-dark(#8a5a00, #e0b455); /* amber as text or icon on a surface */
+  /* profit and loss */
+  --pos: light-dark(#086a43, #3ccb95);
+  --neg: light-dark(#b3222e, #f4858d);
+  --pos-bg: light-dark(#d8f3e6, #0f2a20);
+  --neg-bg: light-dark(#fde5e7, #2a1217);
+  --neg-border: light-dark(#e9a3a9, #7a2e35);
+  --on-neg: light-dark(#ffffff, #0a101c);
+  --buy-bg: var(--info-bg);
+  --buy-fg: var(--info);
+  --sell-bg: var(--panel-2);
+  --sell-fg: var(--text-2);
+  --danger: var(--neg);
+  --danger-border: var(--neg-border);
+  /* information and warnings */
+  --info: light-dark(#1d5fd0, #6ea8fe);
+  --info-bg: light-dark(#dfeaff, #13233f);
+  --blue: var(--info);
+  --warn: light-dark(#8a5a00, #f5b74e);
+  --warn-bg: light-dark(#fff1d3, #2a2210);
+  --warn-border: light-dark(#e6c378, #5c4613);
+  --ok-bg: var(--pos-bg);
+  --ok-border: light-dark(#9fd9bd, #1e3a2f);
+  --chart-grid: var(--border-soft);
+  /* layers */
+  --scrim: light-dark(rgb(17 26 43 / 0.45), rgb(5 9 17 / 0.74));
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  --font: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', Inter, ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  color: var(--text-2);
+}
+a:hover {
+  color: var(--text);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* the rupee sign is drawn in Inter: JetBrains Mono has no ₹ */
+.rs {
+  font-family: var(--font);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pos {
+  color: var(--pos);
+}
+.neg {
+  color: var(--neg);
+}
+.h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.grid-kpi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.btn,
+.btn2,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: 500;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn:active,
+.btn2:active,
+.btn-danger:active {
+  transform: translateY(1px);
+}
+.btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.btn:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+.btn2 {
+  background: var(--panel);
+  color: var(--text-2);
+}
+.btn2:hover {
+  background: var(--panel-2);
+  border-color: var(--muted);
+}
+.btn-danger {
+  border-color: var(--neg-border);
+  background: var(--neg-bg);
+  color: var(--neg);
+}
+.btn-danger:hover {
+  border-color: var(--neg);
+}
+.btn:disabled,
+.btn2:disabled,
+.btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn.lg,
+.btn2.lg,
+.btn-danger.lg {
+  min-height: 40px;
+}
+@media (pointer: coarse) {
+  .btn,
+  .btn2,
+  .btn-danger {
+    min-height: 44px;
+  }
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.buy,
+.sell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sell {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.buy {
+  background: var(--buy-bg);
+  color: var(--buy-fg);
+}
+.sell {
+  background: var(--sell-bg);
+  color: var(--sell-fg);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.data th {
+  height: 40px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  border-block: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+table.data td {
+  height: 52px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+table.data tr.selectable {
+  cursor: pointer;
+}
+table.data tr.selectable:hover td,
+table.data tr[aria-selected='true'] td {
+  background: var(--panel);
+}
+table.data tr[aria-selected='true'] td {
+  background: var(--panel-2);
+}
+table.data td.right,
+table.data th.right {
+  text-align: right;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.input {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+}
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--neg);
+}
+textarea.input {
+  padding: 10px 12px;
+  min-height: 96px;
+  resize: vertical;
+}
+.input-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.input-group .input {
+  border: 0;
+  background: transparent;
+}
+.input-group .unit {
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.seg button {
+  min-width: 48px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+}
+.seg button[aria-pressed='true'] {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--border-strong);
+  cursor: pointer;
+  flex: none;
+  transition: background 0.15s;
+}
+.switch[aria-checked='true'] {
+  background: var(--accent);
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.error {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--neg-border);
+  background: var(--neg-bg);
+  color: var(--neg);
+  font-size: 13px;
+}
+.warning {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.notice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--panel-2), var(--border), var(--panel-2));
+  background-size: 200% 100%;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* one select look everywhere: own chevron, room for it, long text ends in "…" */
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+}
