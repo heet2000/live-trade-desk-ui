@@ -20,6 +20,9 @@ After any code change, use the regression-tests skill before you commit. A commi
   `docs/api/backend-contract.md` (PDF next to it) and shows a clear "not available yet" state on 404/501.
 - **Every new piece of work goes on its own branch.** Create a custom branch from `main` first, then do all
   the work and commits there; never work on `main`.
+- **Every pull request has a description of its own**: what it changes and why, how it was tested (results,
+  failures included) and what is left open. After each push to the PR's branch, update the description
+  so it matches all the PR's changes; no one needs to ask for that.
 - Small commits with clear messages; run the tests before each commit.
 - **Every feature comes with its tests.** New or changed behaviour gets unit tests (and component, or
   Playwright tests where it applies) in the same change. A feature without tests is not done.
