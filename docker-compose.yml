@@ -1,0 +1,18 @@
+# Live Trade Desk UI: the frontend only. Start with `make up` from the repository root.
+# The backend (API, WebSocket, database, engines) runs from the Live-Trading-Dashboard repository
+# (`make up` there); this container serves the built app on http://localhost:3000 and proxies /api to it.
+name: live-trade-desk-ui
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: live-trade-desk-ui:local
+    environment:
+      # The backend as seen from inside this container: the Mac's port 8000 by default.
+      BACKEND_URL: ${BACKEND_URL:-http://host.docker.internal:8000}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports: ['127.0.0.1:${WEB_PORT:-3000}:80']
+    restart: unless-stopped

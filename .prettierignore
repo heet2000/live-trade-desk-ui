@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+.turbo
+docs
+pnpm-lock.yaml
+packages/api-client/src/schema.d.ts
+packages/strategy-spec/schema
+*.md

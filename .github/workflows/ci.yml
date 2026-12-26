@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm turbo run lint check-types
+      - name: Generated StrategySpec Zod schema is up to date
+        run: pnpm --filter @desk/strategy-spec gen:check
+      - run: pnpm turbo run test:coverage
+      - name: Coverage on changed lines (at least 80 %)
+        if: github.event_name == 'pull_request'
+        run: pipx run diff-cover apps/web/coverage/lcov.info packages/*/coverage/lcov.info --compare-branch=origin/${{ github.base_ref }} --fail-under=80
+      - run: pnpm turbo run build
+      - name: Docker image builds
+        run: docker build -f apps/web/Dockerfile -t live-trade-desk-ui:ci .
