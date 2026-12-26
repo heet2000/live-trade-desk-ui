@@ -1,0 +1,289 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+
+import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
+import { groups, inr, pnlAt, price, qty, total, tone, tradeName, trades } from './model'
+
+/** A modal dialog, labelled by its child <h2 id="lv-dlg-title">: focus starts on Cancel (or the first field), Tab stays inside, Esc or the scrim cancels. */
+export function Dialog({
+  onCancel,
+  focusField = false,
+  children,
+}: {
+  onCancel: () => void
+  focusField?: boolean
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    const el = ref.current
+    const first = focusField
+      ? el?.querySelector<HTMLElement>('input')
+      : el?.querySelector<HTMLElement>('[data-cancel]')
+    first?.focus()
+    return () => {
+      if (back?.isConnected) back.focus()
+    }
+  }, [focusField])
+  return (
+    <div
+      className="lv-scrim"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
+    >
+      <div
+        ref={ref}
+        className="lv-dlg"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lv-dlg-title"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            onCancel()
+            return
+          }
+          if (e.key !== 'Tab') return
+          const items = [
+            ...(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? []),
+          ]
+          const i = items.indexOf(document.activeElement as HTMLElement)
+          e.preventDefault()
+          items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const Row = ({
+  label,
+  value,
+  cls = '',
+  last = false,
+}: {
+  label: string
+  value: string
+  cls?: string
+  last?: boolean
+}) => (
+  <div className={`lv-dr${last ? ' t' : ''}`}>
+    <span>{label}</span>
+    <span className={`m ${cls}`}>{value}</span>
+  </div>
+)
+
+function Buttons({
+  ok,
+  onCancel,
+  onOk,
+  disabled = false,
+  busy = false,
+}: {
+  ok: string
+  onCancel: () => void
+  onOk: () => void
+  disabled?: boolean
+  busy?: boolean
+}) {
+  return (
+    <div className="lv-two">
+      <button type="button" className="btn2" data-cancel onClick={onCancel}>
+        Cancel
+      </button>
+      <button type="button" className="btn-danger" disabled={disabled || busy} onClick={onOk}>
+        {busy ? 'Sending…' : ok}
+      </button>
+    </div>
+  )
+}
+
+/** Close one trade, or part of it (stepper), at the market price. The numbers follow the live price. */
+export function CloseTradeDialog({
+  inst,
+  trade,
+  part,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  inst: LiveInstrument
+  trade: LiveTrade
+  part: boolean
+  busy: boolean
+  onCancel: () => void
+  onConfirm: (qty: number | null) => void
+}) {
+  const [q, setQ] = useState(() => (part ? Math.max(1, Math.floor(trade.qty / 2)) : trade.qty))
+  const n = part ? q : trade.qty
+  const booked = pnlAt(inst, trade, inst.last, n)
+  const title = part ? 'Close part of this trade' : 'Close this trade?'
+  return (
+    <Dialog onCancel={onCancel}>
+      <div>
+        <h2 id="lv-dlg-title">{title}</h2>
+        <p>
+          {tradeName(inst, trade)}. This {trade.side === 'buy' ? 'sells' : 'buys back'} {qty(inst, n)} of{' '}
+          {inst.name} at the market price.
+        </p>
+      </div>
+      {part && (
+        <div className="lv-dr" style={{ border: 0, height: 44 }}>
+          <span>Close now</span>
+          <span className="lv-step">
+            <button
+              type="button"
+              aria-label="Less"
+              onClick={() => {
+                setQ((v) => Math.max(1, v - 1))
+              }}
+            >
+              −
+            </button>
+            <span className="m" aria-live="polite">
+              {qty(inst, q)}
+            </span>
+            <button
+              type="button"
+              aria-label="More"
+              onClick={() => {
+                setQ((v) => Math.min(trade.qty - 1, v + 1))
+              }}
+            >
+              +
+            </button>
+          </span>
+        </div>
+      )}
+      <div>
+        <Row label="Live price" value={price(inst.last, inst.priceDecimals)} />
+        <Row
+          label={part ? 'Stays open' : 'Trades left open'}
+          value={part ? qty(inst, trade.qty - q) : String(inst.trades.length - 1)}
+        />
+        <Row label="You book about" value={inr(booked)} cls={tone(booked)} last />
+      </div>
+      <Buttons
+        ok={part ? `Close ${qty(inst, q)}` : 'Close trade'}
+        busy={busy}
+        onCancel={onCancel}
+        onOk={() => {
+          onConfirm(part ? q : null)
+        }}
+      />
+    </Dialog>
+  )
+}
+
+const names = (list: string[]) =>
+  list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1] ?? ''}` : (list[0] ?? '')
+
+/** Close every trade of one tab; other tabs are not touched. Can pause those strategies for today. */
+export function CloseAllDialog({
+  inst,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  inst: LiveInstrument
+  busy: boolean
+  onCancel: () => void
+  onConfirm: (pause: boolean) => void
+}) {
+  const [pause, setPause] = useState(false)
+  const n = inst.trades.length
+  const gs = groups(inst.trades)
+  const title = n > 1 ? `Close all ${String(n)} ${inst.name} trades?` : `Close the ${inst.name} trade?`
+  const sum = total(inst)
+  return (
+    <Dialog onCancel={onCancel}>
+      <div>
+        <h2 id="lv-dlg-title">{title}</h2>
+        <p>
+          {n > 1 ? `All ${String(n)} go` : 'It goes'} out as market orders{n > 1 ? ' together' : ''}. Trades
+          in your other tabs are not touched.
+        </p>
+      </div>
+      <div>
+        {gs.map(([g, list]) => {
+          const v = total(inst, list)
+          return <Row key={g} label={`${g}, ${trades(list.length)}`} value={inr(v)} cls={tone(v)} />
+        })}
+        <Row label="You book about" value={inr(sum)} cls={tone(sum)} last />
+      </div>
+      <label className="lv-ck">
+        <input
+          type="checkbox"
+          checked={pause}
+          onChange={(e) => {
+            setPause(e.target.checked)
+          }}
+        />
+        Also pause {names(gs.map(([g]) => g))} for today
+      </label>
+      <Buttons
+        ok={`Close ${trades(n)}`}
+        busy={busy}
+        onCancel={onCancel}
+        onOk={() => {
+          onConfirm(pause)
+        }}
+      />
+    </Dialog>
+  )
+}
+
+/** Kill switch: closes every trade in every tab and pauses every strategy for today. Type STOP. */
+export function StopEverythingDialog({
+  count,
+  booked,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  count: number
+  booked: number
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const [text, setText] = useState('')
+  const ok = text.trim() === 'STOP'
+  return (
+    <Dialog onCancel={onCancel} focusField>
+      <div>
+        <h2 id="lv-dlg-title">Stop everything?</h2>
+        <p>Closes all {trades(count)} in every tab at market price and pauses every strategy for today.</p>
+      </div>
+      <div>
+        <Row label="You book about" value={inr(booked)} cls={tone(booked)} last />
+      </div>
+      <div className="lv-fd">
+        <label htmlFor="lv-kill">Type STOP to confirm</label>
+        <input
+          id="lv-kill"
+          autoComplete="off"
+          autoCapitalize="characters"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && ok && !busy) onConfirm()
+          }}
+        />
+      </div>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+      <Buttons ok="Stop everything" disabled={!ok} busy={busy} onCancel={onCancel} onOk={onConfirm} />
+    </Dialog>
+  )
+}

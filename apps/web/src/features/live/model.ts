@@ -1,0 +1,177 @@
+import type { LiveClosedTrade, LiveInstrument, LiveTrade } from '@desk/live-stream'
+
+/** +1 for a buy, -1 for a sell. */
+export const dir = (t: Pick<LiveTrade, 'side'>) => (t.side === 'buy' ? 1 : -1)
+
+/** Rupees the trade makes or loses for `qty` units if the price is `price` (gross, before costs). */
+export function pnlAt(inst: LiveInstrument, t: LiveTrade, price: number, qty = t.qty): number {
+  return Math.round((price - t.entry) * dir(t) * qty * inst.pointValue)
+}
+
+/** Open P&L at the live price. */
+export const pnl = (inst: LiveInstrument, t: LiveTrade) => pnlAt(inst, t, inst.last)
+
+export const total = (inst: LiveInstrument, trades: LiveTrade[] = inst.trades) =>
+  trades.reduce((a, t) => a + pnl(inst, t), 0)
+
+/** What the open trades book if every stop is hit (negative when the stops lose). */
+export const ifStopsHit = (inst: LiveInstrument) =>
+  inst.trades.reduce((a, t) => a + pnlAt(inst, t, t.stop), 0)
+
+/** R multiple at the live price. */
+export const rMultiple = (inst: LiveInstrument, t: LiveTrade) =>
+  t.initialRisk > 0 ? ((inst.last - t.entry) * dir(t)) / t.initialRisk : 0
+
+/** The price span of the track shared by every row of a tab: stops, targets, entries and the live price. */
+export function priceRange(inst: LiveInstrument): [number, number] {
+  const p = inst.trades.flatMap((t) => [t.stop, t.target ?? t.entry, t.entry]).concat(inst.last)
+  const lo = Math.min(...p)
+  const hi = Math.max(...p)
+  const pad = (hi - lo) * 0.06 || Math.max(inst.tickSize * 10, Math.abs(inst.last) * 0.001, 1)
+  return [lo - pad, hi + pad]
+}
+
+/** Round step for the price axis: about five labels across the span. */
+export function axisStep(lo: number, hi: number): number {
+  const raw = (hi - lo) / 5
+  if (raw <= 0) return 1
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const n = raw / mag
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag
+}
+
+/** A stop must stay on the losing side of the live price, a target on the winning side. */
+export function stopOk(inst: LiveInstrument, t: LiveTrade, stop: number): boolean {
+  return Number.isFinite(stop) && (inst.last - stop) * dir(t) > 0
+}
+export function targetOk(inst: LiveInstrument, t: LiveTrade, target: number | null): boolean {
+  return target === null || (Number.isFinite(target) && (target - inst.last) * dir(t) > 0)
+}
+
+/** "Move stop to entry" makes sense when the trade is in profit and the stop is not already there. */
+export const canStopToEntry = (inst: LiveInstrument, t: LiveTrade) =>
+  t.can.editLevels && (inst.last - t.entry) * dir(t) > 0 && t.stop !== t.entry
+
+/** Snap a price to the instrument's tick. */
+export const toTick = (inst: LiveInstrument, price: number) =>
+  Number((Math.round(price / inst.tickSize) * inst.tickSize).toFixed(Math.max(inst.priceDecimals, 0)))
+
+// ------------------------------------------------------------------ words and numbers
+
+const inrFmt = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
+const priceFmt = new Map<number, Intl.NumberFormat>()
+
+/** Rupees with Indian grouping: "+₹1,23,456", "−₹840", "₹0". `sign` false drops the + and −. */
+export function inr(n: number, sign = true): string {
+  const v = Math.round(n)
+  const s = !sign || v === 0 ? '' : v > 0 ? '+' : '−'
+  return `${s}₹${inrFmt.format(Math.abs(v))}`
+}
+
+/** "pos", "neg" or "" for a rupee amount (the sign is shown as well, so colour is never the only cue). */
+export const tone = (n: number) => (Math.round(n) > 0 ? 'pos' : Math.round(n) < 0 ? 'neg' : '')
+
+export function price(n: number, decimals: number): string {
+  let f = priceFmt.get(decimals)
+  if (!f) {
+    f = new Intl.NumberFormat('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    priceFmt.set(decimals, f)
+  }
+  return f.format(n)
+}
+
+export const signed = (n: number, decimals: number) => `${n < 0 ? '−' : '+'}${price(Math.abs(n), decimals)}`
+
+/** "3 g", "1 lot", "2 lots". */
+export const qty = (inst: Pick<LiveInstrument, 'unit'>, q: number) =>
+  `${String(q)} ${inst.unit}${inst.unit === 'lot' && q !== 1 ? 's' : ''}`
+
+export const trades = (n: number) => `${String(n)} ${n === 1 ? 'trade' : 'trades'}`
+
+/** "Buy 3 g, HAB". */
+export const tradeName = (inst: LiveInstrument, t: LiveTrade) =>
+  `${t.side === 'buy' ? 'Buy' : 'Sell'} ${qty(inst, t.qty)}, ${t.strategyName}`
+
+export const EXIT_WORD: Record<string, string> = {
+  target: 'Target',
+  stop: 'Stop',
+  trailing_stop: 'Trailing stop',
+  manual: 'Closed by you',
+  kill_switch: 'Kill switch',
+  time: 'Time exit',
+  other: 'Closed',
+}
+
+/** "Today, 09:42" or "24 Dec, 10:30" in the chosen time zone. */
+export function when(iso: string, tz: string, now = new Date()): string {
+  const d = new Date(iso)
+  const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
+  const time = d.toLocaleTimeString('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  if (day(d) === day(now)) return `Today, ${time}`
+  const date = d.toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short' })
+  return `${date}, ${time}`
+}
+
+/** "11:48" in the chosen time zone. */
+export const clock = (iso: string, tz: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+
+/** The text of one history line. */
+export function historyText(inst: LiveInstrument, t: LiveTrade, h: LiveTrade['history'][number]): string {
+  const p = h.price === null ? 'trailing' : price(h.price, inst.priceDecimals)
+  switch (h.kind) {
+    case 'opened':
+      return `${t.side === 'buy' ? 'Bought' : 'Sold'} ${qty(inst, h.qty ?? t.qtyOpened)} at ${p}`
+    case 'stop_moved':
+      return `Stop moved to ${p}`
+    case 'target_set':
+      return `Target set to ${p}`
+    case 'partly_closed':
+      return `Closed ${qty(inst, h.qty ?? 0)} at ${p}`
+  }
+}
+
+/** Strategy groups of a tab, in order of first trade. */
+export function groups(trades: LiveTrade[]): [string, LiveTrade[]][] {
+  const m = new Map<string, LiveTrade[]>()
+  for (const t of trades) m.set(t.strategyName, [...(m.get(t.strategyName) ?? []), t])
+  return [...m.entries()]
+}
+
+export type SortOrder = 'oldest' | 'best' | 'worst'
+export const SORT_LABEL: Record<SortOrder, string> = {
+  oldest: 'Oldest first',
+  best: 'Best first',
+  worst: 'Worst first',
+}
+
+export function sortRows(inst: LiveInstrument, rows: LiveTrade[], order: SortOrder): LiveTrade[] {
+  const out = rows.slice()
+  if (order === 'oldest') out.sort((a, b) => a.openedAt.localeCompare(b.openedAt))
+  if (order === 'best') out.sort((a, b) => pnl(inst, b) - pnl(inst, a))
+  if (order === 'worst') out.sort((a, b) => pnl(inst, a) - pnl(inst, b))
+  return out
+}
+
+/** Rows of the "Closed today" list. */
+export interface ClosedRow {
+  key: string
+  what: string
+  closed: LiveClosedTrade
+}
+
+export const closedRows = (inst: LiveInstrument, withName: boolean): ClosedRow[] =>
+  inst.closedToday.map((c) => {
+    const what = `${c.side === 'buy' ? 'Buy' : 'Sell'} ${qty(inst, c.qty)}`
+    return { key: c.tradeKey, what: withName ? `${inst.name}, ${what.toLowerCase()}` : what, closed: c }
+  })

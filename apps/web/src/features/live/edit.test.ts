@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+
+import { checkEdit, editFor, parsePrice } from './edit'
+import { instrument, trade } from './testData'
+
+describe('stop and target edit', () => {
+  it('reads typed prices, commas allowed', () => {
+    expect(parsePrice('9,810')).toBe(9810)
+    expect(parsePrice(' ')).toBeNaN()
+    expect(parsePrice('abc')).toBeNaN()
+  })
+
+  it('starts from the trade levels; no target means trailing', () => {
+    const inst = instrument()
+    expect(editFor(inst, trade())).toEqual({ tradeKey: 'gp-1', stopText: '9,750', targetText: '9,900' })
+    expect(editFor(inst, trade({ target: null })).targetText).toBe('')
+  })
+
+  it('checks each level against the live price', () => {
+    const inst = instrument({ last: 9820 })
+    expect(checkEdit(inst, trade(), { tradeKey: 'gp-1', stopText: '9830', targetText: '' })).toEqual({
+      stop: 9830,
+      target: null,
+      stopOk: false,
+      targetOk: true,
+    })
+    expect(
+      checkEdit(inst, trade(), { tradeKey: 'gp-1', stopText: '9800', targetText: '9810' }),
+    ).toMatchObject({
+      stopOk: true,
+      targetOk: false,
+    })
+  })
+})

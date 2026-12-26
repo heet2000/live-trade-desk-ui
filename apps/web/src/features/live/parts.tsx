@@ -1,0 +1,145 @@
+import type { ReactNode } from 'react'
+
+import { Ico } from '@desk/ui-kit'
+import { clock, EXIT_WORD, inr, tone, type ClosedRow } from './model'
+
+export function Head({
+  label,
+  value,
+  stale,
+  children,
+  action,
+}: {
+  label: string
+  value: number
+  stale: boolean
+  children?: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <div className="lv-head">
+      <div className="t">
+        <span>{label}</span>
+        <div className={`m ${stale ? 'mut' : tone(value)}`} data-testid="head-total">
+          {inr(value)}
+        </div>
+      </div>
+      {children}
+      <span className="grow" />
+      {action}
+    </div>
+  )
+}
+
+export function Fact({
+  label,
+  value,
+  cls = '',
+  extra,
+}: {
+  label: string
+  value: string
+  cls?: string
+  extra?: ReactNode
+}) {
+  return (
+    <div className="lv-fact">
+      <span>{label}</span>
+      <b className={`m ${cls}`}>{value}</b>
+      {extra}
+    </div>
+  )
+}
+
+/** Prices stopped: say since when, keep every number grey, offer to reconnect. */
+export function StaleBanner({
+  since,
+  reconnecting,
+  onReconnect,
+}: {
+  since: string | null
+  reconnecting: boolean
+  onReconnect: () => void
+}) {
+  return (
+    <div className="lv-ban" role="alert">
+      <Ico name="wifi" size={18} />
+      <span>
+        Prices stopped{since ? ` at ${since}` : ''}, so this P&amp;L is old. Your stops keep running on the
+        server.
+      </span>
+      <span className="grow" />
+      {reconnecting && <span className="muted">Trying again…</span>}
+      <button type="button" className="btn2" onClick={onReconnect}>
+        Reconnect now
+      </button>
+    </div>
+  )
+}
+
+export function ClosedToday({ rows, tz }: { rows: ClosedRow[]; tz: string }) {
+  return (
+    <section className="lv-cl" aria-label="Closed today">
+      <h2>Closed today</h2>
+      {rows.length ? (
+        rows.map((r) => (
+          <div className="c" key={r.key}>
+            <span>{r.what}</span>
+            <span className="mut h">{r.closed.strategyName}</span>
+            <span className="m mut h" style={{ fontSize: 12 }}>
+              {clock(r.closed.closedAt, tz)}
+            </span>
+            <span className="mut h">{EXIT_WORD[r.closed.reason] ?? 'Closed'}</span>
+            <span className={`m e ${tone(r.closed.pnl)}`}>{inr(r.closed.pnl)}</span>
+          </div>
+        ))
+      ) : (
+        <p>Nothing closed yet today.</p>
+      )}
+    </section>
+  )
+}
+
+export function Empty({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="lv-nil">
+      <h2>{title}</h2>
+      {children}
+    </div>
+  )
+}
+
+/** Grey shapes in the final layout, so nothing jumps when the data comes. */
+export function LoadingShapes() {
+  return (
+    <div aria-busy="true" aria-label="Loading live trades">
+      <div className="lv-head">
+        {[190, 120, 120].map((w, i) => (
+          <i
+            key={w + i}
+            className="lv-sk"
+            style={{ width: w, height: i ? 18 : 34, background: 'var(--border-strong)', marginRight: 36 }}
+          />
+        ))}
+      </div>
+      <div style={{ paddingTop: 56 }}>
+        {[320, 260, 380, 220, 300, 340, 240, 280].map((w, i) => (
+          <div
+            key={String(i)}
+            style={{
+              height: 52,
+              borderBottom: '1px solid var(--border-soft)',
+              display: 'flex',
+              alignItems: 'center',
+              padding: '0 24px',
+            }}
+          >
+            <i className="lv-sk" style={{ width: 150 }} />
+            <i className="lv-sk" style={{ width: w, marginLeft: 300, height: 6 }} />
+            <i className="lv-sk" style={{ width: 70, marginLeft: 'auto' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
