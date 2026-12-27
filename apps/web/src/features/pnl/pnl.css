@@ -1,63 +1,63 @@
 /* P&L: a month by day, the darker the bigger, and the list of closed trades. */
-.pl {
-  container: pl / inline-size;
+.pnl {
+  container: pnl / inline-size;
 }
-.pl-pick {
+.pnl-pick {
   min-width: 240px;
 }
-.pl-total {
+.pnl-total {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 40px;
   margin: 0;
 }
-.pl-total dt {
+.pnl-total dt {
   font-size: 12px;
   color: var(--muted);
 }
-.pl-total dd {
+.pnl-total dd {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
 }
-.pl-month {
+.pnl-month {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.pl-month .btn2 {
+.pnl-month .button-secondary {
   padding: 0 8px;
 }
-.pl-month h2 {
+.pnl-month h2 {
   min-width: 130px;
   text-align: center;
 }
-.pl-sum {
+.pnl-month-total {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-.pl-sum b {
+.pnl-month-total b {
   font-size: 16px;
 }
-.pl-cal {
+.pnl-calendar {
   table-layout: fixed;
   border-spacing: 6px;
   /* the gaps around the outer cells line up with the panel */
   margin: 0 -6px;
   width: calc(100% + 12px);
 }
-.pl-cal th {
+.pnl-calendar th {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
   text-align: left;
   padding: 0 8px;
 }
-.pl-cal td {
+.pnl-calendar td {
   padding: 0;
 }
-.pl-day {
+.pnl-day {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -72,71 +72,71 @@
   font-size: 12px;
   text-align: left;
 }
-button.pl-day {
+button.pnl-day {
   cursor: pointer;
   background: var(--panel-2);
   color: var(--text);
 }
-.pl-day b {
+.pnl-day b {
   font-size: 14px;
   margin-top: auto;
 }
-.pl-day small {
+.pnl-day small {
   font-size: 11px;
 }
-.pl-cal td[data-today] .pl-day {
+.pnl-calendar td[data-today] .pnl-day {
   border: 2px solid var(--accent);
 }
-.pl-day[aria-pressed='true'] {
+.pnl-day[aria-pressed='true'] {
   outline: 3px solid var(--info);
   outline-offset: 1px;
 }
-.pl [data-tone='pos'][data-level='1'] {
+.pnl [data-tone='positive'][data-level='1'] {
   background: var(--pos-1);
 }
-.pl [data-tone='pos'][data-level='2'] {
+.pnl [data-tone='positive'][data-level='2'] {
   background: var(--pos-2);
 }
-.pl [data-tone='pos'][data-level='3'] {
+.pnl [data-tone='positive'][data-level='3'] {
   background: var(--pos-3);
 }
-.pl [data-tone='pos'][data-level='4'] {
+.pnl [data-tone='positive'][data-level='4'] {
   background: var(--pos-4);
 }
-.pl [data-tone='neg'][data-level='1'] {
+.pnl [data-tone='negative'][data-level='1'] {
   background: var(--neg-1);
 }
-.pl [data-tone='neg'][data-level='2'] {
+.pnl [data-tone='negative'][data-level='2'] {
   background: var(--neg-2);
 }
-.pl [data-tone='neg'][data-level='3'] {
+.pnl [data-tone='negative'][data-level='3'] {
   background: var(--neg-3);
 }
-.pl [data-tone='neg'][data-level='4'] {
+.pnl [data-tone='negative'][data-level='4'] {
   background: var(--neg-4);
 }
-.pl-day:is([data-level='1'], [data-level='2']) {
+.pnl-day:is([data-level='1'], [data-level='2']) {
   color: var(--on-day-light);
 }
-.pl-day:is([data-level='3'], [data-level='4']) {
+.pnl-day:is([data-level='3'], [data-level='4']) {
   color: var(--on-day-dark);
 }
-.pl-day .narrow {
+.pnl-day .narrow {
   display: none;
 }
 /* over the table's own text colour */
-.pl table.data td.pos {
+.pnl table.data td.positive {
   color: var(--pos);
 }
-.pl table.data td.neg {
+.pnl table.data td.negative {
   color: var(--neg);
 }
-.pl-legend {
+.pnl-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 24px;
 }
-.pl-legend i {
+.pnl-legend i {
   display: inline-block;
   width: 14px;
   height: 14px;
@@ -144,32 +144,32 @@ button.pl-day {
   border: 1px solid var(--border);
   vertical-align: -2px;
 }
-@container pl (max-width: 620px) {
-  .pl-pick {
+@container pnl (max-width: 620px) {
+  .pnl-pick {
     min-width: 0;
     width: 100%;
   }
-  .pl .panel {
+  .pnl .panel {
     padding: 12px;
   }
-  .pl-cal {
+  .pnl-calendar {
     border-spacing: 3px;
     margin: 0 -3px;
     width: calc(100% + 6px);
   }
-  .pl-cal th {
+  .pnl-calendar th {
     padding: 0 4px;
     font-size: 11px;
   }
-  .pl-day {
+  .pnl-day {
     height: 52px;
     padding: 4px;
     border-radius: 6px;
   }
-  .pl-day .wide {
+  .pnl-day .wide {
     display: none;
   }
-  .pl-day .narrow {
+  .pnl-day .narrow {
     display: block;
     font-size: 11px;
     letter-spacing: -0.03em;

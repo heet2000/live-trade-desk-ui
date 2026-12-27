@@ -106,8 +106,8 @@ describe('words and numbers', () => {
     expect(inr(-840, false)).toBe('₹840')
   })
   it('a tone always comes with a sign', () => {
-    expect(tone(5)).toBe('pos')
-    expect(tone(-5)).toBe('neg')
+    expect(tone(5)).toBe('positive')
+    expect(tone(-5)).toBe('negative')
     expect(tone(0.2)).toBe('')
   })
   it('prices, units and counts', () => {

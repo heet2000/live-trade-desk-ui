@@ -25,7 +25,7 @@ export function Panel({
       {(title ?? actions) && (
         <div className="panel-head">
           <div className="stack" style={{ gap: 2 }}>
-            {title && <h2 className="h2">{title}</h2>}
+            {title && <h2 className="section-title">{title}</h2>}
             {subtitle && <span className="muted">{subtitle}</span>}
           </div>
           {actions && <div className="row">{actions}</div>}
@@ -48,7 +48,7 @@ export function Segmented<T extends string | number>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="seg">
+    <div role="group" aria-label={label} className="segmented">
       {options.map((option) => (
         <button
           key={String(option.value)}
@@ -121,7 +121,7 @@ export function PageHeader({
   return (
     <header className="row" style={{ justifyContent: 'space-between' }}>
       <div className="stack" style={{ gap: 4 }}>
-        <h1 className="h1">{title}</h1>
+        <h1 className="page-title">{title}</h1>
         {subtitle && (
           <span className="muted" style={{ fontSize: 13 }}>
             {subtitle}

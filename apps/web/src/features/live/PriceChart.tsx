@@ -101,12 +101,12 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 
 /** The chart as it was, on top of the new one, fading out: one time frame flows into the next. */
 function fadeFrom(chart: IChartApi, box: HTMLElement) {
-  box.querySelectorAll('.lv-fade').forEach((oldPicture) => {
+  box.querySelectorAll('.live-fade').forEach((oldPicture) => {
     oldPicture.remove()
   })
   if (calm()) return
   const old = chart.takeScreenshot()
-  old.className = 'lv-fade'
+  old.className = 'live-fade'
   old.setAttribute('aria-hidden', 'true')
   box.append(old)
   const run = old.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -420,9 +420,9 @@ export default function PriceChart({
   const bar = hover && hover.time !== last?.time ? hover : last // the running candle: always as it is now
   const shownPrice = (value: number) => price(value, decimals)
   return (
-    <section className="lv-chart" aria-label={`${instrument.name} chart`}>
+    <section className="live-chart" aria-label={`${instrument.name} chart`}>
       <div className="tools">
-        <div role="group" aria-label="Time frame" className="tfs">
+        <div role="group" aria-label="Time frame" className="button-group">
           {TIMEFRAMES.map((option) => (
             <button
               key={option}
@@ -437,7 +437,7 @@ export default function PriceChart({
           ))}
         </div>
         <span className="grow" />
-        <div role="group" aria-label="Chart style" className="tfs">
+        <div role="group" aria-label="Chart style" className="button-group">
           {(['candles', 'line'] as const).map((chartStyle) => (
             <button
               key={chartStyle}
@@ -467,7 +467,7 @@ export default function PriceChart({
             aria-label={`${instrument.name}, ${timeframe} ${style}`}
           />
           {bar && !error && (
-            <div className="ohlc m">
+            <div className="ohlc number">
               {style === 'candles' && (
                 <>
                   O <b>{shownPrice(bar.open)}</b> H <b>{shownPrice(bar.high)}</b> L{' '}
@@ -475,19 +475,19 @@ export default function PriceChart({
                 </>
               )}
               C <b>{shownPrice(bar.close)}</b>{' '}
-              <span className={bar.close < bar.open ? 'neg' : 'pos'}>
+              <span className={bar.close < bar.open ? 'negative' : 'positive'}>
                 {signed(bar.close - bar.open, decimals)}
               </span>
             </div>
           )}
           <DrawOver instrument={instrument} control={() => draw.current} />
-          {busy && <i className="load" />}
+          {busy && <i className="loading-line" />}
           {error && (
-            <div className="err" role="alert">
+            <div className="chart-error" role="alert">
               <p>Could not load the chart. {error}</p>
               <button
                 type="button"
-                className="btn2"
+                className="button-secondary"
                 onClick={() => {
                   setFailed(null)
                   setAttempt((previous) => previous + 1)

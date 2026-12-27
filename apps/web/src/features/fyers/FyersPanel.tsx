@@ -23,13 +23,13 @@ function Setup({ settings }: { settings: FyersStatus }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <span className="nav-title">1 · Your FYERS API app</span>
-      <div className="lc-grid">
+      <div className="form-grid">
         <div className="field">
-          <label className="lbl" htmlFor="fy-app">
+          <label className="field-label" htmlFor="fyers-app">
             App ID
           </label>
           <input
-            id="fy-app"
+            id="fyers-app"
             className="input mono"
             value={appId}
             placeholder="XC4XXX67IM-100"
@@ -39,11 +39,11 @@ function Setup({ settings }: { settings: FyersStatus }) {
           />
         </div>
         <div className="field">
-          <label className="lbl" htmlFor="fy-secret">
+          <label className="field-label" htmlFor="fyers-secret">
             Secret key
           </label>
           <input
-            id="fy-secret"
+            id="fyers-secret"
             className="input"
             type="password"
             autoComplete="off"
@@ -57,11 +57,11 @@ function Setup({ settings }: { settings: FyersStatus }) {
           />
         </div>
         <div className="field" style={{ gridColumn: 'span 2' }}>
-          <label className="lbl" htmlFor="fy-redirect">
+          <label className="field-label" htmlFor="fyers-redirect">
             Redirect URL (set exactly this in your FYERS app)
           </label>
           <input
-            id="fy-redirect"
+            id="fyers-redirect"
             className="input mono"
             value={redirect}
             onChange={(event) => {
@@ -74,7 +74,7 @@ function Setup({ settings }: { settings: FyersStatus }) {
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button
           type="button"
-          className="btn2"
+          className="button-secondary"
           disabled={save.isPending || !appId || !redirect}
           onClick={() => {
             save.mutate(
@@ -106,7 +106,7 @@ function Login({ settings }: { settings: FyersStatus }) {
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"
-          className="btn"
+          className="button"
           disabled={!ready || login.isPending}
           onClick={() => {
             login.mutate()
@@ -117,7 +117,7 @@ function Login({ settings }: { settings: FyersStatus }) {
         {settings.loggedIn && (
           <button
             type="button"
-            className="btn2"
+            className="button-secondary"
             disabled={logout.isPending}
             onClick={() => {
               logout.mutate()
@@ -149,7 +149,7 @@ function Login({ settings }: { settings: FyersStatus }) {
           />
           <button
             type="button"
-            className="btn2"
+            className="button-secondary"
             disabled={!ready || code.trim().length < 4 || paste.isPending}
             onClick={() => {
               paste.mutate(code.trim(), {
@@ -190,7 +190,7 @@ export function FyersPanel() {
       subtitle="Read-only: candles and prices for MCX and NSE. Nothing here can place an order; trades stay on paper."
       actions={
         settings && (
-          <span className={`chip ${settings.loggedIn ? 'pos' : ''}`}>
+          <span className={`chip ${settings.loggedIn ? 'positive' : ''}`}>
             {settings.loggedIn ? 'logged in' : 'not logged in'}
           </span>
         )
@@ -271,7 +271,7 @@ function Sync({ settings }: { settings: FyersStatus }) {
         </span>
         <button
           type="button"
-          className="btn2"
+          className="button-secondary"
           disabled={!settings.loggedIn || running || now.isPending}
           onClick={() => {
             now.mutate()
@@ -301,10 +301,10 @@ function Sync({ settings }: { settings: FyersStatus }) {
                 <tr key={dataset.name}>
                   <td className="mono">{dataset.name}</td>
                   <td>{dataset.description}</td>
-                  <td className={dataset.state === 'current' ? 'pos' : 'warn'}>
+                  <td className={dataset.state === 'current' ? 'positive' : 'warn'}>
                     {STATE_LABEL[dataset.state]}
                   </td>
-                  <td className="num">{dataset.last ?? '–'}</td>
+                  <td className="numeric">{dataset.last ?? '–'}</td>
                 </tr>
               ))}
               {settings.includeNifty500 && (
@@ -315,12 +315,12 @@ function Sync({ settings }: { settings: FyersStatus }) {
                       ? `${String(dataset.nifty500.length)} stocks`
                       : 'list not downloaded yet'}
                   </td>
-                  <td className={behind.length ? 'warn' : 'pos'}>
+                  <td className={behind.length ? 'warn' : 'positive'}>
                     {dataset.nifty500.length
                       ? `${String(dataset.nifty500Counts.current ?? 0)} up to date · ${String(behind.length)} to do`
                       : '–'}
                   </td>
-                  <td className="num">–</td>
+                  <td className="numeric">–</td>
                 </tr>
               )}
             </tbody>

@@ -96,15 +96,10 @@ textarea {
 .mono {
   font-family: var(--mono);
 }
-.num {
+.numeric {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-/* the rupee sign is drawn in Inter: JetBrains Mono has no ₹ */
-.rs {
-  font-family: var(--font);
-  font-weight: 600;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -118,18 +113,18 @@ textarea {
   color: var(--muted);
   font-size: 12px;
 }
-.pos {
+.positive {
   color: var(--pos);
 }
-.neg {
+.negative {
   color: var(--neg);
 }
-.h1 {
+.page-title {
   margin: 0;
   font-size: 22px;
   font-weight: 600;
 }
-.h2 {
+.section-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
@@ -164,9 +159,9 @@ textarea {
   gap: 12px;
   flex-wrap: wrap;
 }
-.btn,
-.btn2,
-.btn-danger {
+.button,
+.button-secondary,
+.button-danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -183,48 +178,48 @@ textarea {
     background 0.15s,
     border-color 0.15s;
 }
-.btn:active,
-.btn2:active,
-.btn-danger:active {
+.button:active,
+.button-secondary:active,
+.button-danger:active {
   transform: translateY(1px);
 }
-.btn {
+.button {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
 }
-.btn:hover {
+.button:hover {
   background: var(--accent-hover);
   color: var(--on-accent);
 }
-.btn2 {
+.button-secondary {
   background: var(--panel);
   color: var(--text-2);
 }
-.btn2:hover {
+.button-secondary:hover {
   background: var(--panel-2);
   border-color: var(--muted);
 }
-.btn-danger {
+.button-danger {
   border-color: var(--neg-border);
   background: var(--neg-bg);
   color: var(--neg);
 }
-.btn-danger:hover {
+.button-danger:hover {
   border-color: var(--neg);
 }
-.btn:disabled,
-.btn2:disabled,
-.btn-danger:disabled {
+.button:disabled,
+.button-secondary:disabled,
+.button-danger:disabled {
   opacity: 0.45;
   cursor: not-allowed;
   transform: none;
 }
 @media (pointer: coarse) {
-  .btn,
-  .btn2,
-  .btn-danger {
+  .button,
+  .button-secondary,
+  .button-danger {
     min-height: 44px;
   }
 }
@@ -276,7 +271,7 @@ table.data th.right {
   gap: 6px;
   min-width: 0;
 }
-.lbl {
+.field-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
@@ -297,7 +292,7 @@ table.data th.right {
 .input[aria-invalid='true'] {
   border-color: var(--neg);
 }
-.seg {
+.segmented {
   display: inline-flex;
   padding: 3px;
   border-radius: 8px;
@@ -305,7 +300,7 @@ table.data th.right {
   border: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.seg button {
+.segmented button {
   min-width: 48px;
   min-height: 36px;
   padding: 0 12px;
@@ -317,7 +312,7 @@ table.data th.right {
   font-size: 13px;
   cursor: pointer;
 }
-.seg button[aria-pressed='true'] {
+.segmented button[aria-pressed='true'] {
   background: var(--panel-2);
   color: var(--text);
 }
@@ -376,7 +371,7 @@ table.data th.right {
   color: var(--text-2);
   font-size: 13px;
 }
-.sr-only {
+.screen-reader-only {
   position: absolute;
   width: 1px;
   height: 1px;

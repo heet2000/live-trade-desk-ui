@@ -66,7 +66,7 @@ const openNifty = async (page: Page) => {
   await expect(page.locator('.plot')).toHaveAttribute('aria-busy', 'false')
 }
 const box = async (page: Page) => {
-  const bounds = await page.locator('.lv-chart .canvas').boundingBox()
+  const bounds = await page.locator('.live-chart .canvas').boundingBox()
   if (!bounds) throw new Error('no chart')
   return bounds
 }
@@ -86,7 +86,7 @@ const count = (page: Page, expected: number) =>
   expect(page.getByRole('button', { name: `Remove all drawings (${expected})` })).toBeVisible()
 /** Is the canvas painted in the theme's blue at this place (the colour of a new drawing)? */
 const blueAt = async (page: Page, x: number, y: number) =>
-  page.locator('.lv-chart .canvas').evaluate(
+  page.locator('.live-chart .canvas').evaluate(
     (element, [pointX, pointY]) => {
       const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
       if (!context) throw new Error('no canvas')

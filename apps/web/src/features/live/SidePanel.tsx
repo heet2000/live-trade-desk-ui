@@ -88,7 +88,7 @@ export function SidePanel({
   const stopNote = () => {
     if (check && !check.stopOk)
       return {
-        className: 'neg',
+        className: 'negative',
         text: `Must be ${trade.side === 'buy' ? 'below' : 'above'} ${price(instrument.last, instrument.priceDecimals)}`,
       }
     const atStop = pnlAt(instrument, trade, stopLoss)
@@ -107,7 +107,7 @@ export function SidePanel({
   const targetNote = () => {
     if (check && !check.targetOk)
       return {
-        className: 'neg',
+        className: 'negative',
         text: `Must be ${trade.side === 'buy' ? 'above' : 'below'} ${price(instrument.last, instrument.priceDecimals)}`,
       }
     return {
@@ -123,25 +123,31 @@ export function SidePanel({
   const current = edit ?? editFor(instrument, trade)
 
   return (
-    <aside className="lv-side" aria-label="Trade details" ref={ref}>
+    <aside className="live-side" aria-label="Trade details" ref={ref}>
       <header>
         <Side trade={trade} />
         <h2>
           {qty(instrument, trade.qty)}, {trade.strategyName}
         </h2>
         <span className="grow" />
-        <button type="button" className="lv-ib" data-close-panel aria-label="Close panel" onClick={onDismiss}>
+        <button
+          type="button"
+          className="live-icon-button"
+          data-close-panel
+          aria-label="Close panel"
+          onClick={onDismiss}
+        >
           <Ico name="x" />
         </button>
       </header>
-      <div className="lv-pl0">
-        <span className={`m ${tone(value)}`}>{inr(value)}</span>
-        <span className="mut">
+      <div className="live-panel-total">
+        <span className={`number ${tone(value)}`}>{inr(value)}</span>
+        <span className="dimmed">
           {multiple < 0 ? '−' : '+'}
           {Math.abs(multiple).toFixed(1)} R, opened {when(trade.openedAt, timeZone).replace('Today, ', '')}
         </span>
       </div>
-      <div className="lv-ch" role="img" aria-label="Price since entry with entry, stop and target">
+      <div className="live-sparkline" role="img" aria-label="Price since entry with entry, stop and target">
         {path && (
           <svg viewBox="0 0 280 150" preserveAspectRatio="none">
             <path
@@ -159,24 +165,24 @@ export function SidePanel({
           return (
             <div key={name} style={{ top: `${y.toFixed(1)}px`, color }}>
               <i />
-              <span className="m" style={{ top: `${(labelTop - y - 8).toFixed(1)}px` }} title={name}>
+              <span className="number" style={{ top: `${(labelTop - y - 8).toFixed(1)}px` }} title={name}>
                 {price(linePrice, instrument.priceDecimals)}
               </span>
             </div>
           )
         })}
       </div>
-      <div className="lv-two">
-        <div className="lv-fd">
-          <label htmlFor="lv-stop">Stop</label>
+      <div className="live-two-columns">
+        <div className="live-field">
+          <label htmlFor="live-stop">Stop</label>
           <input
-            id="lv-stop"
-            className="m"
+            id="live-stop"
+            className="number"
             inputMode="decimal"
             autoComplete="off"
             disabled={!trade.can.editLevels}
             aria-invalid={check ? !check.stopOk : false}
-            aria-describedby="lv-stop-note"
+            aria-describedby="live-stop-note"
             value={current.stopText}
             onChange={(event) => {
               onEdit({ ...current, stopText: event.target.value })
@@ -185,21 +191,21 @@ export function SidePanel({
               if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
             }}
           />
-          <p id="lv-stop-note" className={stopHint.className}>
+          <p id="live-stop-note" className={stopHint.className}>
             {stopHint.text}
           </p>
         </div>
-        <div className="lv-fd">
-          <label htmlFor="lv-target">Target</label>
+        <div className="live-field">
+          <label htmlFor="live-target">Target</label>
           <input
-            id="lv-target"
-            className="m"
+            id="live-target"
+            className="number"
             inputMode="decimal"
             autoComplete="off"
             placeholder="Trailing"
             disabled={!trade.can.editLevels}
             aria-invalid={check ? !check.targetOk : false}
-            aria-describedby="lv-target-note"
+            aria-describedby="live-target-note"
             value={current.targetText}
             onChange={(event) => {
               onEdit({ ...current, targetText: event.target.value })
@@ -208,7 +214,7 @@ export function SidePanel({
               if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
             }}
           />
-          <p id="lv-target-note" className={targetHint.className}>
+          <p id="live-target-note" className={targetHint.className}>
             {targetHint.text}
           </p>
         </div>
@@ -218,15 +224,15 @@ export function SidePanel({
           This strategy sets its own stop and target.
         </p>
       )}
-      <div className="lv-two">
+      <div className="live-two-columns">
         {edit && dirty ? (
           <>
-            <button type="button" className="btn2" onClick={onCancelEdit}>
+            <button type="button" className="button-secondary" onClick={onCancelEdit}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn"
+              className="button"
               disabled={!check.stopOk || !check.targetOk || saving}
               onClick={onSave}
             >
@@ -237,20 +243,20 @@ export function SidePanel({
           <>
             <button
               type="button"
-              className="btn2"
+              className="button-secondary"
               disabled={trade.qty <= 1 || !trade.can.closePart}
               title={trade.qty <= 1 ? 'Only 1 unit is open' : undefined}
               onClick={onClosePart}
             >
               Close part
             </button>
-            <button type="button" className="btn-danger" disabled={!trade.can.close} onClick={onClose}>
+            <button type="button" className="button-danger" disabled={!trade.can.close} onClick={onClose}>
               Close trade
             </button>
           </>
         )}
       </div>
-      <div className="lv-hist">
+      <div className="live-history">
         <h3>History</h3>
         {trade.history
           .slice()

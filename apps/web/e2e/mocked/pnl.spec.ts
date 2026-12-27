@@ -128,14 +128,14 @@ test('phone width: the whole month fits, and every page stays one tap away', asy
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
   const cut = await page
-    .locator('.pl-cal')
+    .locator('.pnl-calendar')
     .evaluate(
       (table) =>
         [...table.querySelectorAll('button')].filter((button) => button.scrollWidth > button.clientWidth)
           .length,
     )
   expect(cut).toBe(0)
-  const calendar = await page.locator('.pl-cal').boundingBox()
+  const calendar = await page.locator('.pnl-calendar').boundingBox()
   expect((calendar?.x ?? 0) + (calendar?.width ?? 999)).toBeLessThanOrEqual(390)
   const rail = page.getByRole('navigation', { name: 'Pages' })
   for (const name of [/^Live paper trade/, 'Strategies', 'P&L', 'Settings'])

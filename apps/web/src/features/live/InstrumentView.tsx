@@ -28,7 +28,7 @@ import { PriceFact } from './LivePrice'
 import { ClosedToday, Empty, Fact, Head } from './parts'
 
 export const Side = ({ trade }: { trade: Pick<LiveTrade, 'side'> }) => (
-  <span className={`lv-sd${trade.side === 'sell' ? ' s' : ''}`}>
+  <span className={`live-side-badge${trade.side === 'sell' ? ' sell-side' : ''}`}>
     <Ico name={trade.side === 'buy' ? 'arrowUp' : 'arrowDown'} size={12} />
     {trade.side === 'buy' ? 'Buy' : 'Sell'}
   </span>
@@ -93,8 +93,8 @@ export function InstrumentView(props: Props) {
           />
         </Head>
         {props.banner}
-        <div className="lv-body">
-          <div className="lv-scr">
+        <div className="live-body">
+          <div className="live-scroll">
             {props.chart}
             <Empty title={`No open trades in ${instrument.name}`} slim>
               <p>
@@ -107,7 +107,7 @@ export function InstrumentView(props: Props) {
                 Hide it if you are done.
               </p>
               <span style={{ display: 'flex', gap: 12 }}>
-                <button type="button" className="btn2" onClick={props.onHide}>
+                <button type="button" className="button-secondary" onClick={props.onHide}>
                   Hide tab
                 </button>
               </span>
@@ -147,7 +147,7 @@ export function InstrumentView(props: Props) {
   const sold = rows.reduce((sum, trade) => sum + (trade.side === 'sell' ? trade.qty : 0), 0)
   const net = bought - sold
   const shown = total(instrument, rows)
-  const flashKey = seen.flashes % 2 // another class name replays the animation
+  const flashTurn = seen.flashes % 2 ? 'odd' : 'even' // another class name replays the animation
 
   const dragStart = (event: ReactPointerEvent<HTMLElement>, trade: LiveTrade) => {
     event.preventDefault()
@@ -183,11 +183,11 @@ export function InstrumentView(props: Props) {
         stale={stale}
         action={
           label ? (
-            <button type="button" className="btn-danger" disabled>
+            <button type="button" className="button-danger" disabled>
               {label}
             </button>
           ) : (
-            <button type="button" className="btn-danger" onClick={props.onCloseAll}>
+            <button type="button" className="button-danger" onClick={props.onCloseAll}>
               {tradeCount > 1 ? `Close all ${String(tradeCount)} trades` : 'Close trade'}
             </button>
           )
@@ -203,7 +203,7 @@ export function InstrumentView(props: Props) {
       </Head>
       {label && props.progress && (
         <div
-          className="lv-prog"
+          className="live-progress"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={props.progress.sent}
@@ -213,19 +213,19 @@ export function InstrumentView(props: Props) {
         </div>
       )}
       {props.banner}
-      <div className="lv-body">
-        <div className="lv-scr">
+      <div className="live-body">
+        <div className="live-scroll">
           {props.chart}
-          <div className="lv-fl" role="toolbar" aria-label="Filter by strategy">
+          <div className="live-filters" role="toolbar" aria-label="Filter by strategy">
             <button
               type="button"
-              className="lv-chip"
+              className="live-chip"
               aria-pressed={!props.filter}
               onClick={() => {
                 props.onFilter(null)
               }}
             >
-              All <span className="m mut">{tradeCount}</span>
+              All <span className="number dimmed">{tradeCount}</span>
             </button>
             {tradeGroups.map(([strategyName, list]) => {
               const groupTotal = total(instrument, list)
@@ -233,25 +233,25 @@ export function InstrumentView(props: Props) {
                 <button
                   key={strategyName}
                   type="button"
-                  className="lv-chip"
+                  className="live-chip"
                   aria-pressed={props.filter === strategyName}
                   onClick={() => {
                     props.onFilter(strategyName)
                   }}
                 >
-                  {strategyName} <span className="m mut">{list.length}</span>
-                  <span className={`m ${tone(groupTotal)}`}>{inr(groupTotal)}</span>
+                  {strategyName} <span className="number dimmed">{list.length}</span>
+                  <span className={`number ${tone(groupTotal)}`}>{inr(groupTotal)}</span>
                 </button>
               )
             })}
             <span className="grow" />
-            <span className="lv-feed">
-              <i className="lv-dot" />
+            <span className="live-feed">
+              <i className="live-dot" />
               {stale ? 'Prices stopped' : 'Live prices'}
             </span>
             <button
               type="button"
-              className="lv-sel"
+              className="live-select"
               onClick={props.onSort}
               aria-label={`Sort: ${SORT_LABEL[props.sort]}`}
             >
@@ -259,36 +259,36 @@ export function InstrumentView(props: Props) {
               <Ico name="down" size={14} />
             </button>
           </div>
-          <div className="lv-g lv-th">
+          <div className="live-grid live-column-heads">
             <span>Trade</span>
-            <span className="e o">Entry</span>
-            <span className="e o">Stop</span>
-            <span className="e o">Target</span>
+            <span className="align-end wide-only">Entry</span>
+            <span className="align-end wide-only">Stop</span>
+            <span className="align-end wide-only">Target</span>
             <i />
-            <div className="lv-ax" aria-hidden="true">
+            <div className="live-axis" aria-hidden="true">
               {ticks.map((mark) => (
-                <span key={mark} className="m" style={{ left: leftOf(mark) }}>
+                <span key={mark} className="number" style={{ left: leftOf(mark) }}>
                   {price(mark, 0)}
                 </span>
               ))}
-              <span className="now m" style={{ left: leftOf(instrument.last) }}>
+              <span className="now number" style={{ left: leftOf(instrument.last) }}>
                 {price(instrument.last, instrument.priceDecimals)}
               </span>
             </div>
             <i />
-            <span className="e" style={{ paddingRight: 6 }}>
+            <span className="align-end" style={{ paddingRight: 6 }}>
               Live P&amp;L
             </span>
-            <span className="e">R</span>
-            <i className="o" />
+            <span className="align-end">R</span>
+            <i className="wide-only" />
           </div>
-          <div className="lv-rows">
+          <div className="live-rows">
             {rows.map((trade) => {
               const value = pnl(instrument, trade)
               const before = previous.get(trade.tradeKey)
               const flash =
                 !stale && before !== undefined && before !== value
-                  ? `${value > before ? 'up' : 'dn'}${String(flashKey)}`
+                  ? `${value > before ? 'rise' : 'fall'}-${flashTurn}`
                   : ''
               const multiple = rMultiple(instrument, trade)
               const editing = props.edit?.tradeKey === trade.tradeKey ? props.edit : null
@@ -305,7 +305,7 @@ export function InstrumentView(props: Props) {
               return (
                 <div
                   key={trade.tradeKey}
-                  className={`lv-g lv-row${bad ? ' bad' : ''}${closing ? ' done' : ''}${props.fresh.has(trade.tradeKey) ? ' fresh' : ''}`}
+                  className={`live-grid live-row${bad ? ' bad' : ''}${closing ? ' done' : ''}${props.fresh.has(trade.tradeKey) ? ' fresh' : ''}`}
                   data-k={trade.tradeKey}
                   role="button"
                   tabIndex={0}
@@ -322,43 +322,50 @@ export function InstrumentView(props: Props) {
                     }
                   }}
                 >
-                  <div className="lv-who">
+                  <div className="live-trade-name">
                     <Side trade={trade} />
                     <div>
                       <b>
                         {qty(instrument, trade.qty)}&ensp;{trade.strategyName}
                       </b>
-                      <span className={bad ? 'neg' : ''}>
+                      <span className={bad ? 'negative' : ''}>
                         {bad
                           ? (trade.statusMessage ?? 'Still open, close failed')
                           : when(trade.openedAt, props.timeZone)}
                       </span>
                     </div>
                   </div>
-                  <span className="m e o">{price(trade.entry, instrument.priceDecimals)}</span>
-                  <span className="m e o">{price(stopLoss, instrument.priceDecimals)}</span>
-                  <span className={`${trade.target !== null ? 'm' : 'mut'} e o`}>
+                  <span className="number align-end wide-only">
+                    {price(trade.entry, instrument.priceDecimals)}
+                  </span>
+                  <span className="number align-end wide-only">
+                    {price(stopLoss, instrument.priceDecimals)}
+                  </span>
+                  <span className={`${trade.target !== null ? 'number' : 'dimmed'} align-end wide-only`}>
                     {trade.target !== null ? price(trade.target, instrument.priceDecimals) : 'Trailing'}
                   </span>
-                  <i className="gp" />
-                  <div className="trw">
-                    <div className="lv-tr">
+                  <i className="grid-gap" />
+                  <div className="track-cell">
+                    <div className="live-track">
                       <i
-                        className="ln"
+                        className="track-line"
                         style={{
                           left: `${String(Math.min(stopPercent, targetPercent))}%`,
                           width: `${String(Math.abs(targetPercent - stopPercent))}%`,
                         }}
                       />
                       <i
-                        className={`pl ${value < 0 ? 'bneg' : 'bpos'}`}
+                        className={`profit-bar ${value < 0 ? 'loss-fill' : 'gain-fill'}`}
                         style={{
                           left: `${String(Math.min(entryPercent, lastPercent))}%`,
                           width: `${String(Math.abs(lastPercent - entryPercent))}%`,
                         }}
                       />
                       {moved !== null && (
-                        <i className="old" style={{ left: `${String(percentOf(trade.stop))}%` }} />
+                        <i
+                          className="first-stop-mark"
+                          style={{ left: `${String(percentOf(trade.stop))}%` }}
+                        />
                       )}
                       {trade.can.editLevels && (
                         <i
@@ -373,35 +380,37 @@ export function InstrumentView(props: Props) {
                           }}
                         />
                       )}
-                      <i className="sl" style={{ left: `${String(stopPercent)}%` }} />
+                      <i className="stop-mark" style={{ left: `${String(stopPercent)}%` }} />
                       {trade.target !== null && (
-                        <i className="tp" style={{ left: `${String(targetPercent)}%` }} />
+                        <i className="target-mark" style={{ left: `${String(targetPercent)}%` }} />
                       )}
-                      <i className="en" style={{ left: `${String(entryPercent)}%` }} />
+                      <i className="entry-mark" style={{ left: `${String(entryPercent)}%` }} />
                       {moved !== null && (
-                        <span className="tag m" style={{ left: `${String(stopPercent)}%` }}>
+                        <span className="tag number" style={{ left: `${String(stopPercent)}%` }}>
                           {price(moved, instrument.priceDecimals)}
                         </span>
                       )}
                     </div>
                   </div>
-                  <i className="gp" />
-                  <span className="e">
-                    <span className={`m lv-pv ${stale ? 'mut' : tone(value)} ${flash}`}>{inr(value)}</span>
+                  <i className="grid-gap" />
+                  <span className="align-end">
+                    <span className={`number live-profit ${stale ? 'dimmed' : tone(value)} ${flash}`}>
+                      {inr(value)}
+                    </span>
                   </span>
-                  <span className="m e rr">
+                  <span className="number align-end risk-multiple">
                     {multiple < 0 ? '−' : '+'}
                     {Math.abs(multiple).toFixed(1)}
                   </span>
-                  <div className="lv-act o">
+                  <div className="live-actions wide-only">
                     {closing ? (
-                      <span className="btn2" style={{ opacity: 0.7 }}>
+                      <span className="button-secondary" style={{ opacity: 0.7 }}>
                         Closing
                       </span>
                     ) : trade.can.close ? (
                       <button
                         type="button"
-                        className="btn2"
+                        className="button-secondary"
                         aria-label={`Close ${tradeName(instrument, trade)}`}
                         onClick={(event) => {
                           event.stopPropagation()
@@ -413,7 +422,7 @@ export function InstrumentView(props: Props) {
                     ) : null}
                     <button
                       type="button"
-                      className="lv-ib"
+                      className="live-icon-button"
                       aria-label={`More for ${tradeName(instrument, trade)}`}
                       aria-haspopup="menu"
                       onClick={(event) => {
@@ -427,21 +436,21 @@ export function InstrumentView(props: Props) {
                 </div>
               )
             })}
-            <div className="lv-g lv-lay" aria-hidden="true">
+            <div className="live-grid live-price-layer" aria-hidden="true">
               <div>
                 <i style={{ left: leftOf(instrument.last) }} />
               </div>
             </div>
           </div>
-          <div className="lv-g lv-ft">
+          <div className="live-grid live-footer">
             <div>
               <b>Total of {trades(rows.length)}</b>
-              <span className="muted q0">
+              <span className="muted footer-note">
                 {qty(instrument, bought)} bought, {qty(instrument, sold)} sold,{' '}
                 {net ? `net ${qty(instrument, Math.abs(net))} ${net > 0 ? 'long' : 'short'}` : 'flat'}
               </span>
             </div>
-            <span className={`m e ${stale ? 'mut' : tone(shown)}`}>{inr(shown)}</span>
+            <span className={`number align-end ${stale ? 'dimmed' : tone(shown)}`}>{inr(shown)}</span>
           </div>
           {props.tape}
           {tradeCount < 8 && <ClosedToday rows={closedRows(instrument, false)} timeZone={props.timeZone} />}

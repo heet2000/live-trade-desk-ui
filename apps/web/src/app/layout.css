@@ -104,12 +104,12 @@
   gap: 16px;
 }
 /* Live Trades uses the whole page: no padding, no page scroll (its list scrolls) */
-.main:has(> .lv) {
+.main:has(> .live) {
   padding: 0;
   overflow: hidden;
   gap: 0;
 }
-.main > .lv {
+.main > .live {
   flex: 1;
   min-height: 0;
 }
@@ -147,18 +147,18 @@
     padding: 12px;
   }
 }
-.two-col {
+.two-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
   gap: 16px;
 }
 @media (max-width: 1000px) {
-  .two-col {
+  .two-columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.lc-grid {
+.form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 12px;
@@ -172,9 +172,9 @@
 }
 
 /* a button label never breaks onto two lines */
-.main .btn,
-.main .btn2,
-.main .btn-danger {
+.main .button,
+.main .button-secondary,
+.main .button-danger {
   white-space: nowrap;
 }
 

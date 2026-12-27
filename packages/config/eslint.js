@@ -1,10 +1,11 @@
 // Shared ESLint flat config for the desk's apps and packages (typed linting, React hooks).
-import js from '@eslint/js'
+import javascript from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import reactHooks from 'eslint-plugin-react-hooks'
 import { reactRefresh } from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import crypticNames from './crypticNames.json' with { type: 'json' }
 
 /**
  * The only names under three letters: everyone reads them, or they are not ours to choose.
@@ -13,10 +14,22 @@ import tseslint from 'typescript-eslint'
  */
 const SHORT_NAMES = ['id', 'ok', 'at', 'x', 'y', '_', 'T', 'it', 'vi', 'ch', 'op', 'ws', 'to']
 
-const CRYPTIC_NAMES =
-  'arr btn cfg cls cmd cnt conn ctx cur curr dlg err evt fmt idx img inst lbl loc msg num obj pref prev req res resp snap sock str sym tmp val'.split(
-    ' ',
-  )
+/** names say what they hold (CLAUDE.md) */
+const NAME_RULES = {
+  'id-length': ['error', { min: 3, properties: 'always', exceptions: SHORT_NAMES }],
+  'id-denylist': ['error', ...crypticNames],
+}
+
+/** The plain JavaScript files outside the packages: scripts/ and the configs. */
+export const scriptsConfig = defineConfig([
+  globalIgnores(['apps', 'packages/!(config)', 'docs']),
+  {
+    files: ['**/*.{js,mjs}'],
+    extends: [javascript.configs.recommended],
+    languageOptions: { globals: globals.node },
+    rules: NAME_RULES,
+  },
+])
 
 /**
  * @param {string} dir the package folder (import.meta.dirname)
@@ -25,11 +38,11 @@ const CRYPTIC_NAMES =
  */
 export function deskConfig(dir, extra = [], looseFiles = ['*.config.ts']) {
   return defineConfig([
-    globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', '**/schema.d.ts', 'scripts']),
+    globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', '**/schema.d.ts']),
     {
       files: ['**/*.{ts,tsx}'],
       extends: [
-        js.configs.recommended,
+        javascript.configs.recommended,
         tseslint.configs.strictTypeChecked,
         tseslint.configs.stylisticTypeChecked,
         reactHooks.configs.flat.recommended,
@@ -45,9 +58,7 @@ export function deskConfig(dir, extra = [], looseFiles = ['*.config.ts']) {
       rules: {
         '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
         '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
-        // names say what they hold (CLAUDE.md)
-        'id-length': ['error', { min: 3, properties: 'always', exceptions: SHORT_NAMES }],
-        'id-denylist': ['error', ...CRYPTIC_NAMES],
+        ...NAME_RULES,
       },
     },
     ...extra,

@@ -232,7 +232,7 @@ describe('drawing on the chart', () => {
     fireEvent.keyDown(document.body, { key: 'Delete' })
     expect(kept()).toEqual([])
     expect(
-      screen.getByText('Drawing removed from Nifty 50.', { selector: '.lv-toast *' }),
+      screen.getByText('Drawing removed from Nifty 50.', { selector: '.live-toast *' }),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(kept()).toHaveLength(1)
@@ -254,7 +254,7 @@ describe('drawing on the chart', () => {
     await userEvent.click(all)
     expect(kept()).toEqual([])
     expect(
-      screen.getByText('2 drawings removed from Nifty 50.', { selector: '.lv-toast *' }),
+      screen.getByText('2 drawings removed from Nifty 50.', { selector: '.live-toast *' }),
     ).toBeInTheDocument()
   })
 
@@ -318,7 +318,7 @@ describe('drawing on the chart', () => {
     start([level(130)])
     full.mockRestore()
     expect(
-      screen.getByText(/^This browser cannot save your drawings/, { selector: '.lv-toast *' }),
+      screen.getByText(/^This browser cannot save your drawings/, { selector: '.live-toast *' }),
     ).toBeInTheDocument()
     expect(scene().levels).toHaveLength(1)
   })

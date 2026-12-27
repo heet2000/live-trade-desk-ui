@@ -13,9 +13,9 @@ let bad = 0
 for (const report of reports) {
   const files = readFileSync(report, 'utf8')
     .split('\n')
-    .filter((l) => l.startsWith('SF:'))
-    .map((l) => l.slice(3))
-  const wrong = files.filter((f) => !/^(apps|packages)\//.test(f) || !existsSync(f))
+    .filter((line) => line.startsWith('SF:'))
+    .map((line) => line.slice(3))
+  const wrong = files.filter((file) => !/^(apps|packages)\//.test(file) || !existsSync(file))
   if (!files.length || wrong.length) {
     bad++
     console.error(

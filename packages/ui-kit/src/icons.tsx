@@ -252,7 +252,7 @@ export type IconName = keyof typeof PATHS
 export function Ico({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
     <svg
-      className="ico"
+      className="icon"
       width={size}
       height={size}
       viewBox="0 0 24 24"

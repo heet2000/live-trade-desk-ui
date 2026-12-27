@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
 import { clampQty, groups, inr, partRange, pnlAt, price, qty, total, tone, tradeName, trades } from './model'
 
-/** A modal dialog, labelled by its child <h2 id="lv-dlg-title">: focus starts on Cancel (or the first field), Tab stays inside, Esc or the scrim cancels. */
+/** A modal dialog, labelled by its child <h2 id="live-dialog-title">: focus starts on Cancel (or the first field), Tab stays inside, Esc or the scrim cancels. */
 export function Dialog({
   onCancel,
   focusField = false,
@@ -27,17 +27,17 @@ export function Dialog({
   }, [focusField])
   return (
     <div
-      className="lv-scrim"
+      className="live-scrim"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onCancel()
       }}
     >
       <div
         ref={ref}
-        className="lv-dlg"
+        className="live-dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="lv-dlg-title"
+        aria-labelledby="live-dialog-title"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.stopPropagation()
@@ -70,9 +70,9 @@ const Row = ({
   className?: string
   last?: boolean
 }) => (
-  <div className={`lv-dr${last ? ' t' : ''}`}>
+  <div className={`live-dialog-row${last ? ' total-row' : ''}`}>
     <span>{label}</span>
-    <span className={`m ${className}`}>{value}</span>
+    <span className={`number ${className}`}>{value}</span>
   </div>
 )
 
@@ -90,11 +90,11 @@ function Buttons({
   busy?: boolean
 }) {
   return (
-    <div className="lv-two">
-      <button type="button" className="btn2" data-cancel onClick={onCancel}>
+    <div className="live-two-columns">
+      <button type="button" className="button-secondary" data-cancel onClick={onCancel}>
         Cancel
       </button>
-      <button type="button" className="btn-danger" disabled={disabled || busy} onClick={onOk}>
+      <button type="button" className="button-danger" disabled={disabled || busy} onClick={onOk}>
         {busy ? 'Sending…' : ok}
       </button>
     </div>
@@ -127,7 +127,7 @@ export function CloseTradeDialog({
   return (
     <Dialog onCancel={onCancel}>
       <div>
-        <h2 id="lv-dlg-title">{title}</h2>
+        <h2 id="live-dialog-title">{title}</h2>
         <p>
           {tradeName(instrument, trade)}. This {trade.side === 'buy' ? 'sells' : 'buys back'}{' '}
           {qty(instrument, closing)} of {instrument.name} at the market price.
@@ -139,9 +139,9 @@ export function CloseTradeDialog({
         </p>
       )}
       {part && range && (
-        <div className="lv-dr" style={{ border: 0, height: 44 }}>
+        <div className="live-dialog-row" style={{ border: 0, height: 44 }}>
           <span>Close now</span>
-          <span className="lv-step">
+          <span className="live-step">
             <button
               type="button"
               aria-label="Less"
@@ -151,7 +151,7 @@ export function CloseTradeDialog({
             >
               −
             </button>
-            <span className="m" aria-live="polite">
+            <span className="number" aria-live="polite">
               {qty(instrument, quantity)}
             </span>
             <button
@@ -213,7 +213,7 @@ export function CloseAllDialog({
   return (
     <Dialog onCancel={onCancel}>
       <div>
-        <h2 id="lv-dlg-title">{title}</h2>
+        <h2 id="live-dialog-title">{title}</h2>
         <p>
           {tradeCount > 1 ? `All ${String(tradeCount)} go` : 'It goes'} out as market orders
           {tradeCount > 1 ? ' together' : ''}. Trades in your other tabs are not touched.
@@ -233,7 +233,7 @@ export function CloseAllDialog({
         })}
         <Row label="You book about" value={inr(sum)} className={tone(sum)} last />
       </div>
-      <label className="lv-ck">
+      <label className="live-checkbox">
         <input
           type="checkbox"
           checked={pause}
@@ -276,16 +276,16 @@ export function StopEverythingDialog({
   return (
     <Dialog onCancel={onCancel} focusField>
       <div>
-        <h2 id="lv-dlg-title">Stop everything?</h2>
+        <h2 id="live-dialog-title">Stop everything?</h2>
         <p>Closes all {trades(count)} in every tab at market price and pauses every strategy for today.</p>
       </div>
       <div>
         <Row label="You book about" value={inr(booked)} className={tone(booked)} last />
       </div>
-      <div className="lv-fd">
-        <label htmlFor="lv-kill">Type STOP to confirm</label>
+      <div className="live-field">
+        <label htmlFor="live-kill">Type STOP to confirm</label>
         <input
-          id="lv-kill"
+          id="live-kill"
           autoComplete="off"
           autoCapitalize="characters"
           value={text}

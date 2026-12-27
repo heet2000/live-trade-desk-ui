@@ -58,8 +58,8 @@ export function AllView({
           <Fact label="Booked today" value={inr(booked)} className={tone(booked)} />
         </Head>
         {banner}
-        <div className="lv-body">
-          <div className="lv-scr">
+        <div className="live-body">
+          <div className="live-scroll">
             {chart}
             <Empty title="No open trades" slim={chart !== null}>
               <p>
@@ -68,7 +68,7 @@ export function AllView({
                   : 'No strategy is paper trading right now. '}
                 The first trade opens its own tab here.
               </p>
-              <button type="button" className="btn2" onClick={onStrategies}>
+              <button type="button" className="button-secondary" onClick={onStrategies}>
                 See strategies
               </button>
             </Empty>
@@ -92,16 +92,16 @@ export function AllView({
         <Fact label="If every stop hits" value={inr(risk)} className={tone(risk)} />
       </Head>
       {banner}
-      <div className="lv-body">
-        <div className="lv-scr">
-          <div className="lv-ov th lv-th" style={{ position: 'static' }}>
+      <div className="live-body">
+        <div className="live-scroll">
+          <div className="live-overview overview-head live-column-heads" style={{ position: 'static' }}>
             <span>Instrument</span>
-            <span className="e">Live price</span>
+            <span className="align-end">Live price</span>
             <i />
             <span>One bar per trade</span>
             <i />
-            <span className="e">Booked today</span>
-            <span className="e">Open P&amp;L</span>
+            <span className="align-end">Booked today</span>
+            <span className="align-end">Open P&amp;L</span>
           </div>
           {list.map((instrument) => {
             const profits = instrument.trades.map((trade) => pnl(instrument, trade))
@@ -111,27 +111,31 @@ export function AllView({
               <button
                 type="button"
                 key={instrument.instrumentId}
-                className="lv-ov r2"
+                className="live-overview instrument-row"
                 onClick={() => {
                   onShow(instrument.instrumentId)
                 }}
               >
                 <span>
                   <b>{instrument.name}</b>
-                  <span className="mut" style={{ fontSize: 12 }}>
+                  <span className="dimmed" style={{ fontSize: 12 }}>
                     {instrument.trades.length} open {instrument.trades.length > 1 ? 'trades' : 'trade'}
                     {hidden.has(instrument.instrumentId) ? ', tab hidden' : ''}
                   </span>
                 </span>
-                <span className="m e h" style={{ fontSize: 14 }}>
+                <span className="number align-end phone-hidden" style={{ fontSize: 14 }}>
                   {price(instrument.last, instrument.priceDecimals)}
                 </span>
-                <i className="h" />
-                <span className="lv-bars h" style={{ ['--n' as string]: profits.length }} aria-hidden="true">
+                <i className="phone-hidden" />
+                <span
+                  className="live-bars phone-hidden"
+                  style={{ ['--instrument-bars' as string]: profits.length }}
+                  aria-hidden="true"
+                >
                   {profits.map((profit, index) => (
                     <div key={String(index)}>
                       <i
-                        className={profit < 0 ? 'bneg' : 'bpos'}
+                        className={profit < 0 ? 'loss-fill' : 'gain-fill'}
                         style={{
                           height: `${Math.max(3, (Math.abs(profit) / largest) * 26).toFixed(1)}px`,
                           ...(profit < 0 ? { top: 32 } : { bottom: 31 }),
@@ -140,21 +144,30 @@ export function AllView({
                     </div>
                   ))}
                 </span>
-                <span className="lv-bw h">
+                <span className="live-best-worst phone-hidden">
                   {profits.length > 1 && (
                     <>
                       <span>Best</span>
-                      <span className={`m ${tone(Math.max(...profits))}`}>{inr(Math.max(...profits))}</span>
+                      <span className={`number ${tone(Math.max(...profits))}`}>
+                        {inr(Math.max(...profits))}
+                      </span>
                       <span>Worst</span>
-                      <span className={`m ${tone(Math.min(...profits))}`}>{inr(Math.min(...profits))}</span>
+                      <span className={`number ${tone(Math.min(...profits))}`}>
+                        {inr(Math.min(...profits))}
+                      </span>
                     </>
                   )}
                 </span>
-                <span className={`m e h ${tone(instrument.bookedToday)}`} style={{ fontSize: 14 }}>
+                <span
+                  className={`number align-end phone-hidden ${tone(instrument.bookedToday)}`}
+                  style={{ fontSize: 14 }}
+                >
                   {inr(instrument.bookedToday)}
                 </span>
-                <span className={`m e big ${stale ? 'mut' : tone(openPnl)}`}>{inr(openPnl)}</span>
-                <span className="mut" style={{ justifySelf: 'end' }}>
+                <span className={`number align-end big ${stale ? 'dimmed' : tone(openPnl)}`}>
+                  {inr(openPnl)}
+                </span>
+                <span className="dimmed" style={{ justifySelf: 'end' }}>
                   <Ico name="right" size={18} />
                 </span>
               </button>

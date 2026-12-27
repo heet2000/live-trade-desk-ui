@@ -7,10 +7,10 @@ import { ALL, fit } from './tabs'
 
 const Curves = () => (
   <>
-    <svg className="cv a" viewBox="0 0 10 10" aria-hidden="true">
+    <svg className="tab-corner left-corner" viewBox="0 0 10 10" aria-hidden="true">
       <path d="M10 0V10H0A10 10 0 0 0 10 0Z" />
     </svg>
-    <svg className="cv b" viewBox="0 0 10 10" aria-hidden="true">
+    <svg className="tab-corner right-corner" viewBox="0 0 10 10" aria-hidden="true">
       <path d="M0 0V10H10A10 10 0 0 1 0 0Z" />
     </svg>
   </>
@@ -131,9 +131,9 @@ export function TabStrip(props: Props) {
   }, 0)
 
   return (
-    <div className="lv-strip" ref={ref} role="tablist" aria-label="Open trades by instrument">
+    <div className="live-strip" ref={ref} role="tablist" aria-label="Open trades by instrument">
       <div
-        className="lv-tab pinned"
+        className="live-tab pinned"
         role="tab"
         data-k={ALL}
         aria-selected={props.active === ALL}
@@ -147,9 +147,11 @@ export function TabStrip(props: Props) {
         }}
       >
         <Ico name="pin" size={14} />
-        <span className="nm">All live</span>
-        <span className={`m tot ${props.stale ? 'mut' : tone(props.allTotal)}`}>{inr(props.allTotal)}</span>
-        <i className="sep" />
+        <span className="tab-name">All live</span>
+        <span className={`number tab-total ${props.stale ? 'dimmed' : tone(props.allTotal)}`}>
+          {inr(props.allTotal)}
+        </span>
+        <i className="separator" />
         <Curves />
       </div>
       {layout.visible.map((instrumentId) => {
@@ -161,7 +163,7 @@ export function TabStrip(props: Props) {
         return (
           <div
             key={instrumentId}
-            className={`lv-tab${tight ? ' tight' : ''}${props.fresh.has(instrumentId) ? ' fresh' : ''}${dragging ? ' drag' : ''}`}
+            className={`live-tab${tight ? ' tight' : ''}${props.fresh.has(instrumentId) ? ' fresh' : ''}${dragging ? ' drag' : ''}`}
             role="tab"
             data-k={instrumentId}
             aria-selected={selected}
@@ -195,18 +197,22 @@ export function TabStrip(props: Props) {
               onKey(event, instrumentId)
             }}
           >
-            <span className="nm">{instrument.name}</span>
+            <span className="tab-name">{instrument.name}</span>
             {instrument.trades.length > 0 ? (
               <>
-                <span className="cnt m">{instrument.trades.length}</span>
-                <span className={`m tot ${props.stale ? 'mut' : tone(openPnl)}`}>{inr(openPnl)}</span>
+                <span className="trade-count number">{instrument.trades.length}</span>
+                <span className={`number tab-total ${props.stale ? 'dimmed' : tone(openPnl)}`}>
+                  {inr(openPnl)}
+                </span>
               </>
             ) : (
-              <span className="m tot mut">{price(instrument.last, instrument.priceDecimals)}</span>
+              <span className="number tab-total dimmed">
+                {price(instrument.last, instrument.priceDecimals)}
+              </span>
             )}
             <button
               type="button"
-              className="x"
+              className="tab-close"
               tabIndex={-1}
               aria-label={`Hide ${instrument.name} tab`}
               title="Hide tab. Trades keep running."
@@ -217,7 +223,7 @@ export function TabStrip(props: Props) {
             >
               <Ico name="x" size={12} />
             </button>
-            <i className="sep" />
+            <i className="separator" />
             <Curves />
           </div>
         )
@@ -225,20 +231,20 @@ export function TabStrip(props: Props) {
       {layout.overflow.length > 0 && (
         <button
           type="button"
-          className="lv-more"
+          className="live-more"
           aria-haspopup="menu"
           onClick={(event) => {
             props.onMore(layout.overflow, event.currentTarget)
           }}
         >
           {layout.overflow.length} more{' '}
-          <span className={`m ${tone(overflowTotal)}`}>{inr(overflowTotal)}</span>
+          <span className={`number ${tone(overflowTotal)}`}>{inr(overflowTotal)}</span>
           <Ico name="down" size={14} />
         </button>
       )}
       <button
         type="button"
-        className="lv-plus"
+        className="live-plus"
         aria-label="Open a tab"
         title="Open a tab"
         aria-haspopup="menu"
@@ -247,7 +253,7 @@ export function TabStrip(props: Props) {
         }}
       >
         <Ico name="plus" />
-        {props.hiddenWithTrades > 0 && <b className="m">{props.hiddenWithTrades}</b>}
+        {props.hiddenWithTrades > 0 && <b className="number">{props.hiddenWithTrades}</b>}
       </button>
     </div>
   )

@@ -54,7 +54,7 @@ const SORTS: SortOrder[] = ['oldest', 'best', 'worst']
 export function LivePage() {
   return (
     <>
-      <h1 className="sr-only">Live paper trades</h1>
+      <h1 className="screen-reader-only">Live paper trades</h1>
       <LiveBody />
     </>
   )
@@ -71,7 +71,7 @@ function LiveBody() {
   if (!snapshot) {
     if (query.isError && notBuilt(query.error)) {
       return (
-        <div className="lv">
+        <div className="live">
           <Empty title="Live Trades is not available yet">
             <p>
               This backend version has no Live Trades API. Update and restart the backend. Every other page
@@ -83,10 +83,10 @@ function LiveBody() {
     }
     if (query.isError) {
       return (
-        <div className="lv">
+        <div className="live">
           <Empty title="Could not load live trades">
             <p>{errorMessage(query.error)}</p>
-            <button type="button" className="btn2" onClick={() => void query.refetch()}>
+            <button type="button" className="button-secondary" onClick={() => void query.refetch()}>
               Try again
             </button>
           </Empty>
@@ -94,8 +94,8 @@ function LiveBody() {
       )
     }
     return (
-      <div className="lv">
-        <div className="lv-strip" />
+      <div className="live">
+        <div className="live-strip" />
         <LoadingShapes />
       </div>
     )
@@ -234,7 +234,7 @@ function Desk({
       const instrument = closedByUser[0]?.instrument
       tell({
         icon: 'check',
-        tone: 'pos',
+        tone: 'positive',
         text: `Closed ${String(closedByUser.length)} ${instrument?.name ?? ''} trades. Booked ${inr(booked)}.`,
       })
     }
@@ -242,7 +242,7 @@ function Desk({
       if (event.kind === 'opened' && event.firstInInstrument) {
         tell({
           icon: 'arrowUp',
-          tone: 'mut',
+          tone: 'dimmed',
           text: `${event.instrument.name}: ${event.trade.strategyName} ${event.trade.side === 'buy' ? 'bought' : 'sold'} ${qty(event.instrument, event.trade.qty)}.`,
           action: {
             label: 'Open tab',
@@ -255,7 +255,7 @@ function Desk({
       } else if (event.kind === 'failed') {
         tell({
           icon: 'warn',
-          tone: 'neg',
+          tone: 'negative',
           text: `${tradeName(event.instrument, event.trade)} is still open. ${event.trade.statusMessage ?? 'The close order was rejected.'}`,
           action: {
             label: 'Try again',
@@ -274,14 +274,14 @@ function Desk({
       } else if (event.kind === 'closed' && closedByUser.length === 1 && closedByUser[0] === event) {
         tell({
           icon: 'check',
-          tone: 'pos',
+          tone: 'positive',
           text: `Closed ${tradeName(event.instrument, event.trade)}. Booked ${inr(event.exit?.pnl ?? 0)}.`,
         })
       } else if (event.kind === 'closed' && !closedByUser.includes(event)) {
         const why = event.exit ? (EXIT_WORD[event.exit.reason] ?? 'Closed').toLowerCase() : 'closed'
         tell({
           icon: event.exit?.reason === 'target' ? 'check' : 'arrowDown',
-          tone: event.exit?.reason === 'target' ? 'pos' : 'mut',
+          tone: event.exit?.reason === 'target' ? 'positive' : 'dimmed',
           text: `${event.instrument.name}: ${why} hit on ${tradeName(event.instrument, event.trade)}. Booked ${inr(event.exit?.pnl ?? 0)}.`,
         })
       }
@@ -349,7 +349,7 @@ function Desk({
       const first = byId.get(ids[0] ?? '')
       tell({
         icon: 'eye',
-        tone: 'mut',
+        tone: 'dimmed',
         text:
           ids.length > 1
             ? `${String(ids.length)} tabs hidden. Their ${trades(running)} are still running.`
@@ -369,7 +369,7 @@ function Desk({
   const fail = (error: unknown, what: string) => {
     tell({
       icon: 'warn',
-      tone: 'neg',
+      tone: 'negative',
       text: notBuilt(error)
         ? `${what} is not available yet. This backend version has no Live Trades API. Update and restart the backend.`
         : `${what} failed. ${errorMessage(error)}`,
@@ -395,7 +395,7 @@ function Desk({
           if (instrument && trade && typeof extra === 'number')
             tell({
               icon: 'check',
-              tone: 'pos',
+              tone: 'positive',
               text: `Closing ${qty(instrument, extra)}. ${qty(instrument, trade.qty - extra)} stays open.`,
             })
         }
@@ -423,7 +423,7 @@ function Desk({
       setEdit(null)
       tell({
         icon: 'check',
-        tone: 'pos',
+        tone: 'positive',
         text:
           stop === trade.entry && stop !== old.stop && target === old.target
             ? `Stop moved to entry, ${price(trade.entry, instrument.priceDecimals)}.`
@@ -457,7 +457,7 @@ function Desk({
       onReconnect={() => {
         stream?.close()
         stream?.connect()
-        tell({ icon: 'check', tone: 'mut', text: 'Reconnecting to live prices…' })
+        tell({ icon: 'check', tone: 'dimmed', text: 'Reconnecting to live prices…' })
       }}
     />
   ) : null
@@ -489,7 +489,7 @@ function Desk({
       : undefined
 
   return (
-    <div className={`lv${stale ? ' stale' : ''}`}>
+    <div className={`live${stale ? ' stale' : ''}`}>
       {[...watched].map((instrumentId) => (
         <TickChannel key={instrumentId} instrumentId={instrumentId} />
       ))}
@@ -682,7 +682,7 @@ function Desk({
               <button
                 type="button"
                 role="menuitem"
-                className="neg"
+                className="negative"
                 onClick={() => {
                   select(menu.id)
                   setDialog({ type: 'all', instrumentId: menu.id })
@@ -752,7 +752,7 @@ function Desk({
               <button
                 type="button"
                 role="menuitem"
-                className="neg"
+                className="negative"
                 onClick={() => {
                   setMenu(null)
                   setDialog({
@@ -788,8 +788,8 @@ function Desk({
                   select(instrumentId)
                 }}
               >
-                {instrument.name} <span className="mut m">{instrument.trades.length}</span>
-                <span className={`m ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
+                {instrument.name} <span className="dimmed number">{instrument.trades.length}</span>
+                <span className={`number ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
               </button>
             )
           })}
@@ -845,7 +845,7 @@ function Desk({
                   </small>
                 </span>
                 {instrument.trades.length > 0 && (
-                  <span className={`m ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
+                  <span className={`number ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
                 )}
               </button>
             )
@@ -853,17 +853,19 @@ function Desk({
               <>
                 {hid.length > 0 && (
                   <>
-                    <div className="lb">Hidden, still trading</div>
+                    <div className="menu-label">Hidden, still trading</div>
                     {hid.map(item)}
                   </>
                 )}
                 {idle.length > 0 && (
                   <>
-                    <div className="lb">No open trades</div>
+                    <div className="menu-label">No open trades</div>
                     {idle.map(item)}
                   </>
                 )}
-                {!hid.length && !idle.length && <div className="lb">No instrument matches that name</div>}
+                {!hid.length && !idle.length && (
+                  <div className="menu-label">No instrument matches that name</div>
+                )}
               </>
             )
           })()}
