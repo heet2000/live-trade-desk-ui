@@ -32,11 +32,13 @@ After any code change, use the regression-tests skill before you commit: it says
 - **No "Generated with Claude Code" line in a pull request description**, or any line like it.
 - Small commits with clear messages.
 - **CI checks run on GitHub only.** Do not run the CI checks (tests, lint, types, build) on the owner's computer, not
-  before a commit, a push or a pull request. Still write and update the tests for every change. If a check fails on
+  before a commit, a push or a pull request. Still write and update the tests for every change, unit and regression tests. If a check fails on
   GitHub, the owner asks for the fix. CI does not run the Playwright tests (`apps/web/e2e`): when a change
   touches what they cover, say so to the owner and in the pull request.
-- **Every feature comes with its tests.** New or changed behaviour gets unit tests (and component, or
-  Playwright tests where it applies) in the same change. A feature without tests is not done.
+- **Every change comes with its tests: unit and regression.** New or changed behaviour gets both in the same change.
+  Unit tests alone are not enough: add regression tests too, which fail if behaviour that works today breaks
+  (component or Playwright tests of the whole flow, and of the existing features the change touches). Every bug fix gets a regression test that fails without the fix.
+  A feature without tests is not done.
 - **A big feature change updates the README.** When a change adds, changes or removes a big feature, update this
   repo's `README.md` in the same pull request, without being asked, so it matches the code. A change that touches
   both repos updates both READMEs, each in its own repo's pull request.

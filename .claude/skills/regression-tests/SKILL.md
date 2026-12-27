@@ -1,6 +1,6 @@
 ---
 name: regression-tests
-description: Write and update the regression tests for any change to frontend code in this repo. Use before every commit and when the owner asks to fix a failed CI check. The CI checks run on GitHub, not here.
+description: Write and update the unit and regression tests for any change to frontend code in this repo. Use before every commit and when the owner asks to fix a failed CI check. The CI checks run on GitHub, not here.
 ---
 
 1. Find what changed: `git diff --name-only origin/main...HEAD` plus uncommitted files (`git status --short`), and
@@ -9,6 +9,9 @@ description: Write and update the regression tests for any change to frontend co
    new UI behaviour, a Playwright test for a new screen flow (`apps/web/e2e`; flows that need an API the
    backend does not have yet go under `e2e/mocked/` and answer it with `page.route`).
    This is required for every feature, not optional: a feature without tests is not done.
+   Unit tests alone are not enough. Also write regression tests:
+   - for the existing features that the change touches, so that what works today still works;
+   - for every bug fix, a test that fails without the fix.
    Then remove what the change left unused: dead components, files, fixtures, tests of removed code,
    config keys, types and docs. `grep` for each removed name to confirm nothing still refers to it, and
    remove unused imports.
