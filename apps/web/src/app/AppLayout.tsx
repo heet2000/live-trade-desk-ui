@@ -3,11 +3,10 @@ import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useNavigate } from 'react-router'
 
 import { Ico, Loading, type IconName } from '@desk/ui-kit'
-import { DeskStream, LIVE_CHANNEL, LiveStream, useLive } from '@desk/live-stream'
+import { DeskStream, LIVE_CHANNEL } from '@desk/live-stream'
 import { useMe, useSettings } from '../shared/queries'
 import { api } from '@desk/api-client'
 import { useUi, type ThemePref } from '../lib/ui'
-import { LiveBand } from '../shared/LiveBand'
 import { DeskStreamContext, useChannels } from '../shared/stream'
 import { KillSwitchButton } from '../features/live/KillSwitch'
 import { useOpenTradeCount } from '../features/live/live'
@@ -17,15 +16,11 @@ import { ToastView } from '../features/live/toast'
 import '../features/live/live.css'
 import './layout.css'
 
-/** The left rail of the design. Markets, Risk and Settings are left out of the phone's bottom bar. */
-const LINKS: { to: string; label: string; icon: IconName; end?: boolean; phone?: false }[] = [
+/** The left rail of the design (the bottom bar on a phone). */
+const LINKS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
-  { to: '/backtests', label: 'Backtests', icon: 'flask' },
-  { to: '/journal', label: 'Journal', icon: 'book' },
-  { to: '/markets', label: 'Markets', icon: 'candle', phone: false },
-  { to: '/risk', label: 'Risk', icon: 'shield', phone: false },
-  { to: '/settings', label: 'Settings', icon: 'gear', phone: false },
+  { to: '/settings', label: 'Settings', icon: 'gear' },
 ]
 
 /** Shown only while the first page of a visit loads (a lazy page opened by its address). */
@@ -62,7 +57,7 @@ export function AppLayout() {
     setTheme(settings.data.display.theme)
   }, [settings.data, setTz, setTheme])
 
-  // One stream per signed-in tab: live dashboard data and backtest progress.
+  // One WebSocket per signed-in tab.
   const [desk] = useState(() => new DeskStream())
   useEffect(() => {
     if (!me.data) return
@@ -71,36 +66,6 @@ export function AppLayout() {
       desk.close()
     }
   }, [me.data, desk])
-
-  const rate = settings.data?.streaming.update_rate
-  const msgpack = settings.data?.streaming.msgpack
-  useEffect(() => {
-    if (!me.data || rate === undefined || msgpack === undefined) return
-    const stream = new LiveStream(rate, msgpack ? 'msgpack' : 'json')
-    stream.connect()
-    return () => {
-      stream.close()
-      useLive.getState().reset()
-    }
-  }, [me.data, rate, msgpack])
-
-  // Browser notifications for fills, exits and blocked orders (Settings → Alerts), while this tab is open.
-  const browserAlerts = settings.data?.alerts.browser ?? false
-  useEffect(() => {
-    if (!browserAlerts || !('Notification' in window) || Notification.permission !== 'granted') return
-    let seen = new Set((useLive.getState().snap?.signals ?? []).map((s) => String(s.id)))
-    return useLive.subscribe((state) => {
-      const rows = state.snap?.signals ?? []
-      for (const s of rows) {
-        const id = String(s.id)
-        if (seen.has(id)) continue
-        if (s.status === 'filled' || s.status.startsWith('closed') || s.status === 'blocked') {
-          new Notification(`XAU/USD Desk · paper · ${s.status}`, { body: `${s.tag} · ${s.reason}`, tag: id })
-        }
-      }
-      seen = new Set(rows.map((s) => String(s.id)))
-    })
-  }, [browserAlerts])
 
   if (me.isPending) {
     return (
@@ -116,7 +81,6 @@ export function AppLayout() {
       <div className="app">
         <Rail />
         <main className="main">
-          <LiveBand />
           <Outlet />
         </main>
         <ToastView />
@@ -133,15 +97,10 @@ function Rail() {
   return (
     <nav aria-label="Pages" className="rail">
       <div className="rail-logo" aria-hidden="true">
-        XD
+        LT
       </div>
       {LINKS.map((l) => (
-        <NavLink
-          key={l.to}
-          to={l.to}
-          end={l.end}
-          className={`rail-nav${l.phone === false ? ' rail-wide' : ''}`}
-        >
+        <NavLink key={l.to} to={l.to} end={l.end} className="rail-nav">
           <Ico name={l.icon} size={20} />
           {l.label}
           {l.to === '/' && open > 0 && (
@@ -195,15 +154,7 @@ function ThemeMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
     onClose()
     const cur = settings.data
     if (!cur) return
-    const body = {
-      market_data: cur.market_data,
-      streaming: cur.streaming,
-      display: { ...cur.display, theme: value },
-      alerts: cur.alerts,
-      ai: cur.ai,
-      api_key: null,
-      ai_api_key: null,
-    }
+    const body = { ...cur, display: { ...cur.display, theme: value } }
     void api<typeof cur>('/api/settings', { method: 'PUT', json: body }).then((out) => {
       qc.setQueryData(['settings'], out)
     })

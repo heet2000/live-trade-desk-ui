@@ -20,6 +20,17 @@ describe('LoginPage', () => {
     expect(calls[0]?.url).toBe('/api/auth/demo')
   })
 
+  it('says how to set a new password', async () => {
+    const calls = mockApi({ 'POST /api/auth/forgot': { message: 'Run `make login` in the backend folder.' } })
+    renderPage(<LoginPage />, '/login')
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(await screen.findByText('Enter your email first.')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@b.c' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(await screen.findByText(/make login/)).toBeInTheDocument()
+  })
+
   it('shows the server message on a wrong password', async () => {
     mockApi({})
     renderPage(<LoginPage />, '/login')

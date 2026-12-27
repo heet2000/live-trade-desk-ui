@@ -5,7 +5,6 @@ import type { LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 export function trade(over: Partial<LiveTrade> = {}): LiveTrade {
   return {
     tradeKey: 'gp-1',
-    engine: 'gold-petal',
     strategyId: 'gold-petal-plan-b',
     strategyName: 'HAB',
     side: 'buy',
@@ -52,7 +51,7 @@ export function snapshot(
     asOf: '2026-12-24T05:00:00Z',
     currency: 'INR',
     feed: { status: 'live', lastTickAt: '2026-12-24T05:00:00Z' },
-    strategiesRunning: 2,
+    strategiesRunning: 1,
     instruments,
     ...over,
   }

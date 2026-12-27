@@ -8,9 +8,9 @@ import { api } from '@desk/api-client'
 import './login.css'
 
 const POINTS = [
-  'Live signals, positions and PnL from one snapshot plus small deltas',
-  'Walk-forward backtests with costs, with their reports and PDFs',
-  'Hard risk limits and a one-click kill switch',
+  'Open trades with live prices and P&L in rupees',
+  'Close, close a part, or move a stop or target yourself',
+  'One kill switch that closes everything and pauses for today',
 ]
 
 export function LoginPage() {
@@ -67,16 +67,15 @@ export function LoginPage() {
       <section aria-label="About the desk" className="login-about">
         <div className="login-brand">
           <div className="login-mark" aria-hidden="true">
-            XD
+            LT
           </div>
-          <span>XAU/USD Desk</span>
+          <span>Live trade desk</span>
         </div>
         <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.2vw, 38px)', lineHeight: 1.15, maxWidth: 520 }}>
-          Run, test and monitor your gold strategies from one desk.
+          Watch Gold Petal Plan B trade on paper, live.
         </h1>
         <p style={{ margin: 0, color: 'var(--text-2)', maxWidth: 520, lineHeight: 1.6 }}>
-          A Python strategy engine, a BFF that streams only what each screen needs, and a React dashboard that
-          stays fast at 60x replay.
+          The rules trade MCX Gold Petal on live prices with paper money. You see every trade as it happens.
         </p>
         <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-2)', lineHeight: 1.9 }}>
           {POINTS.map((p) => (
@@ -84,7 +83,7 @@ export function LoginPage() {
           ))}
         </ul>
         <span className="chip" style={{ alignSelf: 'flex-start' }}>
-          Paper trading only · Dukascopy history replay
+          Paper trading only · FYERS prices
         </span>
       </section>
       <section aria-label="Sign in" className="login-form">

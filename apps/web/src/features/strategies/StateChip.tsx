@@ -1,7 +1,7 @@
-import { STATE_COLOR, STATE_LABEL, type LifecycleState } from '../../shared/registry'
+import { STATE_COLOR, STATE_LABEL, type StrategyState } from '../../shared/registry'
 
-/** A strategy's lifecycle state: a dot and the word (colour is never the only cue). */
-export function StateChip({ state }: { state: LifecycleState }) {
+/** A strategy's state: a dot and the word (colour is never the only cue). */
+export function StateChip({ state }: { state: StrategyState }) {
   const color = STATE_COLOR[state]
   return (
     <span className="chip" style={{ color }} data-state={state}>

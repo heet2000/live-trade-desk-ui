@@ -36,31 +36,13 @@ export function createRoutes() {
         // the strategy's sub-pages of the first version of this app (chart, engine, lifecycle, backtests)
         { path: 'strategies/:strategyId/*', Component: ToStrategy },
         {
-          path: 'backtests',
-          lazy: { Component: async () => (await import('../pages/BacktestsPage')).BacktestsPage },
-        },
-        {
-          path: 'journal',
-          lazy: { Component: async () => (await import('../features/journal/JournalPage')).JournalPage },
-        },
-        {
-          path: 'journal/gold',
-          lazy: { Component: async () => (await import('../pages/JournalPage')).JournalPage },
-        },
-        {
-          path: 'markets',
-          lazy: { Component: async () => (await import('../pages/InstrumentsPage')).InstrumentsPage },
-        },
-        { path: 'risk', lazy: { Component: async () => (await import('../pages/RiskPage')).RiskPage } },
-        {
           path: 'settings',
           lazy: { Component: async () => (await import('../pages/SettingsPage')).SettingsPage },
         },
-        { path: 'terminal', element: <Navigate to="/" replace /> },
         { path: 'registry', element: <Navigate to="/strategies" replace /> },
         { path: 'gold-petal', element: <Navigate to="/strategies" replace /> },
-        { path: 'instruments', element: <Navigate to="/markets" replace /> },
         { path: 's/:strategyId', Component: ToStrategy },
+        // every other old address (terminal, backtests, journal, markets, risk) opens Live
         { path: '*', element: <Navigate to="/" replace /> },
       ],
     },

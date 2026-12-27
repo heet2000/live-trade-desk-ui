@@ -7,7 +7,6 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 const trade = {
   tradeKey: 'gp-1',
-  engine: 'gold-petal',
   strategyId: 'gold-petal-plan-b',
   strategyName: 'HAB',
   side: 'buy',
@@ -166,8 +165,13 @@ test('phone width: the rail becomes a bottom bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signedIn(page, snapshot([gold(9820, [trade])]))
   const rail = page.getByRole('navigation', { name: 'Pages' })
-  await expect(rail.getByRole('link', { name: /^Live paper trade/ })).toBeVisible()
-  await expect(rail.getByRole('link', { name: 'Settings' })).toBeHidden()
+  const bar = await rail.boundingBox()
+  expect(bar).toMatchObject({ x: 0, width: 390 })
+  expect(bar?.y).toBeGreaterThan(700)
+  // every page is one tap away, with nothing pushed off the side
+  for (const name of [/^Live paper trade/, 'Strategies', 'Settings'])
+    await expect(rail.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
+  await expect(rail.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
 })
 
 const coded = (status: number, code: string, message: string): Answer => ({
@@ -330,10 +334,10 @@ test('a close the broker rejected keeps the trade, says why and offers Try again
   await expect(page.getByRole('dialog', { name: 'Close this trade?' })).toBeVisible()
 })
 
-test('two XAU/USD markets get a tab each, and closing all in one leaves the other alone', async ({
+test('two markets with alike names get a tab each, and closing all in one leaves the other alone', async ({
   page,
 }) => {
-  // the two XAU/USD instruments of the real API: the replay and the runtime engine
+  // the API can send several instruments; two whose names start alike
   const xau = (instrumentId: string, name: string, tradeKey: string) => ({
     ...gold(3752.46, [{ ...trade, tradeKey, qty: 0.5, entry: 3750, stop: 3740, target: 3770 }]),
     instrumentId,

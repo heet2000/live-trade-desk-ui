@@ -1,29 +1,3 @@
-import type { ReactNode, SVGProps } from 'react'
-
-function Icon({ children, ...rest }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...rest}
-    >
-      {children}
-    </svg>
-  )
-}
-
-export const IconDownload = () => (
-  <Icon>
-    <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
-  </Icon>
-)
 /** The desk design's icon set (Lucide outlines, stroke 1.9), by name: `<Ico name="radio" size={20} />`. */
 const PATHS = {
   radio: (
@@ -41,33 +15,6 @@ const PATHS = {
       <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
       <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
     </>
-  ),
-  flask: (
-    <>
-      <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
-      <path d="M6.453 15h11.094" />
-      <path d="M8.5 2h7" />
-    </>
-  ),
-  book: (
-    <>
-      <path d="M12 5v16" />
-      <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
-    </>
-  ),
-  candle: (
-    <>
-      <path d="M9 5v4" />
-      <rect width="4" height="6" x="7" y="9" rx="1" />
-      <path d="M9 15v2" />
-      <path d="M17 3v2" />
-      <rect width="4" height="8" x="15" y="5" rx="1" />
-      <path d="M17 13v3" />
-      <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-    </>
-  ),
-  shield: (
-    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
   ),
   gear: (
     <>

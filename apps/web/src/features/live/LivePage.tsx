@@ -190,7 +190,6 @@ function Desk({
         icon: 'check',
         tone: 'pos',
         text: `Closed ${String(closedByUser.length)} ${inst?.name ?? ''} trades. Booked ${inr(booked)}.`,
-        action: { label: 'See in Journal', run: () => void navigate('/journal') },
       })
     }
     for (const e of events) {
@@ -227,7 +226,6 @@ function Desk({
           icon: 'check',
           tone: 'pos',
           text: `Closed ${tradeName(e.inst, e.trade)}. Booked ${inr(e.exit?.pnl ?? 0)}.`,
-          action: { label: 'See in Journal', run: () => void navigate('/journal') },
         })
       } else if (e.kind === 'closed' && !closedByUser.includes(e)) {
         const why = e.exit ? (EXIT_WORD[e.exit.reason] ?? 'Closed').toLowerCase() : 'closed'
@@ -491,7 +489,6 @@ function Desk({
           onHide={() => {
             hideTabs([inst.instrumentId])
           }}
-          onJournal={() => void navigate('/journal')}
           onDragStop={(t, stop) => {
             const base = edit?.tradeKey === t.tradeKey ? edit : editFor(inst, t)
             setEdit({ ...base, stopText: price(stop, inst.priceDecimals) })

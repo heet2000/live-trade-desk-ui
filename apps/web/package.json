@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@desk/api-client": "workspace:*",
-    "@desk/charts": "workspace:*",
     "@desk/live-stream": "workspace:*",
     "@desk/ui-kit": "workspace:*",
     "@tanstack/react-query": "^5.108.7",

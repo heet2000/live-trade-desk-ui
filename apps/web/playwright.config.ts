@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 /**
  * End-to-end tests against a running frontend on http://localhost:3000 (they do not start it):
  *   make up && make e2e     -> the Docker frontend, or `make dev` in another terminal for the Vite dev server
- * Most specs need the backend of the Live-Trading-Dashboard repo (loaded data, demo user, paper engine).
+ * Most specs need the backend of the Live-Trading-Dashboard repo (database and demo user).
  * Specs under e2e/mocked/ answer the API themselves (page.route), so they need only this frontend.
  * PW_CHROME_PATH=/path/to/chrome uses an installed Chrome instead of `npx playwright install chromium`.
  */

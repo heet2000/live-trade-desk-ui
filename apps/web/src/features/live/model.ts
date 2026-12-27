@@ -115,7 +115,7 @@ export const EXIT_WORD: Record<string, string> = {
   other: 'Closed',
 }
 
-/** "Today, 09:42", "24 Dec, 10:30", or "9 Dec 2026, 14:00" when not this year (a replay can be old), in the
+/** "Today, 09:42", "24 Dec, 10:30", or "9 Dec 2026, 14:00" when not this year, in the
  * chosen time zone. */
 export function when(iso: string, tz: string, now = new Date()): string {
   const d = new Date(iso)

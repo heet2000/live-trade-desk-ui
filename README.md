@@ -1,9 +1,9 @@
 # Live Trade Desk UI
 
-The frontend of the XAU/USD and MCX paper trading desk: Live trades, Strategies, Backtests, Journal, Markets, Risk
-and Settings. **Paper trading only.**
+The frontend of the Gold Petal Plan B paper trading desk. Three pages: **Live paper trade**, **Strategies** (with the
+rule book as a PDF) and **Settings**. **Paper trading only.**
 
-The backend (FastAPI, WebSocket, database, engines, Docker stack) is the
+The backend (FastAPI, WebSocket, database, trading engine, Docker stack) is the
 [Live-Trading-Dashboard](https://github.com/heet2000/Live-Trading-Dashboard) repository. This app only talks to
 it through `/api`, which it proxies to the backend.
 
@@ -38,7 +38,7 @@ CORS_ORIGINS=http://localhost:3000
 Then:
 
 ```bash
-make setup      # builds, starts, seeds and loads all data (about 10 minutes, first time only)
+make setup      # first time only: builds, prepares the database, starts everything
 ```
 
 Check it: open http://localhost:8000/docs, or run `curl http://localhost:8000/api/health`.
@@ -53,7 +53,8 @@ make install    # installs the pnpm workspace
 make dev        # Vite dev server with hot reload
 ```
 
-Open **http://localhost:3000** and choose **Open demo workspace** (or sign in).
+Open **http://localhost:3000** and choose **Open demo workspace**. To sign in with your own email and password,
+run `make login` in the backend folder first.
 
 ## Step by step: every day
 
@@ -93,30 +94,23 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 - **The page says "Live Trades is not available yet"**: the backend is older than this app and has no Live Trades
   API (`GET /api/v1/live` answers 404). Update the backend repository, then restart it (`make up` in the backend
   folder).
-- **A strategy says "The rules PDF is not available yet"**: the backend has no rules PDF API yet
-  (`GET /api/v1/strategies/{id}/rules.pdf`). It is the open item in
-  [docs/api/backend-changes.md](docs/api/backend-changes.md).
+- **The strategy says "The rules PDF is not available yet"**: the backend is older than this app. Update it the same
+  way.
 - **Sign-in fails or every page shows an error**: the backend is not running. Run `make up` in the backend folder,
   then check http://localhost:8000/docs.
+- **"Wrong email or password"**: run `make login` in the backend folder and choose a new one.
 - **Port 3000 is in use**: stop the other frontend (`make down`, or Ctrl+C on `make dev`), or set `WEB_PORT` in
   `.env`.
 - **"Prices stopped" on Live**: the backend says the feed is stale, the socket is reconnecting, or nothing came over
   the socket for 25 seconds. The WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
   backend's logs with `docker compose logs -f backend` in the backend folder.
-- **Prices do not move, without that bar**: a market that is closed, or a replay that reached the end of its data,
-  sends no new prices. That is not an error. Load newer candles in the backend to move the replay on.
+- **Prices do not move, without that bar**: the market is closed, or the FYERS login of the day is missing
+  (Settings, step 2).
 
-## The backend's work for this app
-
-The backend built the Live Trades API and its WebSocket channel on 27 December 2026
-([docs/api/backend-contract.md](docs/api/backend-contract.md) says what this app expects, and what differs).
-One item is still open: the rules PDF of each strategy. [docs/api/backend-changes.md](docs/api/backend-changes.md)
-(PDF next to it) lists it with its reason and use case, and is written so it can be handed to the backend
-repository as it is.
+What this app expects from the backend: [docs/api/backend-contract.md](docs/api/backend-contract.md).
 
 ## Layout
 
 pnpm + Turborepo workspace: `apps/web` (React, TypeScript, Vite, TanStack Query, React Router) and the packages
-`ui-kit` (design tokens, components), `charts`, `api-client` (OpenAPI types), `live-stream` (WebSockets)
-and `config`. Design: [docs/design/](docs/design/). Rules for contributors and Claude Code:
+`ui-kit` (design tokens, components), `api-client` (OpenAPI types), `live-stream` (WebSocket) and `config`. Design: [docs/design/](docs/design/). Rules for contributors and Claude Code:
 [CLAUDE.md](CLAUDE.md).

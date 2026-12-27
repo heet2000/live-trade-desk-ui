@@ -9,7 +9,6 @@ import conf from '../../nginx.conf.template?raw'
  * Add a path here when the app opens a new WebSocket.
  */
 const WEBSOCKET_PATHS = [
-  '/api/ws/stream', // XAU/USD replay: backtest progress and signals (LiveStream)
   '/api/v1/ws', // desk channels: live:summary (DeskStream)
 ]
 
@@ -31,7 +30,7 @@ describe('nginx config of the Docker frontend', () => {
 
   it('plain API calls are not sent through the WebSocket block', () => {
     const ws = upgradeLocations()
-    for (const path of ['/api/v1/live', '/api/v1/strategies', '/api/v1/gold-petal/live', '/api/wsx'])
+    for (const path of ['/api/v1/live', '/api/v1/strategies', '/api/ws/stream', '/api/v1/wsx'])
       expect(ws.some((re) => re.test(path))).toBe(false)
   })
 

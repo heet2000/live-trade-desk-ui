@@ -58,7 +58,6 @@ interface Props {
   onRowMenu: (t: LiveTrade, el: Element) => void
   onCloseAll: () => void
   onHide: () => void
-  onJournal: () => void
   onDragStop: (t: LiveTrade, stop: number) => void
   onDragEnd: (t: LiveTrade) => void
 }
@@ -90,9 +89,6 @@ export function InstrumentView(p: Props) {
           <span style={{ display: 'flex', gap: 12 }}>
             <button type="button" className="btn2" onClick={p.onHide}>
               Hide tab
-            </button>
-            <button type="button" className="btn2" onClick={p.onJournal}>
-              See today in Journal
             </button>
           </span>
         </Empty>
