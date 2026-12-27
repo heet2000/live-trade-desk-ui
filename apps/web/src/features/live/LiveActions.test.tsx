@@ -559,3 +559,34 @@ describe('Live page: tab strip by keyboard and pointer', () => {
     expect(screen.getByRole('tab', { name: /^Copper/ })).toHaveAttribute('aria-selected', 'true')
   })
 })
+
+describe('Live page: a double click sends once', () => {
+  it('Close trade and Save each send one request for two quick clicks', async () => {
+    const calls = mockApi({
+      'GET /api/v1/live': snapshot(),
+      'POST /api/v1/live/trades/gp-1/close': { accepted: ['gp-1'] },
+      'PATCH /api/v1/live/trades/gp-1/levels': trade({ stop: 9790 }),
+    })
+    const user = userEvent.setup()
+    page()
+    await openGold(user)
+    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' })
+    fireEvent.click(close)
+    fireEvent.click(close)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(posts(calls)).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: /^Buy 3 g, HAB, / }))
+    const panel = screen.getByRole('complementary', { name: 'Trade details' })
+    await user.clear(within(panel).getByLabelText('Stop'))
+    await user.type(within(panel).getByLabelText('Stop'), '9790')
+    const save = within(panel).getByRole('button', { name: 'Save' })
+    fireEvent.click(save)
+    fireEvent.click(save)
+    await toastText('Saved. The new levels are live.')
+    expect(posts(calls, 'PATCH')).toHaveLength(1)
+  })
+})

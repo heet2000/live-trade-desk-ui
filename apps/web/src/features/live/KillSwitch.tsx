@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { errorMessage } from '@desk/api-client'
 import { useDesk } from '@desk/live-stream'
@@ -13,6 +13,9 @@ export function KillSwitchButton({ className }: { className: string }) {
   const [open, setOpen] = useState(false)
   const live = useDesk((s) => s.live)
   const stop = useStopEverything()
+  // set on the click itself: the mutation's own isPending comes a moment later, too late for a double click
+  const sending = useRef(false)
+  const [busy, setBusy] = useState(false)
   const tell = useToast((s) => s.tell)
   const count = live?.instruments.reduce((a, i) => a + i.trades.length, 0) ?? 0
   const booked = live?.instruments.reduce((a, i) => a + total(i), 0) ?? 0
@@ -33,7 +36,7 @@ export function KillSwitchButton({ className }: { className: string }) {
         <StopEverythingDialog
           count={count}
           booked={booked}
-          busy={stop.isPending}
+          busy={busy}
           error={
             stop.error
               ? notBuilt(stop.error)
@@ -45,7 +48,14 @@ export function KillSwitchButton({ className }: { className: string }) {
             setOpen(false)
           }}
           onConfirm={() => {
+            if (sending.current) return
+            sending.current = true
+            setBusy(true)
             stop.mutate(undefined, {
+              onSettled: () => {
+                sending.current = false
+                setBusy(false)
+              },
               onSuccess: () => {
                 setOpen(false)
                 tell({

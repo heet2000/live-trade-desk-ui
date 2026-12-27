@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -142,6 +142,25 @@ describe('Kill switch', () => {
     await waitFor(() => {
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ confirm: 'STOP' })
     })
+  })
+
+  it('a double click on Stop everything sends it once', async () => {
+    const calls = mockApi({
+      'POST /api/v1/live/kill-switch': { accepted: ['gp-1'] },
+    })
+    useDesk.getState().seedLive(snapshot())
+    const user = userEvent.setup()
+    renderPage(<KillSwitchButton className="rail-kill" />)
+    await user.click(screen.getByRole('button', { name: /Kill switch/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Stop everything?' })
+    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'STOP')
+    const ok = within(dialog).getByRole('button', { name: 'Stop everything' })
+    fireEvent.click(ok)
+    fireEvent.click(ok)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
 
   it('says so when this backend has no kill switch API, and shows a coded answer as it is', async () => {
