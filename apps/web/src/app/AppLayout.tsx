@@ -28,6 +28,15 @@ const LINKS: { to: string; label: string; icon: IconName; end?: boolean; phone?:
   { to: '/settings', label: 'Settings', icon: 'gear', phone: false },
 ]
 
+/** Shown only while the first page of a visit loads (a lazy page opened by its address). */
+export function AppLoading() {
+  return (
+    <main className="app-loading">
+      <Loading height={400} />
+    </main>
+  )
+}
+
 export function AppLayout() {
   const me = useMe()
   const settings = useSettings()

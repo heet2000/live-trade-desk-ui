@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 
 import { LivePage } from '../features/live/LivePage'
 import { LoginPage } from '../pages/LoginPage'
-import { AppLayout } from './AppLayout'
+import { AppLayout, AppLoading } from './AppLayout'
 import { ToStrategy } from './redirects'
 
 /** The app's routes, as new objects on every call.
@@ -17,6 +17,7 @@ export function createRoutes() {
     {
       path: '/',
       Component: AppLayout,
+      HydrateFallback: AppLoading,
       children: [
         { index: true, Component: LivePage },
         {

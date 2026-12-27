@@ -554,3 +554,8 @@ table.data.wrap-cells td {
 .main .btn-danger {
   white-space: nowrap;
 }
+
+/* The first page of a visit is still loading (React Router's HydrateFallback) */
+.app-loading {
+  padding: 24px;
+}

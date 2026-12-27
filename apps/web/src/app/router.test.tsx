@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { mockApi } from '../test/utils'
 import { createRoutes } from './router'
@@ -17,6 +17,10 @@ function open(url: string) {
   )
 }
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 it('a second router still opens the Strategies page', async () => {
   mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/strategies': [] })
   const first = open('/strategies')
@@ -24,4 +28,14 @@ it('a second router still opens the Strategies page', async () => {
   first.unmount()
   open('/strategies')
   expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeInTheDocument()
+})
+
+it('opening a lazy page by its address shows a loading block first, with no router warning', async () => {
+  const warn = vi.spyOn(console, 'warn')
+  const error = vi.spyOn(console, 'error')
+  mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/strategies': [] })
+  open('/strategies')
+  expect(screen.getByLabelText('Loading')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeInTheDocument()
+  expect([...warn.mock.calls, ...error.mock.calls]).toEqual([])
 })
