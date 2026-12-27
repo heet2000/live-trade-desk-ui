@@ -50,6 +50,37 @@ const cutOff = (page: Page) =>
         ),
     )
 
+/** How far (px) the icon's middle is from the middle of the text next to it: 0 when they share a line. */
+const iconOffset = (page: Page, name: string | RegExp) =>
+  page
+    .getByRole('link', { name })
+    .first()
+    .evaluate((link) => {
+      const icon = Array.from(link.querySelectorAll('svg')).at(-1)
+      if (!icon) throw new Error('no icon in the link')
+      // the text node that holds the words next to the icon (in the link or a child of it)
+      const walk = document.createTreeWalker(icon.parentElement ?? link, NodeFilter.SHOW_TEXT)
+      let text: Node | null = walk.nextNode()
+      while (text && !text.textContent?.trim()) text = walk.nextNode()
+      if (!text) throw new Error('no text next to the icon')
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const t = range.getBoundingClientRect()
+      const i = icon.getBoundingClientRect()
+      return Math.abs(t.top + t.height / 2 - (i.top + i.height / 2))
+    })
+
+for (const width of [1440, 390]) {
+  test(`at ${String(width)} px the link icons sit on the line of their text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await signedIn(page, false)
+    await page.goto('/strategies')
+    expect(await iconOffset(page, new RegExp(`^${detail.name}, `))).toBeLessThan(3)
+    await page.goto(`/strategies/${detail.strategyId}`)
+    expect(await iconOffset(page, 'All strategies')).toBeLessThan(3)
+  })
+}
+
 for (const width of [1440, 390]) {
   test(`at ${String(width)} px the strategy header wraps, with nothing cut off`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
