@@ -33,18 +33,16 @@ export function StrategyRulesPage() {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <Back />
-      <header className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div className="stack" style={{ gap: 6 }}>
-          <div className="row" style={{ gap: 10 }}>
-            <h1 className="h1">{d.name}</h1>
-            <StateChip state={d.state} />
-          </div>
-          <span className="muted num" style={{ fontSize: 13 }}>
-            {d.strategyId}
-            {d.version === null ? '' : ` · v${String(d.version)}`} · {ENGINE_LABEL[d.engine]} ·{' '}
-            {d.instruments.join(', ')} · {d.timeframe}
-          </span>
+      <header className="st-head">
+        <div className="st-title">
+          <h1 className="h1">{d.name}</h1>
+          <StateChip state={d.state} />
         </div>
+        <span className="st-meta muted num">
+          {d.strategyId}
+          {d.version === null ? '' : ` · v${String(d.version)}`} · {ENGINE_LABEL[d.engine]} ·{' '}
+          {d.instruments.join(', ')} · {d.timeframe}
+        </span>
       </header>
       <RulesPdf detail={d} />
     </div>
