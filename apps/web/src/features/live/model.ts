@@ -83,8 +83,21 @@ export function price(n: number, decimals: number): string {
 export const signed = (n: number, decimals: number) => `${n < 0 ? '−' : '+'}${price(Math.abs(n), decimals)}`
 
 /** "3 g", "1 lot", "2 lots". */
+/** A quantity as the backend counts it: 6 decimals (so 3.57 − 3 shows 0.57, not 0.5700000000000003). */
+export const roundQty = (q: number) => Math.round(q * 1e6) / 1e6
+
 export const qty = (inst: Pick<LiveInstrument, 'unit'>, q: number) =>
-  `${String(q)} ${inst.unit}${inst.unit === 'lot' && q !== 1 ? 's' : ''}`
+  `${String(roundQty(q))} ${inst.unit}${inst.unit === 'lot' && roundQty(q) !== 1 ? 's' : ''}`
+
+/** The whole units a part close can take: at least 1 and less than what is open (the backend's rule), or
+ * null when that leaves nothing (1 unit or less is open). Steps are whole units, also for ounces. */
+export function partRange(open: number): { min: number; max: number } | null {
+  const max = Math.ceil(roundQty(open)) - 1
+  return max >= 1 ? { min: 1, max } : null
+}
+
+/** `q` kept inside the range. */
+export const clampQty = (q: number, r: { min: number; max: number }) => Math.min(r.max, Math.max(r.min, q))
 
 export const trades = (n: number) => `${String(n)} ${n === 1 ? 'trade' : 'trades'}`
 

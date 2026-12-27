@@ -3,16 +3,19 @@ import { describe, expect, it } from 'vitest'
 import {
   axisStep,
   canStopToEntry,
+  clampQty,
   closedRows,
   groups,
   historyText,
   ifStopsHit,
+  partRange,
   inr,
   pnl,
   pnlAt,
   price,
   priceRange,
   qty,
+  roundQty,
   rMultiple,
   signed,
   sortRows,
@@ -161,5 +164,26 @@ describe('rows', () => {
     })
     expect(closedRows(i, false)[0]?.what).toBe('Sell 2 g')
     expect(closedRows(i, true)[0]?.what).toBe('Gold Petal, sell 2 g')
+  })
+})
+
+describe('part close quantities', () => {
+  it('rounds like the backend, to 6 decimals', () => {
+    expect(roundQty(3.57 - 3)).toBe(0.57)
+    expect(roundQty(0.1 + 0.2)).toBe(0.3)
+    expect(qty({ unit: 'oz' }, 3.57 - 3)).toBe('0.57 oz')
+    expect(qty({ unit: 'lot' }, 2)).toBe('2 lots')
+    expect(qty({ unit: 'lot' }, 1)).toBe('1 lot')
+  })
+
+  it('allows whole units from 1 to just below the open quantity', () => {
+    expect(partRange(1.4)).toEqual({ min: 1, max: 1 })
+    expect(partRange(3.57)).toEqual({ min: 1, max: 3 })
+    expect(partRange(2)).toEqual({ min: 1, max: 1 })
+    expect(partRange(10)).toEqual({ min: 1, max: 9 })
+    expect(partRange(1)).toBeNull()
+    expect(partRange(0.8)).toBeNull()
+    expect(clampQty(0, { min: 1, max: 3 })).toBe(1)
+    expect(clampQty(7, { min: 1, max: 3 })).toBe(3)
   })
 })

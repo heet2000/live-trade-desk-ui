@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
-import { groups, inr, pnlAt, price, qty, total, tone, tradeName, trades } from './model'
+import { clampQty, groups, inr, partRange, pnlAt, price, qty, total, tone, tradeName, trades } from './model'
 
 /** A modal dialog, labelled by its child <h2 id="lv-dlg-title">: focus starts on Cancel (or the first field), Tab stays inside, Esc or the scrim cancels. */
 export function Dialog({
@@ -117,7 +117,10 @@ export function CloseTradeDialog({
   onCancel: () => void
   onConfirm: (qty: number | null) => void
 }) {
-  const [q, setQ] = useState(() => (part ? Math.max(1, Math.floor(trade.qty / 2)) : trade.qty))
+  const range = partRange(trade.qty)
+  const [chosen, setQ] = useState(() => Math.floor(trade.qty / 2))
+  // the open quantity can shrink while the dialog is open: what is shown and sent stays in range
+  const q = range ? clampQty(chosen, range) : 0
   const n = part ? q : trade.qty
   const booked = pnlAt(inst, trade, inst.last, n)
   const title = part ? 'Close part of this trade' : 'Close this trade?'
@@ -130,7 +133,10 @@ export function CloseTradeDialog({
           {inst.name} at the market price.
         </p>
       </div>
-      {part && (
+      {part && !range && (
+        <p role="status">Only {qty(inst, trade.qty)} is open now, so only the whole trade can be closed.</p>
+      )}
+      {part && range && (
         <div className="lv-dr" style={{ border: 0, height: 44 }}>
           <span>Close now</span>
           <span className="lv-step">
@@ -138,7 +144,7 @@ export function CloseTradeDialog({
               type="button"
               aria-label="Less"
               onClick={() => {
-                setQ((v) => Math.max(1, v - 1))
+                setQ(clampQty(q - 1, range))
               }}
             >
               −
@@ -150,7 +156,7 @@ export function CloseTradeDialog({
               type="button"
               aria-label="More"
               onClick={() => {
-                setQ((v) => Math.min(trade.qty - 1, v + 1))
+                setQ(clampQty(q + 1, range))
               }}
             >
               +
@@ -168,6 +174,7 @@ export function CloseTradeDialog({
       </div>
       <Buttons
         ok={part ? `Close ${qty(inst, q)}` : 'Close trade'}
+        disabled={part && !range}
         busy={busy}
         onCancel={onCancel}
         onOk={() => {
