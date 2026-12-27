@@ -77,11 +77,9 @@ fmt: ## Format all code (Prettier)
 
 check: lint typecheck test ## Everything CI runs, locally
 
-gen-types: ## Regenerate API types and the StrategySpec Zod schema from the backend repo (BACKEND_REPO in .env)
-	cd "$(BACKEND_REPO)/backend" && uv run python -m app.scripts.export_openapi openapi.json \
-	  && uv run python -m app.scripts.export_spec_schema "$(CURDIR)/packages/strategy-spec/schema/strategy-spec.v1.json"
+gen-types: ## Regenerate the API types from the backend repo's OpenAPI schema (BACKEND_REPO in .env)
+	cd "$(BACKEND_REPO)/backend" && uv run python -m app.scripts.export_openapi openapi.json
 	OPENAPI_SOURCE="$$(cd "$(BACKEND_REPO)" && pwd)/backend/openapi.json" $(PNPM) --filter @desk/api-client gen
-	$(PNPM) --filter @desk/strategy-spec gen
 
 hooks: ## Install the git pre-commit hooks (needs uv: brew install uv)
 	uvx pre-commit install

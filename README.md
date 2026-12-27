@@ -117,6 +117,6 @@ repository as it is.
 ## Layout
 
 pnpm + Turborepo workspace: `apps/web` (React, TypeScript, Vite, TanStack Query, React Router) and the packages
-`ui-kit` (design tokens, components), `charts`, `api-client` (OpenAPI types), `live-stream` (WebSockets),
-`strategy-spec` and `config`. Design: [docs/design/](docs/design/). Rules for contributors and Claude Code:
+`ui-kit` (design tokens, components), `charts`, `api-client` (OpenAPI types), `live-stream` (WebSockets)
+and `config`. Design: [docs/design/](docs/design/). Rules for contributors and Claude Code:
 [CLAUDE.md](CLAUDE.md).

@@ -257,9 +257,6 @@ importers:
       '@desk/live-stream':
         specifier: workspace:*
         version: link:../../packages/live-stream
-      '@desk/strategy-spec':
-        specifier: workspace:*
-        version: link:../../packages/strategy-spec
       '@desk/ui-kit':
         specifier: workspace:*
         version: link:../../packages/ui-kit
@@ -327,19 +324,6 @@ importers:
       zustand:
         specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.4)(react@19.3.1)
-    devDependencies:
-      '@desk/config':
-        specifier: workspace:*
-        version: link:../config
-
-  packages/strategy-spec:
-    dependencies:
-      '@desk/api-client':
-        specifier: workspace:*
-        version: link:../api-client
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@desk/config':
         specifier: workspace:*
