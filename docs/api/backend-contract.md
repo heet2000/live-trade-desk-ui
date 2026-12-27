@@ -1,6 +1,31 @@
 # Backend work for the new frontend: API contract and repo changes
 
-Version 1 · 26 December 2026
+Version 2 · 27 December 2026 (version 1: 26 December 2026)
+
+> **Status, 27 December 2026: the backend has built this.** The Live Trades API (section 3), the `live:summary`
+> channel (section 4), one registry for every engine with the `engine` field (section 2.1, items 1 and 2) and the
+> removal of the old frontend (section 8) are in the Live-Trading-Dashboard repository. Checked against its code
+> and its running API. What differs from version 1:
+>
+> - **Strategy pages changed (the owner's decision, 27 December).** The frontend no longer has per-strategy
+>   sub-pages (engine tab, live chart, lifecycle and gates, per-strategy backtests). Strategies shows one banner per
+>   registered strategy; a click shows that strategy's **rules as a PDF**. Of section 2.2 the frontend now calls only
+>   `GET /api/v1/strategies`, `GET /api/v1/strategies/{id}`, `GET /api/v1/strategies/{id}/drift` (Journal) and
+>   the new `GET /api/v1/strategies/{id}/rules.pdf`. The rest of 2.2 and the engine pages listed under it are no
+>   longer called. `RegistryDetail.spec` (2.1, item 3) is not shown any more.
+> - **Still open on the backend:** `GET /api/v1/strategies/{id}/rules.pdf`. Until it exists the page says "The rules
+>   PDF is not available yet". The request, with its reason and use case, is in
+>   [backend-changes.md](backend-changes.md) (PDF next to it).
+> - **Section 4, timing as built:** while a trade is open and its market is open, the server sends a frame at least
+>   every 1.75 s; the socket itself sends `{type: "hb"}` after 10 s with nothing else. `feed.status` turns `stale`
+>   when an open market has had no price for 5 s. Version 1 said the frontend marks prices stale "after 5 s without
+>   a frame"; that was wrong (a quiet, closed market sends no frames). The frontend now shows "Prices stopped" only
+>   when `feed.status` is `stale`, the socket is reconnecting or offline, or nothing at all (frames or heartbeats)
+>   came for 25 s.
+> - **Errors (3.9):** as listed, including the 404 codes. A 404 or 501 *without* a code means "this backend has no
+>   such API"; with a code it is the API's own answer, and the frontend shows its message.
+> - **Not in the API:** the end of a "pause for today" (`paused_until` is stored, not sent). The frontend has no
+>   Resume button, so it does not need it.
 
 This document is the whole brief for the backend work in the **Live-Trading-Dashboard** repository
 (github.com/heet2000/Live-Trading-Dashboard). Hand it to Claude Code opened in that repository. It covers:
@@ -305,8 +330,9 @@ On the existing multiplexed socket **`/api/v1/ws`** (same protocol as the `strat
 - Then frames carry the **whole `LiveSnapshot` every time** (`type` may be `snapshot` or `delta`; the frontend
   replaces its copy either way), at most **4 per second**, and only when something changed (price, trade, status).
   `seq` goes up by one per frame; after a gap the client sends `resync` and expects a `snapshot`.
-- With open trades and a market open, send at least one frame every 2 s (the frontend marks prices stale after 5 s
-  without a frame).
+- With open trades and a market open, send at least one frame every 2 s (built: every 1.75 s). A closed market or
+  a page without open trades may stay quiet: the frontend does not take silence alone as stale prices (see the
+  status note at the top).
 
 Add the channel to the socket's allowed channel names (today `strategy:…` and `terminal:summary`).
 

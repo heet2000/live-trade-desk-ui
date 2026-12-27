@@ -90,21 +90,29 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 
 ## When something does not work
 
-- **The page says "Live Trades is not available yet"**: the backend does not have `/api/v1/live` yet. See
-  [docs/api/backend-contract.md](docs/api/backend-contract.md) (and the PDF next to it).
+- **The page says "Live Trades is not available yet"**: the backend is older than this app and has no Live Trades
+  API (`GET /api/v1/live` answers 404). Update the backend repository, then restart it (`make up` in the backend
+  folder).
+- **A strategy says "The rules PDF is not available yet"**: the backend has no rules PDF API yet
+  (`GET /api/v1/strategies/{id}/rules.pdf`). It is the open item in
+  [docs/api/backend-changes.md](docs/api/backend-changes.md).
 - **Sign-in fails or every page shows an error**: the backend is not running. Run `make up` in the backend folder,
   then check http://localhost:8000/docs.
 - **Port 3000 is in use**: stop the other frontend (`make down`, or Ctrl+C on `make dev`), or set `WEB_PORT` in
   `.env`.
-- **Live prices do not move**: the WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
+- **"Prices stopped" on Live**: the backend says the feed is stale, the socket is reconnecting, or nothing came over
+  the socket for 25 seconds. The WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
   backend's logs with `docker compose logs -f backend` in the backend folder.
+- **Prices do not move, without that bar**: a market that is closed, or a replay that reached the end of its data,
+  sends no new prices. That is not an error. Load newer candles in the backend to move the replay on.
 
 ## The backend's work for this app
 
-[docs/api/backend-contract.md](docs/api/backend-contract.md) (PDF: `docs/api/backend-contract.pdf`) is the brief for
-the backend: the Live Trades API and WebSocket channel, one strategy list for every engine with full rules, the
-endpoints this app uses, and step-by-step directions to remove the old frontend from the backend repository with
-every configuration change there.
+The backend built the Live Trades API and its WebSocket channel on 27 December 2026
+([docs/api/backend-contract.md](docs/api/backend-contract.md) says what this app expects, and what differs).
+One item is still open: the rules PDF of each strategy. [docs/api/backend-changes.md](docs/api/backend-changes.md)
+(PDF next to it) lists it with its reason and use case, and is written so it can be handed to the backend
+repository as it is.
 
 ## Layout
 

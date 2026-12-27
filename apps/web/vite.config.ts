@@ -8,18 +8,18 @@ const port = Number(process.env.WEB_PORT ?? 3000)
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  // Port 3000, so this app runs next to the old frontend (8080 Docker, 5173 dev) against one backend.
+  // Port 3000 (WEB_PORT changes it); the backend of the Live-Trading-Dashboard repo runs on 8000.
   server: {
     port,
     strictPort: true,
     proxy: {
-      // REST and the WebSocket stream (/api/ws/stream) both live under /api.
+      // REST and the WebSocket stream (/api/v1/ws) both live under /api.
       '/api': { target: backend, changeOrigin: true, ws: true },
     },
   },
   preview: { port, strictPort: true },
   build: {
-    // React, TanStack Query and Lightweight Charts load with the dashboard (~180 kB gzip); other pages are split.
+    // React and TanStack Query load with the Live page; other pages are split into their own chunks.
     chunkSizeWarningLimit: 700,
   },
   test: {
