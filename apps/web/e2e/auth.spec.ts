@@ -44,7 +44,9 @@ test("the old frontend's addresses still lead somewhere", async ({ page }) => {
     ['/registry', /\/strategies$/],
     ['/gold-petal', /\/strategies$/],
     ['/instruments', /\/markets$/],
-    ['/s/xau-ema-trend-15m', /\/strategies\/xau-ema-trend-15m\/chart$/],
+    // the per-strategy chart and sub-pages were removed: old links open the strategy's rules page
+    ['/s/xau-ema-trend-15m', /\/strategies\/xau-ema-trend-15m$/],
+    ['/strategies/xau-ema-trend-15m/chart', /\/strategies\/xau-ema-trend-15m$/],
   ] as const) {
     await page.goto(from)
     await expect(page).toHaveURL(to)
