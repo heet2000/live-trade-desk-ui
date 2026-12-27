@@ -3,7 +3,7 @@
 The frontend of a trading desk that runs strategies on paper at live market prices: Live paper trade, Strategies, P&L, Settings. The backend
 (FastAPI, WebSocket, database, trading engine, Docker stack) lives in the **Live-Trading-Dashboard** repository; this repo only talks to it over `/api`.
 
-After any code change, use the regression-tests skill before you commit. A commit with failing or skipped tests is not allowed.
+After any code change, use the regression-tests skill before you commit: it says which tests to write. Never commit a test that is switched off.
 
 ## Hard rules
 
@@ -26,11 +26,15 @@ After any code change, use the regression-tests skill before you commit. A commi
   the work and commits there; never work on `main`.
 - **Ask before every pull request.** When work is done, ask the owner whether to open a PR for it; never
   open one on your own.
-- **Every pull request has a description of its own**: what it changes and why, how it was tested (results,
-  failures included) and what is left open. After each push to the PR's branch, update the description
+- **Every pull request has a description of its own**: what it changes and why, which tests were added or
+  changed, and what is left open. Never say that a check passed unless it ran. After each push to the PR's branch, update the description
   so it matches all the PR's changes; no one needs to ask for that.
 - **No "Generated with Claude Code" line in a pull request description**, or any line like it.
-- Small commits with clear messages; run the tests before each commit.
+- Small commits with clear messages.
+- **CI checks run on GitHub only.** Do not run the CI checks (tests, lint, types, build) on the owner's computer, not
+  before a commit, a push or a pull request. Still write and update the tests for every change. If a check fails on
+  GitHub, the owner asks for the fix. CI does not run the Playwright tests (`apps/web/e2e`): when a change
+  touches what they cover, say so to the owner and in the pull request.
 - **Every feature comes with its tests.** New or changed behaviour gets unit tests (and component, or
   Playwright tests where it applies) in the same change. A feature without tests is not done.
 - **A big feature change updates the README.** When a change adds, changes or removes a big feature, update this
