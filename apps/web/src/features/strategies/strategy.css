@@ -1,69 +1,97 @@
-/* Strategy pages: state dots, the live chart's two columns and signal list. */
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted-2);
-  flex: none;
+/* Strategies: one banner per registered strategy, and the page with its rules PDF. */
+.st-list {
+  container: st-list / inline-size;
 }
-.dot.paper {
-  background: var(--pos);
-}
-.dot.live {
-  background: var(--neg);
-  box-shadow: 0 0 6px var(--neg);
-}
-.dot.paused {
-  background: var(--warn);
-}
-.chip.pos {
-  color: var(--pos);
-}
-.chip.neg {
-  color: var(--neg);
-}
-/* a strategy trading real money gets a red outline */
-.live-outline {
-  box-shadow: 0 0 0 2px var(--neg);
-  border-radius: 10px;
-  padding: 8px;
-}
-.desk-2col {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-  gap: 16px;
-}
-.desk-signals {
+.st-grid {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+@container st-list (max-width: 520px) {
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.st-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+.st-card:hover {
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+}
+.st-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.st-card[data-state='PAUSED'] {
+  border-left-color: var(--warn);
+}
+.st-card[data-state='PAPER_TRADING'] {
+  border-left-color: var(--pos);
+}
+.st-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.st-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.st-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
   font-size: 13px;
 }
-/* sub-tabs of one strategy: Overview, Live chart, Lifecycle, Backtests */
-.subnav {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.subnav a {
-  padding: 10px 14px;
+.st-facts dt {
   color: var(--muted);
-  text-decoration: none;
+}
+.st-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.st-open {
+  margin-top: auto;
+  color: var(--act);
+  font-size: 13px;
   font-weight: 500;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  white-space: nowrap;
 }
-.subnav a:hover {
+/* the rules PDF fills the space under the header */
+.st-pdf {
+  width: 100%;
+  height: calc(100dvh - 180px);
+  min-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.st-back {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.st-back:hover {
   color: var(--text);
 }
-.subnav a[aria-current='page'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+.st-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

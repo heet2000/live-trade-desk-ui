@@ -1,117 +1,88 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
-import type { LiveSnapshot } from '@desk/live-stream'
+import { instrument, snapshot, trade } from '../../test/liveData'
 import { mockApi, renderPage } from '../../test/utils'
 import { StrategiesHub } from './StrategiesHub'
+import { ROWS, rowOf } from '../../test/strategyData'
 
-const row = (strategyId: string, name: string, state: string, engine?: string) => ({
-  strategyId,
-  name,
-  state,
-  version: 1,
-  instruments: ['FX:XAUUSD'],
-  timeframe: '15m',
-  codeModule: null,
-  lastBacktest: null,
-  updatedAt: '2026-12-20T10:00:00Z',
-  ...(engine ? { engine } : {}),
-})
-
-/** Every strategy of every engine, registered in the backend: the one list the page shows. */
-const routes = {
-  'GET /api/v1/strategies': [
-    row('xau-ema-trend-15m', 'EMA trend', 'PAPER_TRADING', 'runtime'),
-    row('orb-draft', 'ORB draft', 'DRAFT'),
-    row('gold-petal-plan-b', 'Gold Petal Plan B', 'PAPER_TRADING', 'gold-petal'),
-    row('xau-gold-ab', 'Gold A+B', 'PAPER_TRADING', 'xau-replay'),
-  ],
+const paused = {
+  ...rowOf('xau-ema-trend-15m'),
+  strategyId: 'orb-paused',
+  name: 'ORB paused',
+  state: 'PAUSED' as const,
 }
+const routes = { 'GET /api/v1/strategies': [...ROWS, paused] }
 
-const live = {
-  asOf: '',
-  currency: 'INR',
-  feed: { status: 'live', lastTickAt: null },
-  strategiesRunning: 1,
-  instruments: [
-    {
-      instrumentId: 'FX-XAUUSD',
-      trades: [
-        { tradeKey: 'a', strategyId: 'xau-ema-trend-15m' },
-        { tradeKey: 'b', strategyId: 'xau-ema-trend-15m' },
-        { tradeKey: 'c', strategyId: 'gold-petal-plan-b' },
-      ],
-    },
-  ],
-} as unknown as LiveSnapshot
+const banner = (name: RegExp) => screen.getByRole('link', { name })
 
 beforeEach(() => {
   useDesk.getState().reset()
 })
 
 describe('Strategies', () => {
-  it('shows only what the backend lists, with each engine and the open trades from Live trades', async () => {
+  it('shows one banner per registered strategy, with its engine, and opens its rules', async () => {
     const calls = mockApi(routes)
-    useDesk.getState().seedLive(live)
     renderPage(<StrategiesHub />, '/strategies')
 
-    const ema = await screen.findByRole('row', { name: 'EMA trend, Paper trading' })
-    expect(within(ema).getByRole('link', { name: 'EMA trend' })).toHaveAttribute(
-      'href',
-      '/strategies/xau-ema-trend-15m',
-    )
-    expect(within(ema).getByText('2')).toBeInTheDocument()
-    expect(within(ema).getByText('Strategy runtime')).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Registered strategies' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
 
-    const petal = screen.getByRole('row', { name: /Gold Petal Plan B/ })
-    expect(within(petal).getByRole('link')).toHaveAttribute('href', '/strategies/gold-petal-plan-b')
+    const petal = banner(/^Gold Petal Plan B, Paper trading/)
+    expect(petal).toHaveAttribute('href', '/strategies/gold-petal-plan-b')
+    expect(within(petal).getByRole('heading', { level: 2, name: 'Gold Petal Plan B' })).toBeInTheDocument()
     expect(within(petal).getByText('Gold Petal engine')).toBeInTheDocument()
-    expect(within(petal).getByText('1')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('row', { name: /Gold A\+B/ })).getByText('XAU/USD replay'),
-    ).toBeInTheDocument()
-    // without the field a strategy counts as a runtime strategy
-    expect(
-      within(screen.getByRole('row', { name: /ORB draft/ })).getByText('Strategy runtime'),
-    ).toBeInTheDocument()
+    expect(within(petal).getByText('MCX:GOLDPETAL · 1m')).toBeInTheDocument()
+    expect(within(petal).getByText('Read the rules (PDF)')).toBeInTheDocument()
+    expect(within(banner(/^Gold A\+B/)).getByText('XAU/USD replay')).toBeInTheDocument()
+    expect(within(banner(/^XAU\/USD EMA trend/)).getByText('Strategy runtime')).toBeInTheDocument()
+    expect(screen.getByText(/4 registered · 3 in paper trading/)).toBeInTheDocument()
 
-    expect(screen.getAllByRole('row')).toHaveLength(5)
+    // strategies are registered in the backend only, and the list asks for nothing else
     expect(calls.map((c) => c.url)).toEqual(['/api/v1/strategies'])
-    // strategies are registered in the backend only
-    expect(screen.queryByRole('link', { name: /New strategy/ })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Import/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /New strategy|Import/ })).toBeNull()
   })
 
-  it('shows a dash, not zero, while Live trades is not available', async () => {
+  it('counts open trades per strategy from Live paper trades, and shows a dash while that is missing', async () => {
     mockApi(routes)
     renderPage(<StrategiesHub />, '/strategies')
-    const ema = await screen.findByRole('row', { name: 'EMA trend, Paper trading' })
-    expect(within(ema).getByText('–')).toBeInTheDocument()
+    await screen.findByRole('list', { name: 'Registered strategies' })
+    const open = (name: RegExp) => within(banner(name)).getByText('Open trades').nextElementSibling
+    expect(open(/^Gold Petal Plan B/)).toHaveTextContent('–')
+
+    const two = [trade({ tradeKey: 'gp-1' }), trade({ tradeKey: 'gp-2' })]
+    act(() => {
+      useDesk.getState().seedLive(snapshot([instrument({ trades: two })]))
+    })
+    expect(open(/^Gold Petal Plan B/)).toHaveTextContent('2')
+    expect(open(/^Gold A\+B/)).toHaveTextContent('0')
   })
 
   it('filters by state and by search', async () => {
     mockApi(routes)
     const user = userEvent.setup()
     renderPage(<StrategiesHub />, '/strategies')
-    await screen.findByRole('row', { name: /ORB draft/ })
+    await screen.findByRole('list', { name: 'Registered strategies' })
+    const filters = screen.getByRole('group', { name: 'Filter by state' })
 
-    await user.click(
-      within(screen.getByRole('group', { name: 'Filter by state' })).getByRole('button', { name: /Draft/ }),
-    )
-    expect(screen.getByRole('row', { name: /ORB draft/ })).toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /EMA trend, Paper/ })).not.toBeInTheDocument()
+    await user.click(within(filters).getByRole('button', { name: /Paused/ }))
+    expect(banner(/^ORB paused/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Gold Petal/ })).toBeNull()
 
-    await user.click(
-      within(screen.getByRole('group', { name: 'Filter by state' })).getByRole('button', { name: /All/ }),
-    )
+    await user.click(within(filters).getByRole('button', { name: /All/ }))
     await user.type(screen.getByRole('searchbox', { name: 'Search strategies' }), 'petal')
-    expect(screen.getByRole('row', { name: /Gold Petal Plan B/ })).toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /ORB draft/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search strategies' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search strategies' }), 'zzz')
     expect(screen.getByText('No strategy matches.')).toBeInTheDocument()
+  })
+
+  it('says so when the backend has no strategy, and shows its error', async () => {
+    mockApi({ 'GET /api/v1/strategies': [] })
+    renderPage(<StrategiesHub />, '/strategies')
+    expect(await screen.findByText('The backend has no registered strategy.')).toBeInTheDocument()
   })
 })

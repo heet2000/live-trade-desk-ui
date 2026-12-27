@@ -1,6 +1,3 @@
-export * from './CandleChart'
 export * from './SeriesChart'
 export * from './Heatmap'
 export * from './chartTheme'
-export * from './StrategyChart'
-export * from './strategyChartData'

@@ -7,7 +7,7 @@ import { mockApi, renderPage, reply } from '../../test/utils'
 import { KillSwitchButton } from './KillSwitch'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
-import { instrument, snapshot, trade } from './testData'
+import { instrument, snapshot, trade } from '../../test/liveData'
 
 beforeEach(() => {
   localStorage.clear()
@@ -20,7 +20,7 @@ describe('Live trades', () => {
     mockApi({})
     renderPage(<LivePage />)
     expect(await screen.findByText('Live Trades is not available yet')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Live trades' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Live paper trades' })).toBeInTheDocument()
   })
 
   it('shows a coded error in plain words, with a retry', async () => {

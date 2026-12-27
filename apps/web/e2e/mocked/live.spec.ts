@@ -8,7 +8,7 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 const trade = {
   tradeKey: 'gp-1',
   engine: 'gold-petal',
-  strategyId: 'gold-petal',
+  strategyId: 'gold-petal-plan-b',
   strategyName: 'HAB',
   side: 'buy',
   qty: 3,
@@ -145,6 +145,6 @@ test('phone width: the rail becomes a bottom bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signedIn(page, snapshot([gold(9820, [trade])]))
   const rail = page.getByRole('navigation', { name: 'Pages' })
-  await expect(rail.getByRole('link', { name: /Live/ })).toBeVisible()
+  await expect(rail.getByRole('link', { name: /^Live paper trade/ })).toBeVisible()
   await expect(rail.getByRole('link', { name: 'Settings' })).toBeHidden()
 })

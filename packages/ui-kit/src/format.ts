@@ -52,48 +52,27 @@ export function signClass(v: number | null | undefined): string {
 }
 
 const df = new Map<string, Intl.DateTimeFormat>()
-function dateFormat(tz: TimeZone, kind: 'time' | 'datetime' | 'date' | 'short'): Intl.DateTimeFormat {
-  const key = `${tz}-${kind}`
-  let f = df.get(key)
+/** "YYYY-MM-DD, HH:MM" in the zone (en-CA gives ISO-like dates), one formatter per zone. */
+function dateFormat(tz: TimeZone): Intl.DateTimeFormat {
+  let f = df.get(tz)
   if (!f) {
-    const base: Intl.DateTimeFormatOptions = { timeZone: tz, hourCycle: 'h23' }
-    const opts: Intl.DateTimeFormatOptions =
-      kind === 'time'
-        ? { ...base, hour: '2-digit', minute: '2-digit' }
-        : kind === 'date'
-          ? { ...base, year: 'numeric', month: '2-digit', day: '2-digit' }
-          : kind === 'short'
-            ? { ...base, month: 'short', day: 'numeric' }
-            : {
-                ...base,
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              }
-    f = new Intl.DateTimeFormat('en-CA', opts)
-    df.set(key, f)
+    f = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    df.set(tz, f)
   }
   return f
 }
 
-/** epoch milliseconds -> "HH:MM" in the zone */
-export function timeOf(ms: number | null | undefined, tz: TimeZone): string {
-  return ms == null ? '–' : dateFormat(tz, 'time').format(ms)
-}
-
 /** epoch milliseconds -> "YYYY-MM-DD HH:MM" in the zone */
 export function dateTime(ms: number | null | undefined, tz: TimeZone): string {
-  return ms == null ? '–' : dateFormat(tz, 'datetime').format(ms).replace(',', '')
-}
-
-export function dateOf(ms: number | null | undefined, tz: TimeZone): string {
-  return ms == null ? '–' : dateFormat(tz, 'date').format(ms)
-}
-
-export function shortDate(ms: number, tz: TimeZone): string {
-  return dateFormat(tz, 'short').format(ms)
+  return ms == null ? '–' : dateFormat(tz).format(ms).replace(',', '')
 }
 
 export function duration(minutes: number): string {

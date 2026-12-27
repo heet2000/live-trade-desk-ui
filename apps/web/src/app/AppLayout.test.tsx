@@ -5,9 +5,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
-import { snapshot } from '../features/live/testData'
+import { snapshot } from '../test/liveData'
+import { detailOf, ROWS } from '../test/strategyData'
 import { mockApi } from '../test/utils'
-import { routes } from './router'
+import { createRoutes } from './router'
 
 /** A WebSocket that never connects: the rail and the pages must work without frames. */
 class QuietSocket {
@@ -28,7 +29,7 @@ const me = { id: 1, email: 'demo@example.test', display_name: 'Demo' }
 
 function open(url: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter(routes, { initialEntries: [url] })
+  const router = createMemoryRouter(createRoutes(), { initialEntries: [url] })
   render(
     <QueryClientProvider client={qc}>
       <RouterProvider router={router} />
@@ -50,7 +51,10 @@ describe('left rail', () => {
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     for (const name of ['Strategies', 'Backtests', 'Journal', 'Markets', 'Risk', 'Settings'])
       expect(within(rail).getByRole('link', { name })).toBeInTheDocument()
-    expect(within(rail).getByRole('link', { name: /Live/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     expect(await within(rail).findByLabelText('1 open trades')).toBeInTheDocument()
     expect(within(rail).getByText('Paper')).toBeInTheDocument()
     expect(within(rail).getByRole('button', { name: /Kill switch/ })).toBeInTheDocument()
@@ -75,19 +79,30 @@ describe('left rail', () => {
   })
 })
 
-describe("the old frontend's addresses", () => {
+describe('old addresses', () => {
   it.each([
-    ['/terminal', '/'],
-    ['/registry', '/strategies'],
-    ['/gold-petal', '/strategies'],
-    ['/instruments', '/markets'],
-    ['/s/xau-ema-trend-15m', '/strategies/xau-ema-trend-15m/chart'],
-    ['/no-such-page', '/'],
-  ])('%s goes to %s', async (from, to) => {
-    mockApi({ 'GET /api/auth/me': me })
-    const router = open(from)
-    await vi.waitFor(() => {
-      expect(router.state.location.pathname).toBe(to)
+    ['/terminal', '/', 'Live paper trades'],
+    ['/registry', '/strategies', 'Strategies'],
+    ['/gold-petal', '/strategies', 'Strategies'],
+    ['/instruments', '/markets', 'Instruments'],
+    ['/s/xau-ema-trend-15m', '/strategies/xau-ema-trend-15m', 'XAU/USD EMA trend, 15 minutes (demo)'],
+    ['/strategies/gold-petal-plan-b/engine', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B'],
+    [
+      '/strategies/gold-dual-regime/backtests/1',
+      '/strategies/gold-dual-regime',
+      'Gold A+B (session breakout + trend)',
+    ],
+    ['/no-such-page', '/', 'Live paper trades'],
+  ])('%s goes to %s and shows its page', async (from, to, heading) => {
+    mockApi({
+      'GET /api/auth/me': me,
+      'GET /api/v1/strategies': ROWS,
+      ...Object.fromEntries(
+        ROWS.map((r) => [`GET /api/v1/strategies/${r.strategyId}`, detailOf(r.strategyId)]),
+      ),
     })
+    const router = open(from)
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(to)
   })
 })

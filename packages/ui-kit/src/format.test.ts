@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dateTime, duration, money, pct, price, rMult, signClass, timeOf } from './format'
+import { dateTime, duration, money, pct, price, rMult, signClass } from './format'
 
 describe('format', () => {
   it('formats prices and money with a real minus sign', () => {
@@ -14,14 +14,13 @@ describe('format', () => {
 
   it('shows one UTC instant in New York, UTC and India time', () => {
     const ms = Date.UTC(2025, 0, 15, 14, 30) // 14:30 UTC in winter
-    expect(timeOf(ms, 'UTC')).toBe('14:30')
-    expect(timeOf(ms, 'America/New_York')).toBe('09:30')
-    expect(timeOf(ms, 'Asia/Kolkata')).toBe('20:00')
+    expect(dateTime(ms, 'UTC')).toBe('2025-01-15 14:30')
     expect(dateTime(ms, 'America/New_York')).toBe('2025-01-15 09:30')
+    expect(dateTime(ms, 'Asia/Kolkata')).toBe('2025-01-15 20:00')
   })
 
   it('follows New York daylight saving time', () => {
-    expect(timeOf(Date.UTC(2025, 6, 15, 13, 30), 'America/New_York')).toBe('09:30')
+    expect(dateTime(Date.UTC(2025, 6, 15, 13, 30), 'America/New_York')).toBe('2025-07-15 09:30')
   })
 
   it('classifies signs and durations', () => {

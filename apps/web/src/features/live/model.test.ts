@@ -25,7 +25,7 @@ import {
   trades,
   when,
 } from './model'
-import { instrument, trade } from './testData'
+import { instrument, trade } from '../../test/liveData'
 
 describe('Live Trades P&L (gross, from the API pointValue)', () => {
   it('a buy makes money when the price rises, a sell when it falls', () => {

@@ -16,7 +16,7 @@ test('demo sign-in opens Live trades, every page of the left rail loads, Setting
   await page.goto('/login')
   await page.getByRole('button', { name: 'Open demo workspace' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Live trades' })).toBeAttached()
+  await expect(page.getByRole('heading', { level: 1, name: 'Live paper trades' })).toBeAttached()
 
   const rail = page.getByRole('navigation', { name: 'Pages' })
   for (const [link, heading] of [

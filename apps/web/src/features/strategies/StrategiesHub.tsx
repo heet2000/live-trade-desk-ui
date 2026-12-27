@@ -1,36 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 
 import { useDesk } from '@desk/live-stream'
 import { ErrorBanner, Ico, Loading, PageHeader } from '@desk/ui-kit'
-import { num, pct } from '@desk/ui-kit/format'
-import {
-  ENGINE_LABEL,
-  engineOf,
-  STATE_LABEL,
-  useRegistry,
-  type LifecycleState,
-  type RegistryRow,
-} from '../../shared/registry'
+import { ENGINE_LABEL, STATE_LABEL, useRegistry, type LifecycleState } from '../../shared/registry'
 import { openTrades } from './hub'
 import { StateChip } from './StateChip'
 import './strategy.css'
-
-/** One row of the hub: a strategy of any engine. */
-export interface HubRow {
-  key: string
-  to: string
-  name: string
-  sub: string
-  engine: string
-  instruments: string
-  timeframe: string
-  state: LifecycleState
-  status: string
-  lastBacktest: string
-  /** Open trades now, from Live Trades (null when the backend does not serve it). */
-  open: number | null
-}
 
 const FILTERS: (LifecycleState | 'ALL')[] = [
   'ALL',
@@ -44,38 +20,14 @@ const FILTERS: (LifecycleState | 'ALL')[] = [
   'RETIRED',
 ]
 
-function lastBacktest(r: RegistryRow): string {
-  const b = r.lastBacktest
-  if (!b) return 'not run yet'
-  return `Sharpe ${num(b.sharpe ?? null)} · DD ${pct(b.maxDrawdownPct === null ? null : Math.abs(b.maxDrawdownPct))}`
-}
-
-/** Every strategy in one list: the registry, the XAU/USD replay strategies and Gold Petal Plan B. */
+/** Every strategy the backend registered, one banner each; a banner opens the strategy's rules (PDF). */
 export function StrategiesHub() {
   const registry = useRegistry()
   const live = useDesk((s) => s.live)
-  const navigate = useNavigate()
   const [filter, setFilter] = useState<LifecycleState | 'ALL'>('ALL')
   const [query, setQuery] = useState('')
   const open = useMemo(() => openTrades(live), [live])
-
-  const rows = useMemo<HubRow[]>(
-    () =>
-      (registry.data ?? []).map((r) => ({
-        key: r.strategyId,
-        to: `/strategies/${encodeURIComponent(r.strategyId)}`,
-        name: r.name,
-        sub: `${r.strategyId} · v${String(r.version ?? '-')}`,
-        engine: ENGINE_LABEL[engineOf(r)],
-        instruments: r.instruments.join(', '),
-        timeframe: r.timeframe,
-        state: r.state,
-        status: STATE_LABEL[r.state],
-        lastBacktest: lastBacktest(r),
-        open: open ? (open.get(r.strategyId) ?? 0) : null,
-      })),
-    [registry.data, open],
-  )
+  const rows = useMemo(() => registry.data ?? [], [registry.data])
 
   const counts = useMemo(() => {
     const c = new Map<string, number>()
@@ -87,29 +39,30 @@ export function StrategiesHub() {
   const shown = rows.filter(
     (r) =>
       (filter === 'ALL' || r.state === filter) &&
-      `${r.name} ${r.sub} ${r.engine} ${r.instruments} ${r.status}`.toLowerCase().includes(q),
+      [r.name, r.strategyId, ENGINE_LABEL[r.engine], r.instruments.join(' '), STATE_LABEL[r.state]]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
   )
   const paper = counts.get('PAPER_TRADING') ?? 0
 
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="stack st-list" style={{ gap: 16 }}>
       <PageHeader
         title="Strategies"
-        subtitle={`${String(rows.length)} strategies · ${String(paper)} in paper trading · LIVE off`}
+        subtitle={`${String(rows.length)} registered · ${String(paper)} in paper trading · open one to read its rules`}
         actions={
-          <>
-            <input
-              className="input"
-              style={{ width: 280 }}
-              type="search"
-              aria-label="Search strategies"
-              placeholder="Search name, instrument or state"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-              }}
-            />
-          </>
+          <input
+            className="input"
+            style={{ width: 280, maxWidth: '100%' }}
+            type="search"
+            aria-label="Search strategies"
+            placeholder="Search name, instrument or state"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+            }}
+          />
         }
       />
       <div className="row" role="group" aria-label="Filter by state">
@@ -136,63 +89,49 @@ export function StrategiesHub() {
       <ErrorBanner error={registry.error} />
       {registry.isPending ? (
         <Loading />
-      ) : (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                {['Strategy', 'Engine', 'Instruments', 'TF', 'State', 'Open trades', 'Last backtest', ''].map(
-                  (c) => (
-                    <th key={c || 'go'} scope="col" className={c === 'Open trades' ? 'right' : undefined}>
-                      {c}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr
-                  key={r.key}
-                  className="selectable"
-                  tabIndex={0}
-                  aria-label={`${r.name}, ${r.status}`}
-                  onClick={(e) => {
-                    if (!(e.target as Element).closest('a')) void navigate(r.to)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void navigate(r.to)
-                  }}
+      ) : shown.length ? (
+        <ul className="st-grid" aria-label="Registered strategies">
+          {shown.map((r) => {
+            const trades = open ? (open.get(r.strategyId) ?? 0) : null
+            return (
+              <li key={r.strategyId}>
+                <Link
+                  className="st-card"
+                  data-state={r.state}
+                  to={`/strategies/${encodeURIComponent(r.strategyId)}`}
+                  aria-label={`${r.name}, ${STATE_LABEL[r.state]}: read its rules`}
                 >
-                  <td>
-                    <Link to={r.to} style={{ fontWeight: 600, color: 'var(--text)', textDecoration: 'none' }}>
-                      {r.name}
-                    </Link>
-                    <div className="muted num">{r.sub}</div>
-                  </td>
-                  <td className="muted">{r.engine}</td>
-                  <td className="num">{r.instruments}</td>
-                  <td className="num">{r.timeframe}</td>
-                  <td>
+                  <div className="st-top">
+                    <h2 className="st-name">{r.name}</h2>
                     <StateChip state={r.state} />
-                  </td>
-                  <td className="right num">{r.open ?? '–'}</td>
-                  <td className="num muted">{r.lastBacktest}</td>
-                  <td className="right muted">
-                    <Ico name="right" />
-                  </td>
-                </tr>
-              ))}
-              {!shown.length && (
-                <tr>
-                  <td colSpan={8} className="muted">
-                    No strategy matches.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                  <dl className="st-facts">
+                    <dt>Engine</dt>
+                    <dd>{ENGINE_LABEL[r.engine]}</dd>
+                    <dt>Trades</dt>
+                    <dd className="num">
+                      {r.instruments.join(', ')} · {r.timeframe}
+                    </dd>
+                    <dt>Open trades</dt>
+                    <dd className="num">{trades ?? '–'}</dd>
+                    <dt>Id</dt>
+                    <dd className="num muted">
+                      {r.strategyId}
+                      {r.version === null ? '' : ` · v${String(r.version)}`}
+                    </dd>
+                  </dl>
+                  <span className="st-open">
+                    Read the rules (PDF) <Ico name="right" />
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="muted">
+          {rows.length ? 'No strategy matches.' : 'The backend has no registered strategy.'}
+        </p>
       )}
     </div>
   )

@@ -19,7 +19,7 @@ import './layout.css'
 
 /** The left rail of the design. Markets, Risk and Settings are left out of the phone's bottom bar. */
 const LINKS: { to: string; label: string; icon: IconName; end?: boolean; phone?: false }[] = [
-  { to: '/', label: 'Live', icon: 'radio', end: true },
+  { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
   { to: '/backtests', label: 'Backtests', icon: 'flask' },
   { to: '/journal', label: 'Journal', icon: 'book' },

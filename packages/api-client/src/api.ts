@@ -44,7 +44,8 @@ export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+/** Fetch with the session cookie; a non-2xx answer becomes an ApiError (and 401 tells the app). */
+async function request(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
   const { json, headers, ...rest } = init
   const res = await fetch(path, {
     credentials: 'include',
@@ -69,9 +70,19 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     }
     throw new ApiError(res.status, detail)
   }
+  return res
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const res = await request(path, init)
   if (res.status === 204) return undefined as T
   const type = res.headers.get('content-type') ?? ''
   return (type.includes('application/json') ? await res.json() : await res.text()) as T
+}
+
+/** A binary answer (a PDF), untouched. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await request(path)).blob()
 }
 
 /** Download a server-side CSV export as a file. */

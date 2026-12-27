@@ -1,12 +1,12 @@
 import type { LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 
-/** Test data for Live Trades (shapes from docs/api/backend-contract.md, section 3). Only tests import this. */
+/** Test data for Live Trades (shapes of the backend's GET /api/v1/live). Only tests import this. */
 
 export function trade(over: Partial<LiveTrade> = {}): LiveTrade {
   return {
     tradeKey: 'gp-1',
     engine: 'gold-petal',
-    strategyId: 'gold-petal',
+    strategyId: 'gold-petal-plan-b',
     strategyName: 'HAB',
     side: 'buy',
     qty: 3,

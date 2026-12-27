@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ALL, EMPTY_TABS, fit, hide, move, reconcile, show } from './tabs'
-import { instrument, trade } from './testData'
+import { instrument, trade } from '../../test/liveData'
 
 const gold = instrument({ instrumentId: 'G', trades: [trade()] })
 const silver = instrument({ instrumentId: 'S', trades: [trade({ tradeKey: 's1' })] })

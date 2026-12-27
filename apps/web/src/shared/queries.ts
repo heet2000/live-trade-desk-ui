@@ -13,7 +13,6 @@ export type JournalTrade = Schemas['JournalTrade']
 export type UserSettings = Schemas['UserSettings']
 export type UserSettingsIn = Schemas['UserSettingsIn']
 export type KillSwitchPreview = Schemas['KillSwitchPreview']
-export type AccountOut = Schemas['AccountOut']
 export type CandlesOut = Schemas['CandlesOut']
 
 export const keys = {
@@ -25,7 +24,6 @@ export const keys = {
   journal: (q: string) => ['journal', q] as const,
   settings: ['settings'] as const,
   killSwitch: ['kill-switch'] as const,
-  account: ['account'] as const,
   candles: (tf: string, end: number | null) => ['candles', tf, end] as const,
 }
 
@@ -85,13 +83,5 @@ export function useSettings() {
     queryKey: keys.settings,
     queryFn: () => api<UserSettings>('/api/settings'),
     staleTime: 30_000,
-  })
-}
-
-export function useAccount() {
-  return useQuery({
-    queryKey: keys.account,
-    queryFn: () => api<AccountOut>('/api/paper/account'),
-    refetchInterval: 5_000,
   })
 }

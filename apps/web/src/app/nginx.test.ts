@@ -3,17 +3,14 @@ import { describe, expect, it } from 'vitest'
 import conf from '../../nginx.conf.template?raw'
 
 /**
- * Every WebSocket the backend serves must get nginx's Upgrade headers, or the Docker frontend forwards the
+ * Every WebSocket this app opens must get nginx's Upgrade headers, or the Docker frontend forwards the
  * handshake as a plain GET and the socket never opens (the Vite dev server hides this). This guard used to
  * live in the backend repo (tests/unit/test_nginx_websockets.py); the nginx config lives here now.
- * Add a new WebSocket path here when the backend adds one.
+ * Add a path here when the app opens a new WebSocket.
  */
 const WEBSOCKET_PATHS = [
-  '/api/ws/stream',
-  '/api/v1/ws/stream',
-  '/api/v1/ws',
-  '/api/v1/ws/terminal',
-  '/api/v1/gold-petal/live',
+  '/api/ws/stream', // XAU/USD replay: backtest progress and signals (LiveStream)
+  '/api/v1/ws', // desk channels: live:summary (DeskStream)
 ]
 
 /** The regex locations whose block passes the Upgrade header. */
@@ -34,7 +31,7 @@ describe('nginx config of the Docker frontend', () => {
 
   it('plain API calls are not sent through the WebSocket block', () => {
     const ws = upgradeLocations()
-    for (const path of ['/api/v1/live', '/api/v1/strategies', '/api/v1/gold-petal/snapshot'])
+    for (const path of ['/api/v1/live', '/api/v1/strategies', '/api/v1/gold-petal/live', '/api/wsx'])
       expect(ws.some((re) => re.test(path))).toBe(false)
   })
 
