@@ -1,9 +1,15 @@
 # Live Trade Desk UI
 
 The frontend of a trading desk that runs strategies on paper, at live market prices. Four pages: **Live paper trade** (with
-a live chart and drawing tools; the drawings are kept in the browser and in your account, per instrument), **Strategies** (with the
-rule book as a PDF), **P&L** (a calendar and the trade history)
-and **Settings**. **Paper trading only.**
+a live chart and drawing tools), **Strategies** (with the rule book as a PDF), **P&L** (a calendar and the trade
+history) and **Settings**. **Paper trading only.**
+
+On the live chart:
+
+- **Drawings** are saved in your account, per instrument, so they are on every device. The browser keeps a copy, so
+  drawing also works while the backend is away.
+- **Zoom the prices** with the wheel on the price axis; a double click there fits them again. **Reset view** goes
+  back to the newest candles.
 
 The backend (FastAPI, WebSocket, database, trading engine, Docker stack) is the
 [Live-Trading-Dashboard](https://github.com/heet2000/Live-Trading-Dashboard) repository. This app only talks to
@@ -48,8 +54,8 @@ Check it: open http://localhost:8000/docs, or run `curl http://localhost:8000/ap
 ### 2. Frontend (terminal 2)
 
 ```bash
-git clone https://github.com/heet2000/live-trade-desk-ui.git Livw-trade-desk-ui
-cd Livw-trade-desk-ui
+git clone https://github.com/heet2000/live-trade-desk-ui.git live-trade-desk-ui
+cd live-trade-desk-ui
 make env        # creates .env from .env.example
 make install    # installs the pnpm workspace
 make dev        # Vite dev server with hot reload
@@ -63,8 +69,8 @@ run `make login` in the backend folder first.
 | | Start | Stop |
 |---|---|---|
 | Backend | `cd "live trading dashboard" && make up` | `make down` (data is kept) |
-| Frontend, for development | `cd Livw-trade-desk-ui && make dev` | Ctrl+C |
-| Frontend, in Docker | `cd Livw-trade-desk-ui && make up` | `make down` |
+| Frontend, for development | `cd live-trade-desk-ui && make dev` | Ctrl+C |
+| Frontend, in Docker | `cd live-trade-desk-ui && make up` | `make down` |
 
 Use **either** `make dev` **or** `make up` for the frontend: both use port 3000. Start the backend first.
 
@@ -85,8 +91,10 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 
 | Command | What it does |
 |---|---|
-| `make check` | lint, type check, unit and component tests (what CI runs, apart from the build) |
+| `make check` | lint, type check, unit and component tests (what CI runs, apart from the coverage check and the builds) |
 | `make test` | unit and component tests (Vitest) |
+| `make coverage-changed` | CI's check that at least 80 % of the changed lines are tested (commit first) |
+| `make e2e-install` | download the browser for the Playwright tests (once) |
 | `make e2e-mocked` | Playwright tests that answer the API themselves (needs `make dev` or `make up`) |
 | `make e2e` | Playwright tests against the real backend (needs both running) |
 | `make gen-types` | regenerate the API types from the backend's OpenAPI schema |
@@ -105,10 +113,10 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
   `.env`.
 - **"Prices stopped" on Live**: the backend says the feed is stale, the socket is reconnecting, or nothing came over
   the socket for 25 seconds. The WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
-  backend's logs with `docker compose logs -f backend` in the backend folder.
+  backend's logs with `make logs` in the backend folder.
 - **"The trading engine is not running" on Live**: the web part of the backend answers, its engine does not. Nothing
   checks stops and targets until it is back; then it goes through the candles it missed. In the backend folder:
-  `docker compose ps`, then `make up`.
+  `make ps`, then `make up`.
 - **Prices do not move, without that bar**: the market is closed, or today's broker login is missing
   (Settings, step 2).
 
