@@ -226,7 +226,8 @@ export function pricesStopped(
   heardAt: number,
   now: number,
 ): boolean {
-  if (feed.status === 'stale') return true // the backend: an open market had no price for 5 s
+  // the backend: an open market had no price for 5 s, or its engine does not run
+  if (feed.status === 'stale' || feed.status === 'offline') return true
   if (status === 'reconnecting' || status === 'offline') return true
   return status === 'live' && heardAt > 0 && now - heardAt > SILENT_MS
 }
