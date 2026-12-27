@@ -485,6 +485,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/strategies/{strategy_id}/pnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Strategy Pnl
+         * @description Every closed paper trade of the strategy, with the result of each day and month.
+         */
+        get: operations["strategy_pnl_api_v1_strategies__strategy_id__pnl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/strategies/{strategy_id}/rules.pdf": {
         parameters: {
             query?: never;
@@ -1096,6 +1116,144 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** PnlDay */
+        PnlDay: {
+            /**
+             * Day
+             * Format: date
+             * @description MCX trading date (India) on which the trades were closed
+             */
+            day: string;
+            /**
+             * Lost
+             * @description trades that lost money
+             */
+            lost: number;
+            /**
+             * Pnl
+             * @description rupees booked, after costs
+             */
+            pnl: number;
+            /** Trades */
+            trades: number;
+            /**
+             * Won
+             * @description trades that made money
+             */
+            won: number;
+        };
+        /** PnlMonth */
+        PnlMonth: {
+            /**
+             * Lost
+             * @description trades that lost money
+             */
+            lost: number;
+            /**
+             * Month
+             * @description YYYY-MM, India
+             */
+            month: string;
+            /**
+             * Pnl
+             * @description rupees booked, after costs
+             */
+            pnl: number;
+            /** Trades */
+            trades: number;
+            /**
+             * Won
+             * @description trades that made money
+             */
+            won: number;
+        };
+        /** PnlTotal */
+        PnlTotal: {
+            /**
+             * Lost
+             * @description trades that lost money
+             */
+            lost: number;
+            /**
+             * Pnl
+             * @description rupees booked, after costs
+             */
+            pnl: number;
+            /** Trades */
+            trades: number;
+            /**
+             * Won
+             * @description trades that made money
+             */
+            won: number;
+        };
+        /** PnlTrade */
+        PnlTrade: {
+            /**
+             * Closedat
+             * Format: date-time
+             */
+            closedAt: string;
+            /**
+             * Contract
+             * @description contract month, YYYY-MM
+             */
+            contract: string;
+            /**
+             * Costs
+             * @description charges of entry and exit, in rupees
+             */
+            costs: number;
+            /**
+             * Day
+             * Format: date
+             * @description the trading date (India) it counts on: the day it was closed
+             */
+            day: string;
+            /**
+             * Entry
+             * @description fill price
+             */
+            entry: number;
+            /**
+             * Exit
+             * @description fill price
+             */
+            exit: number;
+            /** Instrument */
+            instrument: string;
+            /**
+             * Openedat
+             * Format: date-time
+             */
+            openedAt: string;
+            /**
+             * Pnl
+             * @description rupees booked, after costs
+             */
+            pnl: number;
+            /** Qty */
+            qty: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "target" | "stop" | "trailing_stop" | "manual" | "kill_switch" | "time" | "other";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /**
+             * Strategyname
+             * @description the rule that opened it: HAB, MRB or Trend
+             */
+            strategyName: string;
+            /** Tradekey */
+            tradeKey: string;
+            /** Unit */
+            unit: string;
+        };
         /** StrategyOut */
         StrategyOut: {
             /** Instruments */
@@ -1118,6 +1276,29 @@ export interface components {
             updatedAt: string;
             /** Version */
             version: number;
+        };
+        /** StrategyPnl */
+        StrategyPnl: {
+            /** Currency */
+            currency: string;
+            /**
+             * Days
+             * @description days with a closed trade, oldest first
+             */
+            days: components["schemas"]["PnlDay"][];
+            /**
+             * Months
+             * @description months with a closed trade, oldest first
+             */
+            months: components["schemas"]["PnlMonth"][];
+            /** Strategyid */
+            strategyId: string;
+            total: components["schemas"]["PnlTotal"];
+            /**
+             * Trades
+             * @description every closed trade, newest first
+             */
+            trades: components["schemas"]["PnlTrade"][];
         };
         /** UserOut */
         UserOut: {
@@ -2040,6 +2221,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrategyOut"];
+                };
+            };
+            /** @description STRATEGY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strategy_pnl_api_v1_strategies__strategy_id__pnl_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyPnl"];
                 };
             };
             /** @description STRATEGY_NOT_FOUND */

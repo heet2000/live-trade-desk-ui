@@ -27,6 +27,17 @@
   --neg-bg: light-dark(#fde5e7, #2a1217);
   --neg-border: light-dark(#e9a3a9, #7a2e35);
   --on-neg: light-dark(#ffffff, #0a101c);
+  /* a day's result in the P&L calendar: the darker, the bigger, in both themes */
+  --pos-1: light-dark(#cdf0de, #b4e3cb);
+  --pos-2: light-dark(#86d6ae, #74c9a0);
+  --pos-3: #197a50;
+  --pos-4: #07472f;
+  --neg-1: light-dark(#fbd9dc, #f3c3c7);
+  --neg-2: light-dark(#f19ca3, #e88b93);
+  --neg-3: #bd2f3b;
+  --neg-4: #74111c;
+  --on-day-light: #0a101c; /* text on steps 1 and 2 */
+  --on-day-dark: #ffffff; /* text on steps 3 and 4 */
   /* information and warnings */
   --info: light-dark(#1d5fd0, #6ea8fe);
   --info-bg: light-dark(#dfeaff, #13233f);

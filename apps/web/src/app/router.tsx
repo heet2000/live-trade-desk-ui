@@ -36,6 +36,10 @@ export function createRoutes() {
         // the strategy's sub-pages of the first version of this app (chart, engine, lifecycle, backtests)
         { path: 'strategies/:strategyId/*', Component: ToStrategy },
         {
+          path: 'pnl',
+          lazy: { Component: async () => (await import('../features/pnl/PnlPage')).PnlPage },
+        },
+        {
           path: 'settings',
           lazy: { Component: async () => (await import('../pages/SettingsPage')).SettingsPage },
         },

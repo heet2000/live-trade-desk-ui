@@ -20,6 +20,7 @@ import './layout.css'
 const LINKS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
+  { to: '/pnl', label: 'P&L', icon: 'calendar' },
   { to: '/settings', label: 'Settings', icon: 'gear' },
 ]
 

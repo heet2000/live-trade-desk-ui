@@ -51,7 +51,7 @@ describe('left rail', () => {
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     const pages = within(rail).getAllByRole('link')
-    expect(pages.map((a) => a.getAttribute('href'))).toEqual(['/', '/strategies', '/settings'])
+    expect(pages.map((a) => a.getAttribute('href'))).toEqual(['/', '/strategies', '/pnl', '/settings'])
     expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
       'aria-current',
       'page',

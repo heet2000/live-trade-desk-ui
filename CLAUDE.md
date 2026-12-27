@@ -1,6 +1,6 @@
 # Live Trade Desk UI — rules for Claude Code
 
-The frontend of the Gold Petal Plan B paper trading desk: Live paper trade, Strategies, Settings. The backend
+The frontend of the Gold Petal Plan B paper trading desk: Live paper trade, Strategies, P&L, Settings. The backend
 (FastAPI, WebSocket, database, trading engine, Docker stack) lives in the **Live-Trading-Dashboard** repository; this repo only talks to it over `/api`.
 
 After any code change, use the regression-tests skill before you commit. A commit with failing or skipped tests is not allowed.
@@ -25,6 +25,7 @@ After any code change, use the regression-tests skill before you commit. A commi
 - **Every pull request has a description of its own**: what it changes and why, how it was tested (results,
   failures included) and what is left open. After each push to the PR's branch, update the description
   so it matches all the PR's changes; no one needs to ask for that.
+- **No "Generated with Claude Code" line in a pull request description**, or any line like it.
 - Small commits with clear messages; run the tests before each commit.
 - **Every feature comes with its tests.** New or changed behaviour gets unit tests (and component, or
   Playwright tests where it applies) in the same change. A feature without tests is not done.
