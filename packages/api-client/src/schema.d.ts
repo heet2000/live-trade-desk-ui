@@ -264,7 +264,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description The FYERS login page to open in the browser (valid 15 minutes).
+         * @description The broker's login page to open in the browser (valid 15 minutes).
          */
         post: operations["login_api_v1_fyers_login_post"];
         delete?: never;
@@ -568,7 +568,7 @@ export interface components {
             ][];
             /**
              * Current
-             * @description false: FYERS could not be asked (no login today), so they end at the last download
+             * @description false: the broker could not be asked (no login today), so they end at the last download
              */
             current: boolean;
             /** Instrumentid */
@@ -644,7 +644,7 @@ export interface components {
         FyersCodeIn: {
             /**
              * Code
-             * @description the auth code, or the whole address FYERS sent you to
+             * @description the auth code, or the whole address the broker sent you to
              */
             code: string;
         };
@@ -724,7 +724,7 @@ export interface components {
             includeNifty500: boolean;
             /**
              * Loggedin
-             * @description a FYERS token from today (India time)
+             * @description true: there is a broker token from today (India time)
              */
             loggedIn: boolean;
             /**

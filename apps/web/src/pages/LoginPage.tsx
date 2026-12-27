@@ -8,9 +8,9 @@ import { api } from '@desk/api-client'
 import './login.css'
 
 const POINTS = [
-  'Open trades with live prices and P&L in rupees',
-  'Close, close a part, or move a stop or target yourself',
-  'One kill switch that closes everything and pauses for today',
+  'See your open trades with live prices and P&L',
+  'Close a trade, close part of it, or move its stop and target',
+  'Close everything and pause for the day with one kill switch',
 ]
 
 export function LoginPage() {
@@ -72,10 +72,10 @@ export function LoginPage() {
           <span>Live trade desk</span>
         </div>
         <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.2vw, 38px)', lineHeight: 1.15, maxWidth: 520 }}>
-          Watch Gold Petal Plan B trade on paper, live.
+          Watch your strategies trade on paper, live.
         </h1>
         <p style={{ margin: 0, color: 'var(--text-2)', maxWidth: 520, lineHeight: 1.6 }}>
-          The rules trade MCX Gold Petal on live prices with paper money. You see every trade as it happens.
+          Run your strategies at live market prices with paper money, and see every trade as it happens.
         </p>
         <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-2)', lineHeight: 1.9 }}>
           {POINTS.map((point) => (
@@ -83,7 +83,7 @@ export function LoginPage() {
           ))}
         </ul>
         <span className="chip" style={{ alignSelf: 'flex-start' }}>
-          Paper trading only · FYERS prices
+          Paper trading only · Live market prices
         </span>
       </section>
       <section aria-label="Sign in" className="login-form">
@@ -155,7 +155,7 @@ export function LoginPage() {
             Open demo workspace
           </button>
           <span className="muted" style={{ textAlign: 'center' }}>
-            Sessions expire after 12 hours of inactivity.
+            You are signed out after 12 hours without activity.
           </span>
         </form>
       </section>

@@ -85,8 +85,8 @@ describe('a strategy', () => {
     )
     open()
     const note = await screen.findByRole('status')
-    expect(note).toHaveTextContent('The rules PDF is not available yet.')
-    expect(note).toHaveTextContent(`This backend version has no rules PDF API (GET ${PDF})`)
+    expect(note).toHaveTextContent('The rules PDF needs a newer backend.')
+    expect(note).toHaveTextContent('Update the backend and restart it.')
     expect(screen.queryByTitle(/Rules of/)).toBeNull()
   })
 
@@ -121,9 +121,7 @@ describe('a strategy', () => {
     )
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'No such strategy' })).toBeInTheDocument()
-    expect(
-      screen.getByText('The backend has no registered strategy “gold-petal-plan-b”.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('There is no strategy with the id “gold-petal-plan-b”.')).toBeInTheDocument()
     expect(calls.map((call) => call.url)).not.toContain(PDF)
   })
 

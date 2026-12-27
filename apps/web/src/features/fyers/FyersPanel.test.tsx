@@ -24,7 +24,7 @@ describe('helpers', () => {
   })
 })
 
-describe('FYERS panel', () => {
+describe('broker panel', () => {
   it('saves the app with a write-only secret; login waits for setup', async () => {
     const saved = {
       ...empty,
@@ -34,15 +34,15 @@ describe('FYERS panel', () => {
     }
     const calls = mockApi({ 'GET /api/v1/fyers': empty, 'PUT /api/v1/fyers/config': saved })
     renderPage(<FyersPanel />)
-    expect(await screen.findByRole('button', { name: 'Log in to FYERS' })).toBeDisabled()
-    expect(screen.getByText(/Nothing here can place an order/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Log in to your broker' })).toBeDisabled()
+    expect(screen.getByText(/cannot place an order/)).toBeInTheDocument()
     expect(screen.getByLabelText('Secret key')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText(/Redirect URL/)).toHaveValue(
       `${window.location.origin}/api/v1/fyers/callback`,
     )
     fireEvent.change(screen.getByLabelText('App ID'), { target: { value: 'XC4AB12CD-100' } })
     fireEvent.change(screen.getByLabelText('Secret key'), { target: { value: 'shh' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save FYERS app' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save broker app' }))
     await waitFor(() => {
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
         appId: 'XC4AB12CD-100',
@@ -50,10 +50,10 @@ describe('FYERS panel', () => {
         secret: 'shh',
       })
     })
-    expect(await screen.findByRole('button', { name: 'Log in to FYERS' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Log in to your broker' })).toBeEnabled()
     expect(screen.getByLabelText('Secret key')).toHaveAttribute(
       'placeholder',
-      'Saved · enter a new one to replace it',
+      'Saved. Enter a new one to replace it.',
     )
   })
 
@@ -75,8 +75,8 @@ describe('FYERS panel', () => {
     })
     renderPage(<FyersPanel />)
     expect(await screen.findByRole('button', { name: 'Sync now' })).toBeDisabled()
-    fireEvent.click(screen.getByText('Your FYERS app uses another redirect page?'))
-    fireEvent.change(screen.getByLabelText('Auth code or the address FYERS sent you to'), {
+    fireEvent.click(screen.getByText('Does your broker’s app use another redirect page?'))
+    fireEvent.change(screen.getByLabelText('Auth code, or the address your broker sent you to'), {
       target: { value: 'https://trade.fyers.in/x?s=ok&auth_code=eyJabc' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Use code' }))
@@ -87,14 +87,14 @@ describe('FYERS panel', () => {
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled()
   })
 
-  it('says how the FYERS login ended when it comes back', async () => {
+  it('says how the broker login ended when it comes back', async () => {
     mockApi({ 'GET /api/v1/fyers': { ...empty, loggedIn: true, tokenDay: '2026-12-21' } })
     renderPage(
       <FyersPanel />,
       '/settings',
-      '/settings?fyers=error&message=that%20FYERS%20login%20is%20not%20from%20this%20desk',
+      '/settings?fyers=error&message=That%20broker%20login%20was%20not%20started%20here',
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('that FYERS login is not from this desk')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That broker login was not started here')
   })
 })
 
@@ -146,7 +146,7 @@ describe('data folder sync', () => {
     expect(table).toHaveTextContent('not downloaded')
     expect(table).toHaveTextContent('1 up to date · 1 to do')
     expect(screen.getByText(/TCS \(behind\)/)).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('Sync now also downloads every Nifty 500 stock'))
+    fireEvent.click(screen.getByLabelText('Include every Nifty 500 stock when I press Sync now'))
     await waitFor(() => {
       expect(calls.find((call) => call.url === '/api/v1/fyers/sync-options')?.body).toEqual({
         autoSync: false,

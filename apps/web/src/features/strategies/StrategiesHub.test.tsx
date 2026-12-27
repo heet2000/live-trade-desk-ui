@@ -57,11 +57,11 @@ describe('Strategies', () => {
   it('says so when there is no strategy, and shows an error of the backend', async () => {
     mockApi({ 'GET /api/v1/strategies': [] })
     const first = renderPage(<StrategiesHub />, '/strategies')
-    expect(await screen.findByText('The backend has no strategy.')).toBeInTheDocument()
+    expect(await screen.findByText('There are no strategies yet.')).toBeInTheDocument()
     first.unmount()
     mockApi({ 'GET /api/v1/strategies': reply(500, { detail: 'database is down' }) })
     renderPage(<StrategiesHub />, '/strategies')
     expect(await screen.findByRole('alert')).toHaveTextContent('database is down')
-    expect(screen.queryByText('The backend has no strategy.')).toBeNull()
+    expect(screen.queryByText('There are no strategies yet.')).toBeNull()
   })
 })

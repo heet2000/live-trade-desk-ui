@@ -22,6 +22,10 @@ export const STATE_COLOR: Record<StrategyState, string> = {
   PAUSED: 'var(--warn)',
 }
 
+/** The ids on Live of what the strategies trade: "MCX:GOLDPETAL" is "MCX-GOLDPETAL" there. */
+export const tradedInstruments = (strategies: Strategy[] | undefined) =>
+  (strategies ?? []).flatMap((strategy) => strategy.instruments.map((symbol) => symbol.replaceAll(':', '-')))
+
 export function useRegistry() {
   return useQuery({
     queryKey: registryKeys.all,

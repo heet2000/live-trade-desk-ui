@@ -16,7 +16,7 @@ test('Live loads from the real API, subscribes to live:summary and shows every i
   await page.getByRole('button', { name: 'Open demo workspace' }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('tablist', { name: 'Open trades by instrument' })).toBeVisible()
-  await expect(page.getByText(/not available yet|has no Live Trades API/)).toHaveCount(0)
+  await expect(page.getByText(/needs? a newer backend/)).toHaveCount(0)
 
   await expect
     .poll(() =>

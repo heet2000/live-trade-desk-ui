@@ -2,8 +2,8 @@
 
 Version 3 · 27 December 2026
 
-The backend is the **Live-Trading-Dashboard** repository (github.com/heet2000/Live-Trading-Dashboard). It runs one
-strategy, **Gold Petal Plan B**, on paper. This app has four pages: **Live paper trade** (home), **Strategies**, **P&L** and
+The backend is the **Live-Trading-Dashboard** repository (github.com/heet2000/Live-Trading-Dashboard). It runs strategies
+on paper at live market prices (today one, **Gold Petal Plan B**). This app has four pages: **Live paper trade** (home), **Strategies**, **P&L** and
 **Settings**. A change to anything below needs a matching change in the other repository.
 
 ---
@@ -76,7 +76,7 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 - **Idempotency**: every POST and PATCH carries an `Idempotency-Key` header (a UUID, new per user action). A
   repeat with the same key within 24 hours returns the first answer and does nothing again. A missing key: 400
   `IDEMPOTENCY_KEY_REQUIRED`.
-- **No such API**: a 404 or 501 *without* a code means an older backend; the page says "not available yet".
+- **No such API**: a 404 or 501 *without* a code means an older backend; the page says that it needs a newer backend.
 - **Paper only**: every action works on paper positions. Nothing reaches a real broker.
 
 ### 3.2 Models
@@ -203,7 +203,7 @@ history the answer is `{"points": []}`: the chart then shows only the level line
 | `TARGET_WRONG_SIDE` | 422 | target on the wrong side of the live price |
 | `BAD_QTY` | 422 | part close quantity out of range |
 | `CONFIRM_REQUIRED` | 422 | kill switch without `"STOP"` |
-| `ENGINE_OFFLINE` | 503 | the Gold Petal engine is not running |
+| `ENGINE_OFFLINE` | 503 | the trading engine is not running |
 
 ---
 
@@ -226,7 +226,7 @@ On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`
 ### 4.2 `ticks:<instrumentId>`
 
 One channel for each instrument of section 7, e.g. `ticks:MCX-GOLDPETAL` or `ticks:NSE-NIFTY50-INDEX`. The page
-subscribes to those with an open tab. Every update FYERS sends for it, passed on the moment it comes. None is skipped or merged, unlike
+subscribes to those with an open tab. Every update the broker sends for it, passed on the moment it comes. None is skipped or merged, unlike
 `live:summary`, which keeps only the newest price.
 
 - `data` of every frame: `{"instrumentId": "MCX-GOLDPETAL", "ticks": [tick, ...]}`, oldest first.
@@ -265,11 +265,11 @@ subscribes to those with an open tab. Every update FYERS sends for it, passed on
 - Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`,
   `/api/v1/strategies/{id}/pnl`.
 - Settings: `GET` and `PUT /api/settings`.
-- FYERS (in Settings): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
+- The broker (in Settings; today FYERS): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
   `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `PUT /api/v1/fyers/sync-options`,
   `POST /api/v1/fyers/sync`.
 
-FYERS sends the browser back to `/api/v1/fyers/callback` on this app's address.
+The broker sends the browser back to `/api/v1/fyers/callback` on this app's address.
 
 `make gen-types` runs `cd $BACKEND_REPO/backend && uv run python -m app.scripts.export_openapi openapi.json` and
 generates the types from the result.
@@ -296,7 +296,7 @@ before it. `limit` is 1 to 2000. An unknown instrument answers 404 `INSTRUMENT_N
 - `more`: there are older ones. The page asks for them when the user scrolls near the first.
 - `sessionOpen`: the minute of the day in India from which intraday candles are counted. The page puts each tick into
   its candle with it, by the same rule as the backend (`apps/web/src/features/live/candles.ts`).
-- `current`: `false` when FYERS could not be asked (no login today): the candles end at the last download, and the
+- `current`: `false` when the broker could not be asked (no login today): the candles end at the last download, and the
   page says so.
 
 While ticks come, the page asks for the newest candles again once a minute.

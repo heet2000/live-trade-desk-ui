@@ -56,7 +56,7 @@ export interface Series {
   more: boolean
   /** Minute of the day in India from which intraday candles are counted. */
   open: number
-  /** Not logged in to FYERS: the backend's candles end with this one (the last download). Null: they are
+  /** Not logged in to the broker: the backend's candles end with this one (the last download). Null: they are
    * up to date. */
   until: number | null
 }

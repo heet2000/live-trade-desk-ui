@@ -1,6 +1,6 @@
 # Live Trade Desk UI — rules for Claude Code
 
-The frontend of the Gold Petal Plan B paper trading desk: Live paper trade, Strategies, P&L, Settings. The backend
+The frontend of a trading desk that runs strategies on paper at live market prices: Live paper trade, Strategies, P&L, Settings. The backend
 (FastAPI, WebSocket, database, trading engine, Docker stack) lives in the **Live-Trading-Dashboard** repository; this repo only talks to it over `/api`.
 
 After any code change, use the regression-tests skill before you commit. A commit with failing or skipped tests is not allowed.
@@ -17,7 +17,7 @@ After any code change, use the regression-tests skill before you commit. A commi
   only (never a raw colour in a component), light and dark from the same token, the left rail, container queries
   for phone width, visible focus, `prefers-reduced-motion` respected, a sign or word next to every colour.
 - **API contract first.** A screen that needs an endpoint the backend does not have yet uses the contract in
-  `docs/api/backend-contract.md` and shows a clear "not available yet" state on 404/501.
+  `docs/api/backend-contract.md` and says that it needs a newer backend on 404/501.
 - **Every new piece of work goes on its own branch.** Create a custom branch from `main` first, then do all
   the work and commits there; never work on `main`.
 - **Ask before every pull request.** When work is done, ask the owner whether to open a PR for it; never
@@ -32,6 +32,9 @@ After any code change, use the regression-tests skill before you commit. A commi
 - **Remove what is no longer used.** When a change replaces or drops code, delete the dead code, files,
   fixtures, tests, config, types and docs that belonged only to it, in the same change. Check with
   `grep` that nothing still refers to it.
+- **Texts on the screen are generic.** Say "your broker", never a broker's name, and never describe the desk as made
+  for one market or strategy. Names that come from the API (a strategy, an instrument) stay as they are.
+  `src/test/texts.test.ts` checks it. Write short, plain sentences.
 - **Names say what they hold.** Variables, arguments, loop and callback names, fields, props, functions, types,
   files, CSS classes and keyframes, in tests and scripts too: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`. No one- or two-letter names
   and no cryptic short forms (`cfg`, `msg`, `res`, `idx`). Style: `camelCase`, components and types `PascalCase`,

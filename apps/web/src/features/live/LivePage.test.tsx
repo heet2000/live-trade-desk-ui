@@ -19,10 +19,8 @@ describe('Live trades', () => {
   it('says the API is not available yet when the backend answers 404', async () => {
     mockApi({})
     renderPage(<LivePage />)
-    expect(await screen.findByText('Live Trades is not available yet')).toBeInTheDocument()
-    expect(
-      screen.getByText(/^This backend version has no Live Trades API\. Update and restart the backend\./),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Live trades need a newer backend')).toBeInTheDocument()
+    expect(screen.getByText(/^Update the backend and restart it\./)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Live paper trades' })).toBeInTheDocument()
   })
 
@@ -180,7 +178,7 @@ describe('Kill switch', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Stop everything' }))
     expect(
       await within(dialog).findByText(
-        'The kill switch is not available yet. This backend version has no Live Trades API. Update and restart the backend.',
+        'The kill switch needs a newer backend. Update the backend and restart it.',
       ),
     ).toBeInTheDocument()
     coded = true

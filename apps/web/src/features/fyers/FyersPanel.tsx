@@ -22,7 +22,7 @@ function Setup({ settings }: { settings: FyersStatus }) {
   const [redirect, setRedirect] = useState(settings.redirectUri ?? defaultRedirect(window.location.origin))
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <span className="nav-title">1 · Your FYERS API app</span>
+      <span className="nav-title">1 · Your broker’s API app</span>
       <div className="form-grid">
         <div className="field">
           <label className="field-label" htmlFor="fyers-app">
@@ -49,7 +49,7 @@ function Setup({ settings }: { settings: FyersStatus }) {
             autoComplete="off"
             value={secret}
             placeholder={
-              settings.hasSecret ? 'Saved · enter a new one to replace it' : 'from the FYERS API dashboard'
+              settings.hasSecret ? 'Saved. Enter a new one to replace it.' : 'From your broker’s API page'
             }
             onChange={(event) => {
               setSecret(event.target.value)
@@ -58,7 +58,7 @@ function Setup({ settings }: { settings: FyersStatus }) {
         </div>
         <div className="field" style={{ gridColumn: 'span 2' }}>
           <label className="field-label" htmlFor="fyers-redirect">
-            Redirect URL (set exactly this in your FYERS app)
+            Redirect URL (enter exactly this in your broker’s app settings)
           </label>
           <input
             id="fyers-redirect"
@@ -87,7 +87,7 @@ function Setup({ settings }: { settings: FyersStatus }) {
             )
           }}
         >
-          Save FYERS app
+          Save broker app
         </button>
       </div>
     </div>
@@ -112,7 +112,7 @@ function Login({ settings }: { settings: FyersStatus }) {
             login.mutate()
           }}
         >
-          Log in to FYERS
+          Log in to your broker{' '}
         </button>
         {settings.loggedIn && (
           <button
@@ -128,17 +128,17 @@ function Login({ settings }: { settings: FyersStatus }) {
         )}
         <span className="muted">
           {settings.loggedIn
-            ? `Logged in for ${settings.tokenDay ?? 'today'}. FYERS logins last until the end of the day.`
+            ? `Logged in for ${settings.tokenDay ?? 'today'}. The login lasts until the end of the day.`
             : ready
-              ? 'Opens the FYERS login page, then comes back here.'
+              ? 'Opens your broker’s login page, then brings you back here.'
               : 'Save your App ID, secret key and redirect URL first.'}
         </span>
       </div>
       <details>
-        <summary className="muted">Your FYERS app uses another redirect page?</summary>
+        <summary className="muted">Does your broker’s app use another redirect page?</summary>
         <div className="row" style={{ gap: 8, marginTop: 8 }}>
           <input
-            aria-label="Auth code or the address FYERS sent you to"
+            aria-label="Auth code, or the address your broker sent you to"
             className="input mono"
             style={{ flex: 1 }}
             value={code}
@@ -168,17 +168,17 @@ function Login({ settings }: { settings: FyersStatus }) {
   )
 }
 
-/** Settings → Market data · FYERS: read-only candles for MCX and NSE instruments. */
+/** Settings → Broker and market data: the daily login and read-only candles. */
 export function FyersPanel() {
   const query = useFyers()
   const [params, setParams] = useSearchParams()
-  // the FYERS callback comes back with ?fyers=connected (or =error&message=…): show it once
+  // the broker login comes back with ?fyers=connected (or =error&message=…): show it once
   const [notice] = useState<{ ok: boolean; text: string } | null>(() => {
     const result = params.get('fyers')
     if (!result) return null
     return result === 'connected'
-      ? { ok: true, text: 'Logged in to FYERS for today.' }
-      : { ok: false, text: params.get('message') ?? 'The FYERS login did not complete.' }
+      ? { ok: true, text: 'You are logged in to your broker for today.' }
+      : { ok: false, text: params.get('message') ?? 'The broker login did not finish. Try again.' }
   })
   useEffect(() => {
     if (params.get('fyers')) setParams({}, { replace: true })
@@ -186,8 +186,8 @@ export function FyersPanel() {
   const settings = query.data
   return (
     <Panel
-      title="Market data · FYERS"
-      subtitle="Read-only: candles and prices for MCX and NSE. Nothing here can place an order; trades stay on paper."
+      title="Broker and market data"
+      subtitle="Your broker sends the candles and live prices. The desk only reads them and cannot place an order; every trade stays on paper."
       actions={
         settings && (
           <span className={`chip ${settings.loggedIn ? 'positive' : ''}`}>
@@ -232,12 +232,11 @@ function Sync({ settings }: { settings: FyersStatus }) {
   const behind = (dataset?.nifty500 ?? []).filter((dataset) => dataset.state !== 'current')
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <span className="nav-title">3 · Keep the data folder up to date</span>
+      <span className="nav-title">3 · Keep price history up to date</span>
       <span className="muted">
-        Every symbol below is kept as a 1-minute CSV in{' '}
-        <span className="mono">{dataset?.folder ?? 'the data folder'}</span>: a missing one gets all the
-        history FYERS has, one that is behind gets the candles since its last day, one that is up to date is
-        skipped.
+        The desk keeps 1-minute candles of every symbol below in{' '}
+        <span className="mono">{dataset?.folder ?? 'the data folder'}</span>. A new symbol gets all the
+        history your broker has. After that, only the missing candles are added.
       </span>
       <div className="row" style={{ gap: 20 }}>
         <label className="row" style={{ gap: 8 }}>
@@ -249,7 +248,7 @@ function Sync({ settings }: { settings: FyersStatus }) {
               options.mutate({ autoSync: event.target.checked, includeNifty500: settings.includeNifty500 })
             }}
           />
-          Update the indices, GOLDM, GOLDPETAL, SILVER and crude oil by themselves after each login and at{' '}
+          Update indices and commodities automatically after each login and at{' '}
           {settings.syncTimes.join(' and ')} (India time)
         </label>
         <label className="row" style={{ gap: 8 }}>
@@ -261,7 +260,7 @@ function Sync({ settings }: { settings: FyersStatus }) {
               options.mutate({ autoSync: settings.autoSync, includeNifty500: event.target.checked })
             }}
           />
-          Sync now also downloads every Nifty 500 stock
+          Include every Nifty 500 stock when I press Sync now
         </label>
       </div>
       <ErrorBanner error={options.error ?? now.error ?? datasets.error} />
@@ -291,7 +290,7 @@ function Sync({ settings }: { settings: FyersStatus }) {
             <thead>
               <tr>
                 <th>Symbol</th>
-                <th>What</th>
+                <th>Description</th>
                 <th>State</th>
                 <th>Newest candle (IST)</th>
               </tr>
