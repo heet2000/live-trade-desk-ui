@@ -19,26 +19,26 @@ export function useChartInstruments() {
 }
 
 export function fetchCandles(id: string, timeframe: Timeframe, before: number | null): Promise<CandlePage> {
-  const q = new URLSearchParams({ timeframe, ...(before === null ? {} : { before: String(before) }) })
-  return api<CandlePage>(`/api/v1/charts/${encodeURIComponent(id)}/candles?${q.toString()}`)
+  const query = new URLSearchParams({ timeframe, ...(before === null ? {} : { before: String(before) }) })
+  return api<CandlePage>(`/api/v1/charts/${encodeURIComponent(id)}/candles?${query.toString()}`)
 }
 
-const dayInIndia = (at: number) => new Date(at + 19_800_000).toISOString().slice(0, 10)
+const dayInIndia = (milliseconds: number) => new Date(milliseconds + 19_800_000).toISOString().slice(0, 10)
 
 /** An instrument without a strategy as the Live page shows it: a price, and no trades. */
-export function asInstrument(c: ChartInstrument, ticks: LiveTicks | undefined): LiveInstrument {
+export function asInstrument(listed: ChartInstrument, ticks: LiveTicks | undefined): LiveInstrument {
   const tick = ticks?.last
-  const last = tick?.price ?? c.last ?? 0
+  const last = tick?.price ?? listed.last ?? 0
   // against the close of the day before the price's own day
-  const newDay = !!tick && !!c.lastDay && dayInIndia(tick.time * 1000) > c.lastDay
-  const from = newDay ? c.last : c.prevClose
+  const newDay = !!tick && !!listed.lastDay && dayInIndia(tick.time * 1000) > listed.lastDay
+  const from = newDay ? listed.last : listed.prevClose
   return {
-    instrumentId: c.instrumentId,
-    name: c.name,
-    description: c.name,
-    exchange: c.exchange,
-    unit: c.instrumentId === HOME_INSTRUMENT ? 'g' : 'lot',
-    priceDecimals: c.priceDecimals,
+    instrumentId: listed.instrumentId,
+    name: listed.name,
+    description: listed.name,
+    exchange: listed.exchange,
+    unit: listed.instrumentId === HOME_INSTRUMENT ? 'g' : 'lot',
+    priceDecimals: listed.priceDecimals,
     tickSize: 1,
     pointValue: 1,
     last,

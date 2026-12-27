@@ -9,16 +9,16 @@ const PAGE = 50
 export function History({
   rows,
   day,
-  tz,
+  timeZone,
   onAll,
 }: {
   rows: PnlTrade[]
   day: string | null
-  tz: string
+  timeZone: string
   onAll: () => void
 }) {
   const [shown, setShown] = useState(PAGE)
-  const list = day ? rows.filter((t) => t.day === day) : rows
+  const list = day ? rows.filter((trade) => trade.day === day) : rows
   return (
     <section className="panel" aria-label="Trade history">
       <div className="panel-head">
@@ -61,19 +61,19 @@ export function History({
               </tr>
             </thead>
             <tbody>
-              {list.slice(0, shown).map((t) => (
-                <tr key={t.tradeKey}>
-                  <td className="num">{when(t.closedAt, tz)}</td>
+              {list.slice(0, shown).map((trade) => (
+                <tr key={trade.tradeKey}>
+                  <td className="num">{when(trade.closedAt, timeZone)}</td>
                   <td>
-                    {t.side === 'buy' ? 'Buy' : 'Sell'} {t.qty} {t.unit}, {t.instrument}
+                    {trade.side === 'buy' ? 'Buy' : 'Sell'} {trade.qty} {trade.unit}, {trade.instrument}
                   </td>
-                  <td>{t.strategyName}</td>
-                  <td className="num">{when(t.openedAt, tz)}</td>
-                  <td className="num right">{price(t.entry, 2)}</td>
-                  <td className="num right">{price(t.exit, 2)}</td>
-                  <td>{EXIT_WORD[t.reason] ?? 'Closed'}</td>
-                  <td className="num right">{inr(t.costs, false)}</td>
-                  <td className={`num right ${tone(t.pnl)}`}>{inr(t.pnl)}</td>
+                  <td>{trade.strategyName}</td>
+                  <td className="num">{when(trade.openedAt, timeZone)}</td>
+                  <td className="num right">{price(trade.entry, 2)}</td>
+                  <td className="num right">{price(trade.exit, 2)}</td>
+                  <td>{EXIT_WORD[trade.reason] ?? 'Closed'}</td>
+                  <td className="num right">{inr(trade.costs, false)}</td>
+                  <td className={`num right ${tone(trade.pnl)}`}>{inr(trade.pnl)}</td>
                 </tr>
               ))}
             </tbody>
@@ -90,7 +90,7 @@ export function History({
           className="btn2"
           style={{ alignSelf: 'center' }}
           onClick={() => {
-            setShown((n) => n + PAGE)
+            setShown((count) => count + PAGE)
           }}
         >
           Show {Math.min(PAGE, list.length - shown)} more

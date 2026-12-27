@@ -34,18 +34,18 @@ export function Head({
 export function Fact({
   label,
   value,
-  cls = '',
+  className = '',
   extra,
 }: {
   label: string
   value: string
-  cls?: string
+  className?: string
   extra?: ReactNode
 }) {
   return (
     <div className="lv-fact">
       <span>{label}</span>
-      <b className={`m ${cls}`}>{value}</b>
+      <b className={`m ${className}`}>{value}</b>
       {extra}
     </div>
   )
@@ -77,20 +77,20 @@ export function StaleBanner({
   )
 }
 
-export function ClosedToday({ rows, tz }: { rows: ClosedRow[]; tz: string }) {
+export function ClosedToday({ rows, timeZone }: { rows: ClosedRow[]; timeZone: string }) {
   return (
     <section className="lv-cl" aria-label="Closed today">
       <h2>Closed today</h2>
       {rows.length ? (
-        rows.map((r) => (
-          <div className="c" key={r.key}>
-            <span>{r.what}</span>
-            <span className="mut h">{r.closed.strategyName}</span>
+        rows.map((row) => (
+          <div className="c" key={row.key}>
+            <span>{row.what}</span>
+            <span className="mut h">{row.closed.strategyName}</span>
             <span className="m mut h" style={{ fontSize: 12 }}>
-              {clock(r.closed.closedAt, tz)}
+              {clock(row.closed.closedAt, timeZone)}
             </span>
-            <span className="mut h">{EXIT_WORD[r.closed.reason] ?? 'Closed'}</span>
-            <span className={`m e ${tone(r.closed.pnl)}`}>{inr(r.closed.pnl)}</span>
+            <span className="mut h">{EXIT_WORD[row.closed.reason] ?? 'Closed'}</span>
+            <span className={`m e ${tone(row.closed.pnl)}`}>{inr(row.closed.pnl)}</span>
           </div>
         ))
       ) : (
@@ -123,18 +123,23 @@ export function LoadingShapes() {
   return (
     <div aria-busy="true" aria-label="Loading live trades">
       <div className="lv-head">
-        {[190, 120, 120].map((w, i) => (
+        {[190, 120, 120].map((width, index) => (
           <i
-            key={w + i}
+            key={width + index}
             className="lv-sk"
-            style={{ width: w, height: i ? 18 : 34, background: 'var(--border-strong)', marginRight: 36 }}
+            style={{
+              width,
+              height: index ? 18 : 34,
+              background: 'var(--border-strong)',
+              marginRight: 36,
+            }}
           />
         ))}
       </div>
       <div style={{ paddingTop: 56 }}>
-        {[320, 260, 380, 220, 300, 340, 240, 280].map((w, i) => (
+        {[320, 260, 380, 220, 300, 340, 240, 280].map((width, index) => (
           <div
-            key={String(i)}
+            key={String(index)}
             style={{
               height: 52,
               borderBottom: '1px solid var(--border-soft)',
@@ -144,7 +149,7 @@ export function LoadingShapes() {
             }}
           >
             <i className="lv-sk" style={{ width: 150 }} />
-            <i className="lv-sk" style={{ width: w, marginLeft: 300, height: 6 }} />
+            <i className="lv-sk" style={{ width, marginLeft: 300, height: 6 }} />
             <i className="lv-sk" style={{ width: 70, marginLeft: 'auto' }} />
           </div>
         ))}

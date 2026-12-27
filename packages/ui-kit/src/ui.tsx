@@ -45,20 +45,20 @@ export function Segmented<T extends string | number>({
   label: string
   options: { value: T; label: string }[]
   value: T
-  onChange: (v: T) => void
+  onChange: (value: T) => void
 }) {
   return (
     <div role="group" aria-label={label} className="seg">
-      {options.map((o) => (
+      {options.map((option) => (
         <button
-          key={String(o.value)}
+          key={String(option.value)}
           type="button"
-          aria-pressed={o.value === value}
+          aria-pressed={option.value === value}
           onClick={() => {
-            onChange(o.value)
+            onChange(option.value)
           }}
         >
-          {o.label}
+          {option.label}
         </button>
       ))}
     </div>
@@ -74,7 +74,7 @@ export function Switch({
   label: string
   description?: string
   checked: boolean
-  onChange: (v: boolean) => void
+  onChange: (value: boolean) => void
 }) {
   return (
     <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', padding: '10px 0' }}>

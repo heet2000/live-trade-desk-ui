@@ -15,14 +15,14 @@ export function useFyers() {
   return useQuery({
     queryKey: KEY,
     queryFn: () => api<FyersStatus>('/api/v1/fyers'),
-    refetchInterval: (q) => (syncing(q.state.data?.sync) ? 2000 : false),
+    refetchInterval: (query) => (syncing(query.state.data?.sync) ? 2000 : false),
   })
 }
 
 function useSet() {
-  const qc = useQueryClient()
-  return (s: FyersStatus) => {
-    qc.setQueryData(KEY, s)
+  const queryClient = useQueryClient()
+  return (settings: FyersStatus) => {
+    queryClient.setQueryData(KEY, settings)
   }
 }
 
@@ -54,10 +54,10 @@ export function usePasteCode() {
 }
 
 export function useFyersLogout() {
-  const qc = useQueryClient()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api<null>('/api/v1/fyers/token', { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   })
 }
 
@@ -85,9 +85,9 @@ export function useSyncOptions() {
 }
 
 export function useSyncNow() {
-  const qc = useQueryClient()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api<FyersSyncRun>('/api/v1/fyers/sync', { method: 'POST' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   })
 }

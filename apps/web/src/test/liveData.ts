@@ -59,11 +59,11 @@ export function snapshot(
 
 /** A tick `id` ms after 24 Dec 2026, 05:00 UTC (when the snapshot above was made). */
 export function tick(id: number, price: number, over: Partial<LiveTick> = {}): LiveTick {
-  const at = Date.parse('2026-12-24T05:00:00Z') + id
+  const receivedAt = Date.parse('2026-12-24T05:00:00Z') + id
   return {
-    id: at,
-    at,
-    time: Math.floor(at / 1000),
+    id: receivedAt,
+    at: receivedAt,
+    time: Math.floor(receivedAt / 1000),
     price,
     qty: 1,
     volume: 5000,

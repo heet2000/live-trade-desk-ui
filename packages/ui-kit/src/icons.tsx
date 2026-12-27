@@ -56,13 +56,13 @@ const PATHS = {
       <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
     </>
   ),
-  up: (
+  arrowUp: (
     <>
       <path d="m5 12 7-7 7 7" />
       <path d="M12 19V5" />
     </>
   ),
-  dn: (
+  arrowDown: (
     <>
       <path d="M12 5v14" />
       <path d="m19 12-7 7-7-7" />

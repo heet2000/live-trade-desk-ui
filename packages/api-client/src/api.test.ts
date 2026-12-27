@@ -16,9 +16,9 @@ const answer = (status: number, body: unknown) => {
 describe('API errors', () => {
   it('reads a coded detail: code for the screen, message for people', async () => {
     answer(409, { detail: { code: 'STOP_WRONG_SIDE', message: 'The stop must be below 9,820.' } })
-    const err = await api('/api/v1/live/trades/gp-1/levels').catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(ApiError)
-    expect(err).toMatchObject({
+    const error = await api('/api/v1/live/trades/gp-1/levels').catch((error: unknown) => error)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
       status: 409,
       code: 'STOP_WRONG_SIDE',
       message: 'The stop must be below 9,820.',
@@ -26,9 +26,9 @@ describe('API errors', () => {
   })
 
   it('keeps plain string details, with no code', () => {
-    const err = new ApiError(404, 'Not Found')
-    expect(err.code).toBeNull()
-    expect(err.message).toBe('Not Found')
+    const error = new ApiError(404, 'Not Found')
+    expect(error.code).toBeNull()
+    expect(error.message).toBe('Not Found')
   })
 
   it('falls back to the status when the detail is neither', () => {
@@ -36,8 +36,8 @@ describe('API errors', () => {
   })
 
   it('lists FastAPI validation errors by field', () => {
-    const err = new ApiError(422, [{ loc: ['body', 'qty'], msg: 'must be greater than 0' }])
-    expect(errorMessage(err)).toBe('qty: must be greater than 0')
+    const error = new ApiError(422, [{ location: ['body', 'qty'], message: 'must be greater than 0' }])
+    expect(errorMessage(error)).toBe('qty: must be greater than 0')
   })
 })
 

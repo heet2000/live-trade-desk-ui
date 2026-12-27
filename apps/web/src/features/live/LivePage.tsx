@@ -40,10 +40,10 @@ import { useToast } from './toastStore'
 import './live.css'
 
 type MenuState =
-  | { type: 'tab'; id: string; at: MenuAt }
-  | { type: 'row'; trade: LiveTrade; at: MenuAt }
-  | { type: 'plus'; at: MenuAt }
-  | { type: 'more'; ids: string[]; at: MenuAt }
+  | { type: 'tab'; id: string; position: MenuAt }
+  | { type: 'row'; trade: LiveTrade; position: MenuAt }
+  | { type: 'plus'; position: MenuAt }
+  | { type: 'more'; ids: string[]; position: MenuAt }
 
 type DialogState =
   { type: 'one' | 'part'; instrumentId: string; tradeKey: string } | { type: 'all'; instrumentId: string }
@@ -63,12 +63,12 @@ export function LivePage() {
 function LiveBody() {
   useChannels([LIVE_CHANNEL])
   const query = useLiveSnapshot()
-  const live = useDesk((s) => s.live)
-  const liveAt = useDesk((s) => s.liveAt)
-  const heardAt = useDesk((s) => s.heardAt)
-  const status = useDesk((s) => s.status)
-  const snap = live ?? query.data ?? null
-  if (!snap) {
+  const live = useDesk((state) => state.live)
+  const liveAt = useDesk((state) => state.liveAt)
+  const heardAt = useDesk((state) => state.heardAt)
+  const status = useDesk((state) => state.status)
+  const snapshot = live ?? query.data ?? null
+  if (!snapshot) {
     if (query.isError && notBuilt(query.error)) {
       return (
         <div className="lv">
@@ -100,7 +100,7 @@ function LiveBody() {
       </div>
     )
   }
-  return <Desk snap={snap} liveAt={liveAt} heardAt={heardAt} status={status} />
+  return <Desk snapshot={snapshot} liveAt={liveAt} heardAt={heardAt} status={status} />
 }
 
 /** The ticks of one instrument, while its tab is there. */
@@ -109,34 +109,34 @@ function TickChannel({ instrumentId }: { instrumentId: string }) {
   return null
 }
 
-function useNow(ms: number): number {
+function useNow(durationMs: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => {
       setNow(Date.now())
-    }, ms)
+    }, durationMs)
     return () => {
       clearInterval(id)
     }
-  }, [ms])
+  }, [durationMs])
   return now
 }
 
 function Desk({
-  snap,
+  snapshot,
   liveAt,
   heardAt,
   status,
 }: {
-  snap: LiveSnapshot
+  snapshot: LiveSnapshot
   liveAt: number
   heardAt: number
   status: DeskStatus
 }) {
   const navigate = useNavigate()
-  const tz = useUi((s) => s.tz)
+  const timeZone = useUi((state) => state.timeZone)
   const stream = useContext(DeskStreamContext)
-  const tell = useToast((s) => s.tell)
+  const tell = useToast((state) => state.tell)
   const { tabs, hidden, active, set } = useTabs()
   const now = useNow(1_000)
 
@@ -155,15 +155,17 @@ function Desk({
   const [query, setQuery] = useState('')
 
   // what is on screen: the snapshot at the price of the newest tick
-  const ticks = useDesk((s) => s.ticks)
-  const shown = useMemo(() => atTicks(snap, ticks), [snap, ticks])
+  const ticks = useDesk((state) => state.ticks)
+  const shown = useMemo(() => atTicks(snapshot, ticks), [snapshot, ticks])
   // and every other instrument that has a chart
   const charts = useChartInstruments()
   const byId = useMemo(
     () =>
       new Map([
-        ...(charts.data ?? []).map((c) => [c.instrumentId, asInstrument(c, ticks[c.instrumentId])] as const),
-        ...shown.instruments.map((i) => [i.instrumentId, i] as const),
+        ...(charts.data ?? []).map(
+          (listed) => [listed.instrumentId, asInstrument(listed, ticks[listed.instrumentId])] as const,
+        ),
+        ...shown.instruments.map((instrument) => [instrument.instrumentId, instrument] as const),
       ]),
     [shown, charts.data, ticks],
   )
@@ -171,10 +173,12 @@ function Desk({
   const home = shown.instruments[0] ?? byId.get(HOME_INSTRUMENT)
   const chartIds = useRef<string[] | null>(null)
   useEffect(() => {
-    chartIds.current = charts.data?.map((c) => c.instrumentId) ?? null // not known: no tab goes
+    chartIds.current = charts.data?.map((listed) => listed.instrumentId) ?? null // not known: no tab goes
   }, [charts.data])
-  const stale = pricesStopped(snap.feed, status, heardAt, now)
-  const staleSince = snap.feed.lastTickAt ? stoppedAt(snap.feed.lastTickAt, tz, new Date(now)) : null
+  const stale = pricesStopped(snapshot.feed, status, heardAt, now)
+  const staleSince = snapshot.feed.lastTickAt
+    ? stoppedAt(snapshot.feed.lastTickAt, timeZone, new Date(now))
+    : null
 
   // Trades this page asked to close: read by the snapshot effect, which must not re-run when it changes.
   const closingRef = useRef(closing)
@@ -183,89 +187,102 @@ function Desk({
   }, [closing])
 
   // ------------------------------------------------------------ react to each new snapshot
-  const prevSnap = useRef<LiveSnapshot | null>(null)
+  const previousSnapshot = useRef<LiveSnapshot | null>(null)
   useEffect(() => {
-    const prev = prevSnap.current
-    prevSnap.current = snap
-    const r = reconcile(
+    const previous = previousSnapshot.current
+    previousSnapshot.current = snapshot
+    const result = reconcile(
       useTabs.getState(),
-      snap.instruments,
-      prev ? openCounts(prev) : null,
+      snapshot.instruments,
+      previous ? openCounts(previous) : null,
       chartIds.current,
     )
-    if (r.state !== useTabs.getState()) set(() => r.state)
-    if (r.opened.length) {
-      setFreshTabs((s) => new Set([...s, ...r.opened]))
+    if (result.state !== useTabs.getState()) set(() => result.state)
+    if (result.opened.length) {
+      setFreshTabs((previous) => new Set([...previous, ...result.opened]))
       setTimeout(() => {
-        setFreshTabs((s) => new Set([...s].filter((k) => !r.opened.includes(k))))
+        setFreshTabs((previous) => new Set([...previous].filter((key) => !result.opened.includes(key))))
       }, 6_000)
     }
-    const events = diff(prev, snap)
-    const gone = new Set(events.filter((e) => e.kind === 'closed').map((e) => e.trade.tradeKey))
-    if (gone.size) setClosing((s) => new Set([...s].filter((k) => !gone.has(k))))
+    const events = diff(previous, snapshot)
+    const gone = new Set(
+      events.filter((event) => event.kind === 'closed').map((liveEvent) => liveEvent.trade.tradeKey),
+    )
+    if (gone.size) setClosing((previous) => new Set([...previous].filter((key) => !gone.has(key))))
 
-    const added = events.filter((e) => e.kind === 'opened').map((e) => e.trade.tradeKey)
+    const added = events
+      .filter((event) => event.kind === 'opened')
+      .map((liveEvent) => liveEvent.trade.tradeKey)
     if (added.length) {
-      setFreshRows((s) => new Set([...s, ...added]))
+      setFreshRows((previous) => new Set([...previous, ...added]))
       setTimeout(() => {
-        setFreshRows((s) => new Set([...s].filter((k) => !added.includes(k))))
+        setFreshRows((previous) => new Set([...previous].filter((key) => !added.includes(key))))
       }, 2_400)
     }
 
     // closed by the user (one or many) -> one toast; hit by a stop or target -> say which
     const closedByUser = events.filter(
-      (e) => e.kind === 'closed' && (e.exit?.reason === 'manual' || closingRef.current.has(e.trade.tradeKey)),
+      (event) =>
+        event.kind === 'closed' &&
+        (event.exit?.reason === 'manual' || closingRef.current.has(event.trade.tradeKey)),
     )
     if (closedByUser.length > 1) {
-      const booked = closedByUser.reduce((a, e) => a + (e.kind === 'closed' ? (e.exit?.pnl ?? 0) : 0), 0)
-      const inst = closedByUser[0]?.inst
+      const booked = closedByUser.reduce(
+        (sum, event) => sum + (event.kind === 'closed' ? (event.exit?.pnl ?? 0) : 0),
+        0,
+      )
+      const instrument = closedByUser[0]?.instrument
       tell({
         icon: 'check',
         tone: 'pos',
-        text: `Closed ${String(closedByUser.length)} ${inst?.name ?? ''} trades. Booked ${inr(booked)}.`,
+        text: `Closed ${String(closedByUser.length)} ${instrument?.name ?? ''} trades. Booked ${inr(booked)}.`,
       })
     }
-    for (const e of events) {
-      if (e.kind === 'opened' && e.firstInInstrument) {
+    for (const event of events) {
+      if (event.kind === 'opened' && event.firstInInstrument) {
         tell({
-          icon: 'up',
+          icon: 'arrowUp',
           tone: 'mut',
-          text: `${e.inst.name}: ${e.trade.strategyName} ${e.trade.side === 'buy' ? 'bought' : 'sold'} ${qty(e.inst, e.trade.qty)}.`,
+          text: `${event.instrument.name}: ${event.trade.strategyName} ${event.trade.side === 'buy' ? 'bought' : 'sold'} ${qty(event.instrument, event.trade.qty)}.`,
           action: {
             label: 'Open tab',
             run: () => {
-              set((s) => show(s, e.inst.instrumentId))
+              set((state) => show(state, event.instrument.instrumentId))
             },
           },
-          ms: 7_000,
+          durationMs: 7_000,
         })
-      } else if (e.kind === 'failed') {
+      } else if (event.kind === 'failed') {
         tell({
           icon: 'warn',
           tone: 'neg',
-          text: `${tradeName(e.inst, e.trade)} is still open. ${e.trade.statusMessage ?? 'The close order was rejected.'}`,
+          text: `${tradeName(event.instrument, event.trade)} is still open. ${event.trade.statusMessage ?? 'The close order was rejected.'}`,
           action: {
             label: 'Try again',
             run: () => {
-              set((s) => show(s, e.inst.instrumentId))
-              setDialog({ type: 'one', instrumentId: e.inst.instrumentId, tradeKey: e.trade.tradeKey })
+              set((state) => show(state, event.instrument.instrumentId))
+              setDialog({
+                type: 'one',
+                instrumentId: event.instrument.instrumentId,
+                tradeKey: event.trade.tradeKey,
+              })
             },
           },
-          ms: 0,
+          durationMs: 0,
         })
-        setClosing((s) => new Set([...s].filter((k) => k !== e.trade.tradeKey)))
-      } else if (e.kind === 'closed' && closedByUser.length === 1 && closedByUser[0] === e) {
+        setClosing((previous) => new Set([...previous].filter((key) => key !== event.trade.tradeKey)))
+      } else if (event.kind === 'closed' && closedByUser.length === 1 && closedByUser[0] === event) {
         tell({
           icon: 'check',
           tone: 'pos',
-          text: `Closed ${tradeName(e.inst, e.trade)}. Booked ${inr(e.exit?.pnl ?? 0)}.`,
+          text: `Closed ${tradeName(event.instrument, event.trade)}. Booked ${inr(event.exit?.pnl ?? 0)}.`,
         })
-      } else if (e.kind === 'closed' && !closedByUser.includes(e)) {
-        const why = e.exit ? (EXIT_WORD[e.exit.reason] ?? 'Closed').toLowerCase() : 'closed'
+      } else if (event.kind === 'closed' && !closedByUser.includes(event)) {
+        const why = event.exit ? (EXIT_WORD[event.exit.reason] ?? 'Closed').toLowerCase() : 'closed'
         tell({
-          icon: e.exit?.reason === 'target' ? 'check' : 'dn',
-          tone: e.exit?.reason === 'target' ? 'pos' : 'mut',
-          text: `${e.inst.name}: ${why} hit on ${tradeName(e.inst, e.trade)}. Booked ${inr(e.exit?.pnl ?? 0)}.`,
+          icon: event.exit?.reason === 'target' ? 'check' : 'arrowDown',
+          tone: event.exit?.reason === 'target' ? 'pos' : 'mut',
+          text: `${event.instrument.name}: ${why} hit on ${tradeName(event.instrument, event.trade)}. Booked ${inr(event.exit?.pnl ?? 0)}.`,
         })
       }
     }
@@ -274,14 +291,16 @@ function Desk({
       setEdit(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per snapshot
-  }, [snap])
+  }, [snapshot])
 
   // "Close all" progress ends when none of its trades is left
-  const inst = active === ALL ? null : (byId.get(active) ?? null)
+  const instrument = active === ALL ? null : (byId.get(active) ?? null)
   const progressView =
-    inst && progress?.instrumentId === inst.instrumentId
+    instrument && progress?.instrumentId === instrument.instrumentId
       ? (() => {
-          const left = progress.keys.filter((k) => inst.trades.some((t) => t.tradeKey === k)).length
+          const left = progress.keys.filter((key) =>
+            instrument.trades.some((trade) => trade.tradeKey === key),
+          ).length
           return { sent: progress.keys.length, done: progress.keys.length - left }
         })()
       : null
@@ -289,17 +308,18 @@ function Desk({
   if (progressView && progressView.done >= progressView.sent) setProgress(null)
 
   // a filter whose last trade closed goes back to All
-  if (filter && inst && !inst.trades.some((t) => t.strategyName === filter)) setFilter(null)
+  if (filter && instrument && !instrument.trades.some((trade) => trade.strategyName === filter))
+    setFilter(null)
 
   // Esc: an edit first, then the side panel (menus and dialogs handle their own Esc)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || menu || dialog) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || menu || dialog) return
       if (edit) setEdit(null)
       else if (selected) {
-        const k = selected
+        const key = selected
         setSelected(null)
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus())
+        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-k="${key}"]`)?.focus())
       }
     }
     document.addEventListener('keydown', onKey)
@@ -310,7 +330,7 @@ function Desk({
 
   // ------------------------------------------------------------ actions
   const select = (id: string) => {
-    set((s) => show(s, id))
+    set((state) => show(state, id))
     setFilter(null)
     setSelected(null)
     setEdit(null)
@@ -321,11 +341,11 @@ function Desk({
     (ids: string[]) => {
       const before = useTabs.getState()
       const was = { tabs: before.tabs, hidden: before.hidden, active: before.active }
-      set((s) => hide(s, ids))
+      set((state) => hide(state, ids))
       setSelected(null)
       setEdit(null)
       setMenu(null)
-      const running = ids.reduce((a, k) => a + (byId.get(k)?.trades.length ?? 0), 0)
+      const running = ids.reduce((sum, instrumentId) => sum + (byId.get(instrumentId)?.trades.length ?? 0), 0)
       const first = byId.get(ids[0] ?? '')
       tell({
         icon: 'eye',
@@ -340,90 +360,90 @@ function Desk({
             set(() => was)
           },
         },
-        ms: 8_000,
+        durationMs: 8_000,
       })
     },
     [byId, set, tell],
   )
 
-  const fail = (err: unknown, what: string) => {
+  const fail = (error: unknown, what: string) => {
     tell({
       icon: 'warn',
       tone: 'neg',
-      text: notBuilt(err)
+      text: notBuilt(error)
         ? `${what} is not available yet. This backend version has no Live Trades API. Update and restart the backend.`
-        : `${what} failed. ${errorMessage(err)}`,
-      ms: 0,
+        : `${what} failed. ${errorMessage(error)}`,
+      durationMs: 0,
     })
   }
 
-  const confirmClose = async (d: DialogState, extra: number | boolean | null) => {
+  const confirmClose = async (dialog: DialogState, extra: number | boolean | null) => {
     setBusy(true)
     try {
-      if (d.type === 'all') {
-        const i = byId.get(d.instrumentId)
-        const keys = i?.trades.map((t) => t.tradeKey) ?? []
-        await closeInstrument(d.instrumentId, extra === true)
-        setClosing((s) => new Set([...s, ...keys]))
-        if (keys.length > 1) setProgress({ instrumentId: d.instrumentId, keys })
+      if (dialog.type === 'all') {
+        const instrument = byId.get(dialog.instrumentId)
+        const keys = instrument?.trades.map((trade) => trade.tradeKey) ?? []
+        await closeInstrument(dialog.instrumentId, extra === true)
+        setClosing((previous) => new Set([...previous, ...keys]))
+        if (keys.length > 1) setProgress({ instrumentId: dialog.instrumentId, keys })
       } else {
-        await closeTrade(d.tradeKey, typeof extra === 'number' ? extra : null)
-        if (d.type === 'one') setClosing((s) => new Set([...s, d.tradeKey]))
+        await closeTrade(dialog.tradeKey, typeof extra === 'number' ? extra : null)
+        if (dialog.type === 'one') setClosing((previous) => new Set([...previous, dialog.tradeKey]))
         else {
-          const i = byId.get(d.instrumentId)
-          const t = i?.trades.find((x) => x.tradeKey === d.tradeKey)
-          if (i && t && typeof extra === 'number')
+          const instrument = byId.get(dialog.instrumentId)
+          const trade = instrument?.trades.find((candidate) => candidate.tradeKey === dialog.tradeKey)
+          if (instrument && trade && typeof extra === 'number')
             tell({
               icon: 'check',
               tone: 'pos',
-              text: `Closing ${qty(i, extra)}. ${qty(i, t.qty - extra)} stays open.`,
+              text: `Closing ${qty(instrument, extra)}. ${qty(instrument, trade.qty - extra)} stays open.`,
             })
         }
       }
       setDialog(null)
-    } catch (err) {
+    } catch (error) {
       setDialog(null)
-      fail(err, d.type === 'all' ? 'Close all' : 'Close')
+      fail(error, dialog.type === 'all' ? 'Close all' : 'Close')
     } finally {
       setBusy(false)
     }
   }
 
   const saveLevels = async (
-    i: LiveInstrument,
-    t: LiveTrade,
+    instrument: LiveInstrument,
+    trade: LiveTrade,
     stop: number,
     target: number | null,
     undo: boolean,
   ) => {
-    const old = { stop: t.stop, target: t.target }
+    const old = { stop: trade.stop, target: trade.target }
     setSaving(true)
     try {
-      await setLevels(t.tradeKey, stop, target)
+      await setLevels(trade.tradeKey, stop, target)
       setEdit(null)
       tell({
         icon: 'check',
         tone: 'pos',
         text:
-          stop === t.entry && stop !== old.stop && target === old.target
-            ? `Stop moved to entry, ${price(t.entry, i.priceDecimals)}.`
+          stop === trade.entry && stop !== old.stop && target === old.target
+            ? `Stop moved to entry, ${price(trade.entry, instrument.priceDecimals)}.`
             : 'Saved. The new levels are live.',
         ...(undo
           ? {
               action: {
                 label: 'Undo',
                 run: () => {
-                  setLevels(t.tradeKey, old.stop, old.target).catch((err: unknown) => {
-                    fail(err, 'Undo')
+                  setLevels(trade.tradeKey, old.stop, old.target).catch((error: unknown) => {
+                    fail(error, 'Undo')
                   })
                 },
               },
-              ms: 8_000,
+              durationMs: 8_000,
             }
           : {}),
       })
-    } catch (err) {
-      fail(err, 'Saving the stop and target')
+    } catch (error) {
+      fail(error, 'Saving the stop and target')
     } finally {
       setSaving(false)
     }
@@ -442,24 +462,36 @@ function Desk({
     />
   ) : null
 
-  const sel = inst && selected ? (inst.trades.find((t) => t.tradeKey === selected) ?? null) : null
-  const tapeOf = (i: LiveInstrument | undefined) =>
-    i ? <LiveTape inst={i} ticks={ticks[i.instrumentId]} tz={tz} now={now} /> : null
+  const selectedTrade =
+    instrument && selected ? (instrument.trades.find((trade) => trade.tradeKey === selected) ?? null) : null
+  const tapeOf = (instrument: LiveInstrument | undefined) =>
+    instrument ? (
+      <LiveTape
+        instrument={instrument}
+        ticks={ticks[instrument.instrumentId]}
+        timeZone={timeZone}
+        now={now}
+      />
+    ) : null
   const watched = new Set([
     ...(home ? [home.instrumentId] : []),
     ...tabs,
-    ...shown.instruments.map((i) => i.instrumentId),
+    ...shown.instruments.map((instrument) => instrument.instrumentId),
   ])
-  const allTotal = shown.instruments.reduce((a, i) => a + total(i), 0)
-  const hiddenWithTrades = hidden.filter((k) => (byId.get(k)?.trades.length ?? 0) > 0).length
-  const dlgInst = dialog ? byId.get(dialog.instrumentId) : undefined
-  const dlgTrade =
-    dialog && dialog.type !== 'all' ? dlgInst?.trades.find((t) => t.tradeKey === dialog.tradeKey) : undefined
+  const allTotal = shown.instruments.reduce((sum, instrument) => sum + total(instrument), 0)
+  const hiddenWithTrades = hidden.filter(
+    (instrumentId) => (byId.get(instrumentId)?.trades.length ?? 0) > 0,
+  ).length
+  const dialogInstrument = dialog ? byId.get(dialog.instrumentId) : undefined
+  const dialogTrade =
+    dialog && dialog.type !== 'all'
+      ? dialogInstrument?.trades.find((trade) => trade.tradeKey === dialog.tradeKey)
+      : undefined
 
   return (
     <div className={`lv${stale ? ' stale' : ''}`}>
-      {[...watched].map((k) => (
-        <TickChannel key={k} instrumentId={k} />
+      {[...watched].map((instrumentId) => (
+        <TickChannel key={instrumentId} instrumentId={instrumentId} />
       ))}
       <TabStrip
         byId={byId}
@@ -473,38 +505,40 @@ function Desk({
         onHide={(id) => {
           hideTabs([id])
         }}
-        onMove={(id, by) => {
-          set((s) => move(s, id, by))
+        onMove={(id, step) => {
+          set((state) => move(state, id, step))
         }}
-        onMenu={(id, el, dx) => {
-          setMenu({ type: 'tab', id, at: menuAt(el, 260, 220, dx) })
+        onMenu={(id, element, offset) => {
+          setMenu({ type: 'tab', id, position: menuAt(element, 260, 220, offset) })
         }}
-        onPlus={(el) => {
+        onPlus={(element) => {
           setQuery('')
-          setMenu((m) => (m?.type === 'plus' ? null : { type: 'plus', at: menuAt(el, 324, 380) }))
+          setMenu((menu) =>
+            menu?.type === 'plus' ? null : { type: 'plus', position: menuAt(element, 324, 380) },
+          )
         }}
-        onMore={(ids, el) => {
-          setMenu({ type: 'more', ids, at: menuAt(el) })
+        onMore={(ids, element) => {
+          setMenu({ type: 'more', ids, position: menuAt(element) })
         }}
       />
-      {active === ALL || !inst ? (
+      {active === ALL || !instrument ? (
         <AllView
-          snap={shown}
+          snapshot={shown}
           order={tabs}
           hidden={new Set(hidden)}
           stale={stale}
-          tz={tz}
+          timeZone={timeZone}
           banner={banner}
-          chart={home ? <Chart inst={home} tz={tz} /> : null}
+          chart={home ? <Chart instrument={home} timeZone={timeZone} /> : null}
           tape={tapeOf(shown.instruments.length > 1 ? undefined : home)}
           onShow={select}
           onStrategies={() => void navigate('/strategies')}
         />
       ) : (
         <InstrumentView
-          inst={inst}
+          instrument={instrument}
           stale={stale}
-          tz={tz}
+          timeZone={timeZone}
           filter={filter}
           sort={sort}
           selected={selected}
@@ -514,46 +548,48 @@ function Desk({
           fresh={freshRows}
           banner={banner}
           chartOnly={
-            inst.instrumentId !== HOME_INSTRUMENT &&
-            !shown.instruments.some((i) => i.instrumentId === inst.instrumentId)
+            instrument.instrumentId !== HOME_INSTRUMENT &&
+            !shown.instruments.some(
+              (listedInstrument) => listedInstrument.instrumentId === instrument.instrumentId,
+            )
           }
-          chart={<Chart inst={inst} tz={tz} />}
-          tape={tapeOf(inst)}
+          chart={<Chart instrument={instrument} timeZone={timeZone} />}
+          tape={tapeOf(instrument)}
           onFilter={setFilter}
           onSort={() => {
-            setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length] ?? 'oldest')
+            setSort((sortOrder) => SORTS[(SORTS.indexOf(sortOrder) + 1) % SORTS.length] ?? 'oldest')
           }}
-          onSelect={(k) => {
+          onSelect={(tradeKey) => {
             setEdit(null)
-            setSelected((s) => (s === k ? null : k))
+            setSelected((current) => (current === tradeKey ? null : tradeKey))
           }}
-          onClose={(t) => {
-            setDialog({ type: 'one', instrumentId: inst.instrumentId, tradeKey: t.tradeKey })
+          onClose={(trade) => {
+            setDialog({ type: 'one', instrumentId: instrument.instrumentId, tradeKey: trade.tradeKey })
           }}
-          onRowMenu={(t, el) => {
-            setMenu({ type: 'row', trade: t, at: menuAt(el, 260, 190, -232) })
+          onRowMenu={(trade, element) => {
+            setMenu({ type: 'row', trade, position: menuAt(element, 260, 190, -232) })
           }}
           onCloseAll={() => {
-            setDialog({ type: 'all', instrumentId: inst.instrumentId })
+            setDialog({ type: 'all', instrumentId: instrument.instrumentId })
           }}
           onHide={() => {
-            hideTabs([inst.instrumentId])
+            hideTabs([instrument.instrumentId])
           }}
-          onDragStop={(t, stop) => {
-            const base = edit?.tradeKey === t.tradeKey ? edit : editFor(inst, t)
-            setEdit({ ...base, stopText: price(stop, inst.priceDecimals) })
+          onDragStop={(trade, stop) => {
+            const base = edit?.tradeKey === trade.tradeKey ? edit : editFor(instrument, trade)
+            setEdit({ ...base, stopText: price(stop, instrument.priceDecimals) })
           }}
-          onDragEnd={(t) => {
-            setSelected(t.tradeKey)
+          onDragEnd={(trade) => {
+            setSelected(trade.tradeKey)
           }}
           side={
-            sel ? (
+            selectedTrade ? (
               <SidePanel
-                inst={inst}
-                trade={sel}
-                edit={edit?.tradeKey === sel.tradeKey ? edit : null}
+                instrument={instrument}
+                trade={selectedTrade}
+                edit={edit?.tradeKey === selectedTrade.tradeKey ? edit : null}
                 saving={saving}
-                tz={tz}
+                timeZone={timeZone}
                 tick={liveAt}
                 onEdit={setEdit}
                 onCancelEdit={() => {
@@ -561,20 +597,31 @@ function Desk({
                 }}
                 onSave={() => {
                   if (!edit) return
-                  const c = checkEdit(inst, sel, edit)
-                  if (c.stopOk && c.targetOk) void saveLevels(inst, sel, c.stop, c.target, true)
+                  const check = checkEdit(instrument, selectedTrade, edit)
+                  if (check.stopOk && check.targetOk)
+                    void saveLevels(instrument, selectedTrade, check.stop, check.target, true)
                 }}
                 onClosePart={() => {
-                  setDialog({ type: 'part', instrumentId: inst.instrumentId, tradeKey: sel.tradeKey })
+                  setDialog({
+                    type: 'part',
+                    instrumentId: instrument.instrumentId,
+                    tradeKey: selectedTrade.tradeKey,
+                  })
                 }}
                 onClose={() => {
-                  setDialog({ type: 'one', instrumentId: inst.instrumentId, tradeKey: sel.tradeKey })
+                  setDialog({
+                    type: 'one',
+                    instrumentId: instrument.instrumentId,
+                    tradeKey: selectedTrade.tradeKey,
+                  })
                 }}
                 onDismiss={() => {
-                  const k = sel.tradeKey
+                  const tradeKey = selectedTrade.tradeKey
                   setSelected(null)
                   setEdit(null)
-                  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-k="${k}"]`)?.focus())
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLElement>(`[data-k="${tradeKey}"]`)?.focus(),
+                  )
                 }}
               />
             ) : null
@@ -584,7 +631,7 @@ function Desk({
 
       {menu?.type === 'tab' && (
         <Menu
-          at={menu.at}
+          position={menu.position}
           label="Tab"
           onClose={() => {
             setMenu(null)
@@ -594,7 +641,7 @@ function Desk({
             type="button"
             role="menuitem"
             onClick={() => {
-              set((s) => move(s, menu.id, -1))
+              set((state) => move(state, menu.id, -1))
               setMenu(null)
             }}
           >
@@ -604,7 +651,7 @@ function Desk({
             type="button"
             role="menuitem"
             onClick={() => {
-              set((s) => move(s, menu.id, 1))
+              set((state) => move(state, menu.id, 1))
               setMenu(null)
             }}
           >
@@ -624,7 +671,7 @@ function Desk({
             type="button"
             role="menuitem"
             onClick={() => {
-              hideTabs(tabs.filter((k) => k !== menu.id))
+              hideTabs(tabs.filter((instrumentId) => instrumentId !== menu.id))
             }}
           >
             Hide other tabs
@@ -642,17 +689,17 @@ function Desk({
                 }}
               >
                 {(() => {
-                  const n = byId.get(menu.id)?.trades.length ?? 0
-                  return n > 1 ? `Close all ${String(n)} trades` : 'Close the trade'
+                  const tradeCount = byId.get(menu.id)?.trades.length ?? 0
+                  return tradeCount > 1 ? `Close all ${String(tradeCount)} trades` : 'Close the trade'
                 })()}
               </button>
             </>
           )}
         </Menu>
       )}
-      {menu?.type === 'row' && inst && (
+      {menu?.type === 'row' && instrument && (
         <Menu
-          at={menu.at}
+          position={menu.position}
           label="Trade"
           onClose={() => {
             setMenu(null)
@@ -665,19 +712,19 @@ function Desk({
               onClick={() => {
                 setMenu(null)
                 setSelected(menu.trade.tradeKey)
-                setEdit(editFor(inst, menu.trade))
+                setEdit(editFor(instrument, menu.trade))
               }}
             >
               Change stop or target
             </button>
           )}
-          {canStopToEntry(inst, menu.trade) && (
+          {canStopToEntry(instrument, menu.trade) && (
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 setMenu(null)
-                void saveLevels(inst, menu.trade, menu.trade.entry, menu.trade.target, true)
+                void saveLevels(instrument, menu.trade, menu.trade.entry, menu.trade.target, true)
               }}
             >
               Move stop to entry
@@ -689,7 +736,11 @@ function Desk({
               role="menuitem"
               onClick={() => {
                 setMenu(null)
-                setDialog({ type: 'part', instrumentId: inst.instrumentId, tradeKey: menu.trade.tradeKey })
+                setDialog({
+                  type: 'part',
+                  instrumentId: instrument.instrumentId,
+                  tradeKey: menu.trade.tradeKey,
+                })
               }}
             >
               Close part
@@ -704,7 +755,11 @@ function Desk({
                 className="neg"
                 onClick={() => {
                   setMenu(null)
-                  setDialog({ type: 'one', instrumentId: inst.instrumentId, tradeKey: menu.trade.tradeKey })
+                  setDialog({
+                    type: 'one',
+                    instrumentId: instrument.instrumentId,
+                    tradeKey: menu.trade.tradeKey,
+                  })
                 }}
               >
                 Close trade
@@ -715,26 +770,26 @@ function Desk({
       )}
       {menu?.type === 'more' && (
         <Menu
-          at={menu.at}
+          position={menu.position}
           label="More tabs"
           onClose={() => {
             setMenu(null)
           }}
         >
-          {menu.ids.map((k) => {
-            const i = byId.get(k)
-            if (!i) return null
+          {menu.ids.map((instrumentId) => {
+            const instrument = byId.get(instrumentId)
+            if (!instrument) return null
             return (
               <button
-                key={k}
+                key={instrumentId}
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  select(k)
+                  select(instrumentId)
                 }}
               >
-                {i.name} <span className="mut m">{i.trades.length}</span>
-                <span className={`m ${tone(total(i))}`}>{inr(total(i))}</span>
+                {instrument.name} <span className="mut m">{instrument.trades.length}</span>
+                <span className={`m ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
               </button>
             )
           })}
@@ -742,7 +797,7 @@ function Desk({
       )}
       {menu?.type === 'plus' && (
         <Menu
-          at={menu.at}
+          position={menu.position}
           label="Open a tab"
           wide
           onClose={() => {
@@ -755,37 +810,43 @@ function Desk({
             aria-label="Find an instrument"
             autoComplete="off"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
+            onChange={(event) => {
+              setQuery(event.target.value)
             }}
           />
           {(() => {
-            const q = query.trim().toLowerCase()
-            const match = (i: LiveInstrument) => i.name.toLowerCase().includes(q)
+            const search = query.trim().toLowerCase()
+            const match = (instrument: LiveInstrument) => instrument.name.toLowerCase().includes(search)
             const hid = hidden
-              .map((k) => byId.get(k))
-              .filter((i): i is LiveInstrument => !!i && i.trades.length > 0 && match(i))
+              .map((instrumentId) => byId.get(instrumentId))
+              .filter(
+                (instrument): instrument is LiveInstrument =>
+                  !!instrument && instrument.trades.length > 0 && match(instrument),
+              )
             const idle = [...byId.values()].filter(
-              (i) => !tabs.includes(i.instrumentId) && !i.trades.length && match(i),
+              (instrument) =>
+                !tabs.includes(instrument.instrumentId) && !instrument.trades.length && match(instrument),
             )
-            const item = (i: LiveInstrument) => (
+            const item = (instrument: LiveInstrument) => (
               <button
-                key={i.instrumentId}
+                key={instrument.instrumentId}
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  select(i.instrumentId)
+                  select(instrument.instrumentId)
                 }}
               >
                 <span>
-                  <b>{i.name}</b>
+                  <b>{instrument.name}</b>
                   <small>
-                    {i.trades.length
-                      ? `${String(i.trades.length)} open ${i.trades.length > 1 ? 'trades' : 'trade'}`
-                      : i.exchange}
+                    {instrument.trades.length
+                      ? `${String(instrument.trades.length)} open ${instrument.trades.length > 1 ? 'trades' : 'trade'}`
+                      : instrument.exchange}
                   </small>
                 </span>
-                {i.trades.length > 0 && <span className={`m ${tone(total(i))}`}>{inr(total(i))}</span>}
+                {instrument.trades.length > 0 && (
+                  <span className={`m ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
+                )}
               </button>
             )
             return (
@@ -809,9 +870,9 @@ function Desk({
         </Menu>
       )}
 
-      {dialog && dlgInst && dialog.type === 'all' && dlgInst.trades.length > 0 && (
+      {dialog && dialogInstrument && dialog.type === 'all' && dialogInstrument.trades.length > 0 && (
         <CloseAllDialog
-          inst={dlgInst}
+          instrument={dialogInstrument}
           busy={busy}
           onCancel={() => {
             setDialog(null)
@@ -819,16 +880,16 @@ function Desk({
           onConfirm={(pause) => void confirmClose(dialog, pause)}
         />
       )}
-      {dialog && dlgInst && dialog.type !== 'all' && dlgTrade && (
+      {dialog && dialogInstrument && dialog.type !== 'all' && dialogTrade && (
         <CloseTradeDialog
-          inst={dlgInst}
-          trade={dlgTrade}
+          instrument={dialogInstrument}
+          trade={dialogTrade}
           part={dialog.type === 'part'}
           busy={busy}
           onCancel={() => {
             setDialog(null)
           }}
-          onConfirm={(q) => void confirmClose(dialog, q)}
+          onConfirm={(quantity) => void confirmClose(dialog, quantity)}
         />
       )}
     </div>

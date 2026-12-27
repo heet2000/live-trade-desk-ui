@@ -6,13 +6,13 @@ export type User = Schemas['UserOut']
 export type UserSettings = Schemas['UserSettings']
 
 export const keys = {
-  me: ['me'] as const,
+  account: ['me'] as const,
   settings: ['settings'] as const,
 }
 
 export function useMe() {
   return useQuery({
-    queryKey: keys.me,
+    queryKey: keys.account,
     queryFn: () => api<User>('/api/auth/me'),
     retry: false,
     staleTime: 60_000,

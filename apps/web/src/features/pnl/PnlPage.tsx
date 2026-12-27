@@ -16,7 +16,7 @@ export function PnlPage() {
   const registry = useRegistry()
   const [params, setParams] = useSearchParams()
   const rows = registry.data ?? []
-  const picked = rows.find((r) => r.strategyId === params.get('strategy')) ?? rows[0]
+  const picked = rows.find((strategy) => strategy.strategyId === params.get('strategy')) ?? rows[0]
   const pnl = useStrategyPnl(picked?.strategyId)
   const missing = pnl.error instanceof ApiError && [404, 501].includes(pnl.error.status)
 
@@ -32,13 +32,13 @@ export function PnlPage() {
               <select
                 className="input"
                 value={picked?.strategyId}
-                onChange={(e) => {
-                  setParams({ strategy: e.target.value }, { replace: true })
+                onChange={(event) => {
+                  setParams({ strategy: event.target.value }, { replace: true })
                 }}
               >
-                {rows.map((r) => (
-                  <option key={r.strategyId} value={r.strategyId}>
-                    {r.name}
+                {rows.map((strategy) => (
+                  <option key={strategy.strategyId} value={strategy.strategyId}>
+                    {strategy.name}
                   </option>
                 ))}
               </select>
@@ -64,7 +64,7 @@ export function PnlPage() {
 
 /** One strategy. It is made new for another one: its month and day begin again. */
 function Results({ data }: { data: StrategyPnl }) {
-  const tz = useUi((s) => s.tz)
+  const timeZone = useUi((state) => state.timeZone)
   const today = todayInIndia()
   const [month, setMonth] = useState(today.slice(0, 7))
   const [day, setDay] = useState<string | null>(null)
@@ -93,8 +93,8 @@ function Results({ data }: { data: StrategyPnl }) {
         data={data}
         today={today}
         month={month}
-        onMonth={(m) => {
-          setMonth(m)
+        onMonth={(nextMonth) => {
+          setMonth(nextMonth)
           setDay(null)
         }}
         day={day}
@@ -104,7 +104,7 @@ function Results({ data }: { data: StrategyPnl }) {
         key={day}
         rows={data.trades}
         day={day}
-        tz={tz}
+        timeZone={timeZone}
         onAll={() => {
           setDay(null)
         }}

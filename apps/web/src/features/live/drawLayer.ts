@@ -6,82 +6,87 @@ import type {
   SeriesAttachedParameter,
 } from 'lightweight-charts'
 
-import { LINE_HEIGHT, type Px, type Shape } from './drawShapes'
+import { LINE_HEIGHT, type Pixel, type Shape } from './drawShapes'
 import type { Colour } from './drawings'
 
-export type Palette = Record<Colour | 'bg' | 'panel', string>
+export type Palette = Record<Colour | 'background' | 'panel', string>
 
 export interface Scene {
   shapes: Shape[]
   /** The points of the chosen drawing: they can be dragged. */
-  handles: Px[]
+  handles: Pixel[]
   /** Horizontal lines, with their price on the scale. */
   levels: { y: number; text: string; colour: Colour }[]
 }
 
 type Target = Parameters<IPrimitivePaneRenderer['draw']>[0]
 
-function paint(c: CanvasRenderingContext2D, { shapes, handles }: Scene, colours: Palette) {
-  c.lineJoin = 'round'
-  c.lineCap = 'round'
-  for (const s of shapes) {
-    c.strokeStyle = c.fillStyle = colours[s.colour]
-    c.globalAlpha = 1
-    c.setLineDash([])
-    c.lineWidth = 2
-    c.beginPath()
-    if (s.k === 'line') {
-      c.lineWidth = s.thin ? 1 : 2
-      if (s.dash) c.setLineDash([5, 5])
-      c.moveTo(s.a.x, s.a.y)
-      c.lineTo(s.b.x, s.b.y)
-      if (s.arrow) {
-        const to = Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x)
+function paint(context: CanvasRenderingContext2D, { shapes, handles }: Scene, colours: Palette) {
+  context.lineJoin = 'round'
+  context.lineCap = 'round'
+  for (const shape of shapes) {
+    context.strokeStyle = context.fillStyle = colours[shape.colour]
+    context.globalAlpha = 1
+    context.setLineDash([])
+    context.lineWidth = 2
+    context.beginPath()
+    if (shape.kind === 'line') {
+      context.lineWidth = shape.thin ? 1 : 2
+      if (shape.dash) context.setLineDash([5, 5])
+      context.moveTo(shape.start.x, shape.start.y)
+      context.lineTo(shape.end.x, shape.end.y)
+      if (shape.arrow) {
+        const angle = Math.atan2(shape.end.y - shape.start.y, shape.end.x - shape.start.x)
         for (const turn of [-0.45, 0.45]) {
-          c.moveTo(s.b.x, s.b.y)
-          c.lineTo(s.b.x - 11 * Math.cos(to + turn), s.b.y - 11 * Math.sin(to + turn))
+          context.moveTo(shape.end.x, shape.end.y)
+          context.lineTo(shape.end.x - 11 * Math.cos(angle + turn), shape.end.y - 11 * Math.sin(angle + turn))
         }
       }
-      c.stroke()
-    } else if (s.k === 'label') {
-      const row = s.size * LINE_HEIGHT
-      const top = s.at.y - (s.lines.length * row) / 2
-      c.font = `500 ${s.size}px Inter, system-ui, sans-serif`
-      c.textBaseline = 'middle'
-      c.textAlign = s.align
-      if (s.box) {
-        const w = Math.max(...s.lines.map((l) => c.measureText(l).width)) + 10
-        c.fillStyle = colours.panel
-        c.globalAlpha = 0.9
-        c.fillRect(s.align === 'center' ? s.at.x - w / 2 : s.at.x - 5, top - 2, w, s.lines.length * row + 4)
-        c.globalAlpha = 1
-        c.fillStyle = colours[s.colour]
+      context.stroke()
+    } else if (shape.kind === 'label') {
+      const row = shape.size * LINE_HEIGHT
+      const top = shape.position.y - (shape.lines.length * row) / 2
+      context.font = `500 ${shape.size}px Inter, system-ui, sans-serif`
+      context.textBaseline = 'middle'
+      context.textAlign = shape.align
+      if (shape.box) {
+        const width = Math.max(...shape.lines.map((line) => context.measureText(line).width)) + 10
+        context.fillStyle = colours.panel
+        context.globalAlpha = 0.9
+        context.fillRect(
+          shape.align === 'center' ? shape.position.x - width / 2 : shape.position.x - 5,
+          top - 2,
+          width,
+          shape.lines.length * row + 4,
+        )
+        context.globalAlpha = 1
+        context.fillStyle = colours[shape.colour]
       }
-      s.lines.forEach((l, i) => {
-        c.fillText(l, s.at.x, top + (i + 0.5) * row)
+      shape.lines.forEach((line, index) => {
+        context.fillText(line, shape.position.x, top + (index + 0.5) * row)
       })
     } else {
-      s.pts.forEach((p, i) => {
-        if (i) c.lineTo(p.x, p.y)
-        else c.moveTo(p.x, p.y)
+      shape.pixels.forEach((pixel, index) => {
+        if (index) context.lineTo(pixel.x, pixel.y)
+        else context.moveTo(pixel.x, pixel.y)
       })
-      if (s.k === 'path') c.stroke()
+      if (shape.kind === 'path') context.stroke()
       else {
-        c.globalAlpha = s.alpha
-        c.fill()
+        context.globalAlpha = shape.alpha
+        context.fill()
       }
     }
   }
-  c.globalAlpha = 1
-  c.setLineDash([])
-  c.lineWidth = 2
-  for (const h of handles) {
-    c.beginPath()
-    c.arc(h.x, h.y, 5, 0, 2 * Math.PI)
-    c.fillStyle = colours.bg
-    c.strokeStyle = colours.info
-    c.fill()
-    c.stroke()
+  context.globalAlpha = 1
+  context.setLineDash([])
+  context.lineWidth = 2
+  for (const handle of handles) {
+    context.beginPath()
+    context.arc(handle.x, handle.y, 5, 0, 2 * Math.PI)
+    context.fillStyle = colours.background
+    context.strokeStyle = colours.info
+    context.fill()
+    context.stroke()
   }
 }
 
@@ -108,19 +113,19 @@ export class DrawLayer implements ISeriesPrimitive {
     this.views = [{ zOrder: () => 'top', renderer: () => ({ draw }) }]
   }
 
-  attached(p: SeriesAttachedParameter) {
-    this.chart = p
+  attached(attached: SeriesAttachedParameter) {
+    this.chart = attached
   }
   detached() {
     this.chart = null
   }
   updateAllViews() {
     this.scene = this.make()
-    this.axis = this.scene.levels.map((l) => ({
-      coordinate: () => l.y,
-      text: () => l.text,
-      textColor: () => this.colours?.bg ?? '',
-      backColor: () => this.colours?.[l.colour] ?? '',
+    this.axis = this.scene.levels.map((level) => ({
+      coordinate: () => level.y,
+      text: () => level.text,
+      textColor: () => this.colours?.background ?? '',
+      backColor: () => this.colours?.[level.colour] ?? '',
     }))
   }
   paneViews() {

@@ -39,18 +39,18 @@ interface Parts {
   volume: ISeriesApi<'Histogram'>
 }
 
-const at = (t: number) => t as UTCTimestamp
+const toChartTime = (time: number) => time as UTCTimestamp
 
 /** The theme's colours as the canvas can read them (it does not know var() or light-dark()). */
-function colours(el: HTMLElement) {
+function colours(element: HTMLElement) {
   const probe = document.createElement('i')
-  el.append(probe)
+  element.append(probe)
   const read = (name: string) => {
     probe.style.color = `var(--${name})`
     return getComputedStyle(probe).color
   }
-  const c = {
-    bg: read('bg'),
+  const palette = {
+    background: read('bg'),
     text: read('text-2'),
     grid: read('border-soft'),
     border: read('border'),
@@ -64,36 +64,36 @@ function colours(el: HTMLElement) {
     volume: read('border-strong'),
   }
   probe.remove()
-  return c
+  return palette
 }
 
-function formats(tf: Timeframe, tz: string) {
-  const timeZone = isDaily(tf) ? 'UTC' : tz // a daily candle is a date, the same everywhere
-  const f = (o: Intl.DateTimeFormatOptions) => {
-    const x = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', ...o })
-    return (t: number) => x.format(t * 1000)
+function formats(timeframe: Timeframe, chosenZone: string) {
+  const timeZone = isDaily(timeframe) ? 'UTC' : chosenZone // a daily candle is a date, the same everywhere
+  const formatter = (options: Intl.DateTimeFormatOptions) => {
+    const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', ...options })
+    return (seconds: number) => dateFormat.format(seconds * 1000)
   }
-  const year = f({ year: 'numeric' })
-  const month = f({ month: 'short' })
-  const day = f({ day: 'numeric', month: 'short' })
-  const time = f({ hour: '2-digit', minute: '2-digit' })
-  const full = f({
+  const year = formatter({ year: 'numeric' })
+  const month = formatter({ month: 'short' })
+  const day = formatter({ day: 'numeric', month: 'short' })
+  const time = formatter({ hour: '2-digit', minute: '2-digit' })
+  const full = formatter({
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    ...(isDaily(tf) ? {} : { hour: '2-digit', minute: '2-digit' }),
+    ...(isDaily(timeframe) ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
   return {
     full,
-    mark: (t: number, type: TickMarkType) =>
+    mark: (seconds: number, type: TickMarkType) =>
       type === TickMarkType.Time || type === TickMarkType.TimeWithSeconds
-        ? time(t)
-        : !isDaily(tf) || type === TickMarkType.DayOfMonth
-          ? day(t) // the library's months begin in UTC: in New York it can still be the 30th
+        ? time(seconds)
+        : !isDaily(timeframe) || type === TickMarkType.DayOfMonth
+          ? day(seconds) // the library's months begin in UTC: in New York it can still be the 30th
           : type === TickMarkType.Month
-            ? month(t)
-            : year(t),
+            ? month(seconds)
+            : year(seconds),
   }
 }
 
@@ -101,8 +101,8 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 
 /** The chart as it was, on top of the new one, fading out: one time frame flows into the next. */
 function fadeFrom(chart: IChartApi, box: HTMLElement) {
-  box.querySelectorAll('.lv-fade').forEach((x) => {
-    x.remove()
+  box.querySelectorAll('.lv-fade').forEach((oldPicture) => {
+    oldPicture.remove()
   })
   if (calm()) return
   const old = chart.takeScreenshot()
@@ -120,37 +120,53 @@ function fadeFrom(chart: IChartApi, box: HTMLElement) {
 }
 
 /** Live candles or a line of one instrument, from the backend's history and every tick since. */
-export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: string }) {
-  const { instrumentId: id, name, priceDecimals: decimals } = inst
-  const theme = useUi((s) => s.theme)
+export default function PriceChart({
+  instrument,
+  timeZone,
+}: {
+  instrument: LiveInstrument
+  timeZone: string
+}) {
+  const { instrumentId: id, name, priceDecimals: decimals } = instrument
+  const theme = useUi((state) => state.theme)
   const { timeframe, style, set } = useChartView()
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
   const draw = useRef<DrawControl | null>(null)
-  const [book] = useState(() => new CandleBook((tf, before) => fetchCandles(id, tf, before)))
+  const [book] = useState(() => new CandleBook((timeframe, before) => fetchCandles(id, timeframe, before)))
   /** What is drawn now: the chosen time frame once its candles are here. */
   const shown = useRef<Timeframe | null>(null)
   const wanted = useRef(timeframe)
   const [ready, setReady] = useState<Timeframe | null>(null)
-  const [failed, setFailed] = useState<{ tf: Timeframe; why: string } | null>(null)
+  const [failed, setFailed] = useState<{ timeframe: Timeframe; why: string } | null>(null)
   const [until, setUntil] = useState<number | null>(null)
   const [last, setLast] = useState<Bar | null>(null)
   const [hover, setHover] = useState<Bar | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const error = failed?.tf === timeframe && ready !== timeframe ? failed.why : null
+  const error = failed?.timeframe === timeframe && ready !== timeframe ? failed.why : null
   const busy = ready !== timeframe && error === null
 
-  /** All candles of `tf` into the chart. */
+  /** All candles of `timeframe` into the chart. */
   const fill = useCallback(
-    (tf: Timeframe) => {
-      const p = parts.current
-      const s = book.get(tf)
-      if (!p || !s) return
-      p.candles.setData(s.bars.map((b) => ({ time: at(b.t), open: b.o, high: b.h, low: b.l, close: b.c })))
-      p.line.setData(s.bars.map((b) => ({ time: at(b.t), value: b.c })))
-      p.volume.setData(s.bars.map((b) => ({ time: at(b.t), value: b.v })))
-      setLast(s.bars.at(-1) ?? null)
-      setUntil(s.until)
+    (timeframe: Timeframe) => {
+      const chartParts = parts.current
+      const series = book.get(timeframe)
+      if (!chartParts || !series) return
+      chartParts.candles.setData(
+        series.bars.map((bar) => ({
+          time: toChartTime(bar.time),
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        })),
+      )
+      chartParts.line.setData(series.bars.map((bar) => ({ time: toChartTime(bar.time), value: bar.close })))
+      chartParts.volume.setData(
+        series.bars.map((bar) => ({ time: toChartTime(bar.time), value: bar.volume })),
+      )
+      setLast(series.bars.at(-1) ?? null)
+      setUntil(series.until)
     },
     [book],
   )
@@ -159,25 +175,25 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
 
   /** One page of older candles in front, at the same place. */
   const back = useCallback(
-    async (tf: Timeframe) => {
-      const n = await book.older(tf)
+    async (timeframe: Timeframe) => {
+      const added = await book.older(timeframe)
       const scale = parts.current?.chart.timeScale()
       const now = scale?.getVisibleLogicalRange()
-      if (!n || shown.current !== tf || !scale || !now) return 0
-      fill(tf)
-      scale.setVisibleLogicalRange({ from: now.from + n, to: now.to + n })
-      return n
+      if (!added || shown.current !== timeframe || !scale || !now) return 0
+      fill(timeframe)
+      scale.setVisibleLogicalRange({ from: now.from + added, to: now.to + added })
+      return added
     },
     [book, fill],
   )
 
   /** The candles back to the start of the drawings that reach into the chart. */
   const reach = useCallback(
-    async (tf: Timeframe) => {
-      for (let i = 0; i < PAGES_BACK; i++) {
-        const first = book.get(tf)?.bars[0]?.t
-        if (first === undefined || shown.current !== tf || draw.current?.oldest(first) == null) return
-        if (!(await back(tf).catch(() => 0))) return
+    async (timeframe: Timeframe) => {
+      for (let index = 0; index < PAGES_BACK; index++) {
+        const first = book.get(timeframe)?.bars[0]?.time
+        if (first === undefined || shown.current !== timeframe || draw.current?.oldest(first) == null) return
+        if (!(await back(timeframe).catch(() => 0))) return
       }
     },
     [book, back],
@@ -185,14 +201,14 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
 
   // ------------------------------------------------------------ the chart itself, once
   useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const chart = createChart(el, {
+    const element = box.current
+    if (!element) return
+    const chart = createChart(element, {
       autoSize: true,
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, rightOffset: RIGHT_GAP, barSpacing: 8, minBarSpacing: 1 },
     })
-    const p: Parts = {
+    const chartParts: Parts = {
       chart,
       volume: chart.addSeries(HistogramSeries, {
         priceScaleId: '',
@@ -203,29 +219,29 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
       candles: chart.addSeries(CandlestickSeries),
       line: chart.addSeries(LineSeries, { lineWidth: 2 }),
     }
-    p.volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
-    parts.current = p
+    chartParts.volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
+    parts.current = chartParts
 
-    chart.subscribeCrosshairMove((m) => {
+    chart.subscribeCrosshairMove((move) => {
       const bars = shown.current ? book.get(shown.current)?.bars : undefined
-      setHover(bars?.find((b) => b.t === m.time) ?? null)
+      setHover(bars?.find((bar) => bar.time === move.time) ?? null)
     })
     const onRange = (range: LogicalRange | null) => {
-      const tf = shown.current
-      if (!tf || !range || range.from > NEAR_THE_START) return
-      back(tf).catch(() => undefined) // the next move of the chart tries again
+      const timeframe = shown.current
+      if (!timeframe || !range || range.from > NEAR_THE_START) return
+      back(timeframe).catch(() => undefined) // the next move of the chart tries again
     }
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange)
     const control = new DrawControl(
-      el,
+      element,
       chart,
-      p.candles,
+      chartParts.candles,
       id,
 
       () => {
-        const tf = shown.current
-        const bars = tf && book.get(tf)?.bars
-        return tf && bars ? { tf, bars, line: useChartView.getState().style === 'line' } : null
+        const timeframe = shown.current
+        const bars = timeframe && book.get(timeframe)?.bars
+        return timeframe && bars ? { timeframe, bars, line: useChartView.getState().style === 'line' } : null
       },
     )
     draw.current = control
@@ -240,35 +256,43 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
 
   // ------------------------------------------------------------ colours, decimals
   useEffect(() => {
-    const p = parts.current
-    if (!p || !box.current) return
-    const c = colours(box.current)
-    p.chart.applyOptions({
-      layout: { background: { color: c.bg }, textColor: c.text, fontFamily: 'Inter, system-ui, sans-serif' },
-      grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
+    const chartParts = parts.current
+    if (!chartParts || !box.current) return
+    const palette = colours(box.current)
+    chartParts.chart.applyOptions({
+      layout: {
+        background: { color: palette.background },
+        textColor: palette.text,
+        fontFamily: 'Inter, system-ui, sans-serif',
+      },
+      grid: { vertLines: { color: palette.grid }, horzLines: { color: palette.grid } },
       // the price line follows the mouse; the library's own default pulls it to the candle's close
-      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: c.cross }, horzLine: { color: c.cross } },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: palette.cross },
+        horzLine: { color: palette.cross },
+      },
     })
     const priceFormat = {
       type: 'price' as const,
       precision: decimals,
       minMove: 10 ** -decimals,
     }
-    p.candles.applyOptions({
-      upColor: c.pos,
-      downColor: c.neg,
-      borderUpColor: c.pos,
-      borderDownColor: c.neg,
-      wickUpColor: c.pos,
-      wickDownColor: c.neg,
+    chartParts.candles.applyOptions({
+      upColor: palette.pos,
+      downColor: palette.neg,
+      borderUpColor: palette.pos,
+      borderDownColor: palette.neg,
+      wickUpColor: palette.pos,
+      wickDownColor: palette.neg,
       priceFormat,
     })
-    p.line.applyOptions({ color: c.info, priceFormat })
-    p.volume.applyOptions({ color: c.volume })
+    chartParts.line.applyOptions({ color: palette.info, priceFormat })
+    chartParts.volume.applyOptions({ color: palette.volume })
     if (draw.current) {
       draw.current.name = name
       draw.current.decimals = decimals
-      draw.current.layer.colours = { ...c, text: c.ink }
+      draw.current.layer.colours = { ...palette, text: palette.ink }
       draw.current.layer.refresh()
     }
   }, [theme, name, decimals])
@@ -276,38 +300,38 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
   // ------------------------------------------------------------ candles or line
   const drawn = useRef<ChartStyle | null>(null)
   useEffect(() => {
-    const p = parts.current
-    if (!p) return
-    if (drawn.current && drawn.current !== style && box.current) fadeFrom(p.chart, box.current)
+    const chartParts = parts.current
+    if (!chartParts) return
+    if (drawn.current && drawn.current !== style && box.current) fadeFrom(chartParts.chart, box.current)
     drawn.current = style
-    p.candles.applyOptions({ visible: style === 'candles' })
-    p.line.applyOptions({ visible: style === 'line' })
+    chartParts.candles.applyOptions({ visible: style === 'candles' })
+    chartParts.line.applyOptions({ visible: style === 'line' })
   }, [style])
 
   // ------------------------------------------------------------ the time frame
   useEffect(() => {
     wanted.current = timeframe
     const change = () => {
-      const p = parts.current
-      const el = box.current
-      if (!p || !el || wanted.current !== timeframe) return
-      const scale = p.chart.timeScale()
+      const chartParts = parts.current
+      const element = box.current
+      if (!chartParts || !element || wanted.current !== timeframe) return
+      const scale = chartParts.chart.timeScale()
       // keep the place: at the newest candle, or around the same moment
       const middle =
         shown.current && scale.scrollPosition() < -1 ? scale.coordinateToTime(scale.width() / 2) : null
-      if (shown.current) fadeFrom(p.chart, el)
+      if (shown.current) fadeFrom(chartParts.chart, element)
       draw.current?.zoomOut()
       shown.current = timeframe
-      const f = formats(timeframe, tz)
-      p.chart.applyOptions({
-        localization: { timeFormatter: (t: UTCTimestamp) => f.full(t) },
-        timeScale: { timeVisible: !isDaily(timeframe), tickMarkFormatter: f.mark },
+      const format = formats(timeframe, timeZone)
+      chartParts.chart.applyOptions({
+        localization: { timeFormatter: (time: UTCTimestamp) => format.full(time) },
+        timeScale: { timeVisible: !isDaily(timeframe), tickMarkFormatter: format.mark },
       })
       fill(timeframe)
       const bars = book.get(timeframe)?.bars ?? []
-      const i = middle === null ? -1 : bars.findIndex((b) => b.t >= Number(middle))
+      const index = middle === null ? -1 : bars.findIndex((bar) => bar.time >= Number(middle))
       scale.scrollToPosition(
-        i > 0 ? i - bars.length + scale.width() / scale.options().barSpacing / 2 : RIGHT_GAP,
+        index > 0 ? index - bars.length + scale.width() / scale.options().barSpacing / 2 : RIGHT_GAP,
         false,
       )
       setHover(null)
@@ -322,20 +346,20 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
         if (shown.current !== timeframe) change()
         else if (wanted.current === timeframe) fill(timeframe)
       },
-      (err: unknown) => {
-        if (!book.get(timeframe)) setFailed({ tf: timeframe, why: errorMessage(err) })
+      (error: unknown) => {
+        if (!book.get(timeframe)) setFailed({ timeframe, why: errorMessage(error) })
       },
     )
-  }, [timeframe, tz, book, fill, reach, trades, attempt])
+  }, [timeframe, timeZone, book, fill, reach, trades, attempt])
 
   // the other time frames in the background, so that every switch is at once
   useEffect(() => {
     if (ready === null) return
     const stop = new AbortController()
     void (async () => {
-      for (const tf of TIMEFRAMES) {
+      for (const timeframe of TIMEFRAMES) {
         if (stop.signal.aborted) return
-        if (!book.get(tf)) await book.load(tf, trades).catch(() => undefined)
+        if (!book.get(timeframe)) await book.load(timeframe, trades).catch(() => undefined)
       }
     })()
     return () => {
@@ -346,21 +370,27 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
   // ------------------------------------------------------------ every tick
   useEffect(() => {
     let seen = useDesk.getState().ticks[id]?.last.id ?? 0
-    return useDesk.subscribe((s) => {
-      const mine = s.ticks[id]
+    return useDesk.subscribe((state) => {
+      const mine = state.ticks[id]
       if (!mine || mine.last.id <= seen) return
-      const fresh = mine.trades.filter((t) => t.id > seen)
+      const fresh = mine.trades.filter((tick) => tick.id > seen)
       seen = mine.last.id
-      const p = parts.current
-      const tf = shown.current
-      if (!p || !tf) return
+      const chartParts = parts.current
+      const timeframe = shown.current
+      if (!chartParts || !timeframe) return
       let bar: Bar | null = null
-      for (const t of fresh) {
-        bar = book.trade(t, tf) ?? bar
+      for (const tick of fresh) {
+        bar = book.trade(tick, timeframe) ?? bar
         if (!bar) continue
-        p.candles.update({ time: at(bar.t), open: bar.o, high: bar.h, low: bar.l, close: bar.c })
-        p.line.update({ time: at(bar.t), value: bar.c })
-        p.volume.update({ time: at(bar.t), value: bar.v })
+        chartParts.candles.update({
+          time: toChartTime(bar.time),
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        })
+        chartParts.line.update({ time: toChartTime(bar.time), value: bar.close })
+        chartParts.volume.update({ time: toChartTime(bar.time), value: bar.volume })
       }
       if (bar) setLast(bar)
     })
@@ -369,12 +399,12 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
   // ------------------------------------------------------------ the backend's candles again
   useEffect(() => {
     const refresh = () => {
-      const tf = shown.current
+      const timeframe = shown.current
       const tick = useDesk.getState().ticks[id]?.last
-      if (!tf || document.hidden || !tick || Date.now() - tick.at > 2 * REFRESH_MS) return
-      book.load(tf, trades).then(
+      if (!timeframe || document.hidden || !tick || Date.now() - tick.at > 2 * REFRESH_MS) return
+      book.load(timeframe, trades).then(
         () => {
-          if (shown.current === tf) fill(tf)
+          if (shown.current === timeframe) fill(timeframe)
         },
         () => undefined, // the ticks go on; the next minute tries again
       )
@@ -387,62 +417,70 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
     }
   }, [id, book, fill, trades])
 
-  const bar = hover && hover.t !== last?.t ? hover : last // the running candle: always as it is now
-  const n = (x: number) => price(x, decimals)
+  const bar = hover && hover.time !== last?.time ? hover : last // the running candle: always as it is now
+  const shownPrice = (value: number) => price(value, decimals)
   return (
-    <section className="lv-chart" aria-label={`${inst.name} chart`}>
+    <section className="lv-chart" aria-label={`${instrument.name} chart`}>
       <div className="tools">
         <div role="group" aria-label="Time frame" className="tfs">
-          {TIMEFRAMES.map((tf) => (
+          {TIMEFRAMES.map((option) => (
             <button
-              key={tf}
+              key={option}
               type="button"
-              aria-pressed={tf === timeframe}
+              aria-pressed={option === timeframe}
               onClick={() => {
-                set({ timeframe: tf })
+                set({ timeframe: option })
               }}
             >
-              {tf}
+              {option}
             </button>
           ))}
         </div>
         <span className="grow" />
         <div role="group" aria-label="Chart style" className="tfs">
-          {(['candles', 'line'] as const).map((s) => (
+          {(['candles', 'line'] as const).map((chartStyle) => (
             <button
-              key={s}
+              key={chartStyle}
               type="button"
-              aria-pressed={s === style}
+              aria-pressed={chartStyle === style}
               onClick={() => {
-                set({ style: s })
+                set({ style: chartStyle })
               }}
             >
-              {s === 'candles' ? 'Candles' : 'Line'}
+              {chartStyle === 'candles' ? 'Candles' : 'Line'}
             </button>
           ))}
         </div>
       </div>
       <div className="stage">
         <DrawTools
-          inst={inst}
+          instrument={instrument}
           zoomOut={() => {
             draw.current?.zoomOut()
           }}
         />
         <div className="plot" aria-busy={busy}>
-          <div ref={box} className="canvas" role="img" aria-label={`${inst.name}, ${timeframe} ${style}`} />
+          <div
+            ref={box}
+            className="canvas"
+            role="img"
+            aria-label={`${instrument.name}, ${timeframe} ${style}`}
+          />
           {bar && !error && (
             <div className="ohlc m">
               {style === 'candles' && (
                 <>
-                  O <b>{n(bar.o)}</b> H <b>{n(bar.h)}</b> L <b>{n(bar.l)}</b>{' '}
+                  O <b>{shownPrice(bar.open)}</b> H <b>{shownPrice(bar.high)}</b> L{' '}
+                  <b>{shownPrice(bar.low)}</b>{' '}
                 </>
               )}
-              C <b>{n(bar.c)}</b>{' '}
-              <span className={bar.c < bar.o ? 'neg' : 'pos'}>{signed(bar.c - bar.o, decimals)}</span>
+              C <b>{shownPrice(bar.close)}</b>{' '}
+              <span className={bar.close < bar.open ? 'neg' : 'pos'}>
+                {signed(bar.close - bar.open, decimals)}
+              </span>
             </div>
           )}
-          <DrawOver inst={inst} control={() => draw.current} />
+          <DrawOver instrument={instrument} control={() => draw.current} />
           {busy && <i className="load" />}
           {error && (
             <div className="err" role="alert">
@@ -452,7 +490,7 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
                 className="btn2"
                 onClick={() => {
                   setFailed(null)
-                  setAttempt((a) => a + 1)
+                  setAttempt((previous) => previous + 1)
                 }}
               >
                 Load again
@@ -463,8 +501,8 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
       </div>
       {until !== null && (
         <p className="note">
-          Candles up to {formats(timeframe, tz).full(until)}. Log in to FYERS in Settings to get the newer
-          ones.
+          Candles up to {formats(timeframe, timeZone).full(until)}. Log in to FYERS in Settings to get the
+          newer ones.
         </p>
       )}
     </section>

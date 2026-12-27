@@ -1,28 +1,31 @@
 /** Words and numbers of trades, the same on every page. */
 
-const inrFmt = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
-const priceFmt = new Map<number, Intl.NumberFormat>()
+const rupeeFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
+const priceFormat = new Map<number, Intl.NumberFormat>()
 
 /** Rupees with Indian grouping: "+₹1,23,456", "−₹840", "₹0". `sign` false drops the + and −. */
-export function inr(n: number, sign = true): string {
-  const v = Math.round(n)
-  const s = !sign || v === 0 ? '' : v > 0 ? '+' : '−'
-  return `${s}₹${inrFmt.format(Math.abs(v))}`
+export function inr(value: number, sign = true): string {
+  const rounded = Math.round(value)
+  const prefix = !sign || rounded === 0 ? '' : rounded > 0 ? '+' : '−'
+  return `${prefix}₹${rupeeFormat.format(Math.abs(rounded))}`
 }
 
 /** "pos", "neg" or "" for a rupee amount (the sign is shown as well, so colour is never the only cue). */
-export const tone = (n: number) => (Math.round(n) > 0 ? 'pos' : Math.round(n) < 0 ? 'neg' : '')
+export const tone = (value: number) => (Math.round(value) > 0 ? 'pos' : Math.round(value) < 0 ? 'neg' : '')
 
-export function price(n: number, decimals: number): string {
-  let f = priceFmt.get(decimals)
-  if (!f) {
-    f = new Intl.NumberFormat('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-    priceFmt.set(decimals, f)
+export function price(value: number, decimals: number): string {
+  let format = priceFormat.get(decimals)
+  if (!format) {
+    format = new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    })
+    priceFormat.set(decimals, format)
   }
-  return f.format(n)
+  return format.format(value)
 }
 
-export const trades = (n: number) => `${String(n)} ${n === 1 ? 'trade' : 'trades'}`
+export const trades = (count: number) => `${String(count)} ${count === 1 ? 'trade' : 'trades'}`
 
 export const EXIT_WORD: Record<string, string> = {
   target: 'Target',
@@ -36,19 +39,19 @@ export const EXIT_WORD: Record<string, string> = {
 
 /** "Today, 09:42", "24 Dec, 10:30", or "9 Dec 2026, 14:00" when not this year, in the
  * chosen time zone. */
-export function when(iso: string, tz: string, now = new Date()): string {
-  const d = new Date(iso)
-  const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
-  const time = d.toLocaleTimeString('en-GB', {
-    timeZone: tz,
+export function when(iso: string, timeZone: string, now = new Date()): string {
+  const moment = new Date(iso)
+  const day = (instant: Date) => instant.toLocaleDateString('en-CA', { timeZone })
+  const time = moment.toLocaleTimeString('en-GB', {
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   })
-  if (day(d) === day(now)) return `Today, ${time}`
-  const otherYear = day(d).slice(0, 4) !== day(now).slice(0, 4)
-  const date = d.toLocaleDateString('en-GB', {
-    timeZone: tz,
+  if (day(moment) === day(now)) return `Today, ${time}`
+  const otherYear = day(moment).slice(0, 4) !== day(now).slice(0, 4)
+  const date = moment.toLocaleDateString('en-GB', {
+    timeZone,
     day: 'numeric',
     month: 'short',
     ...(otherYear ? { year: 'numeric' } : {}),

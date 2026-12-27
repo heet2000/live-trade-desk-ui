@@ -23,8 +23,8 @@ const send = (...ticks: LiveTick[]) => {
 const rows = () =>
   within(screen.getByRole('list', { name: /Trades on the exchange/ })).getAllByRole('listitem')
 
-async function open(snap: LiveSnapshot) {
-  mockApi({ 'GET /api/v1/live': snap })
+async function open(snapshot: LiveSnapshot) {
+  mockApi({ 'GET /api/v1/live': snapshot })
   renderPage(<LivePage />)
   return screen.findByRole('region', { name: 'Live ticks' })
 }
@@ -53,7 +53,7 @@ describe('live ticks', () => {
     const tape = await open(quiet)
     send(tick(1, 9823), tick(2, 9823, { qty: 4 }), tick(3, 9821))
     send(tick(4, 9821, { qty: 0, bid: 9819, ask: null }))
-    expect(rows().map((r) => [...r.children].slice(1).map((c) => c.textContent))).toEqual([
+    expect(rows().map((row) => [...row.children].slice(1).map((child) => child.textContent))).toEqual([
       ['9,821', '−2', '1 g'],
       ['9,823', '0', '4 g'],
       ['9,823', '0', '1 g'],
@@ -64,10 +64,10 @@ describe('live ticks', () => {
 
   it('says when the last tick came once they stop', async () => {
     const tape = await open(quiet)
-    const at = Date.now()
-    send(tick(1, 9823, { id: at, at }))
+    const now = Date.now()
+    send(tick(1, 9823, { id: now, at: now }))
     expect(within(tape).getByText('Live')).toBeInTheDocument()
-    send(tick(1, 9824, { id: at + 1, at: at - 60_000 }))
+    send(tick(1, 9824, { id: now + 1, at: now - 60_000 }))
     expect(within(tape).getByText(/^Last tick /)).toBeInTheDocument()
   })
 
@@ -87,15 +87,15 @@ describe('live ticks', () => {
 
 describe('atTicks', () => {
   it('never puts an older tick over a newer price', () => {
-    const snap = snapshot()
+    const live = snapshot()
     const gold = (id: number) => ({ 'MCX-GOLDPETAL': { last: tick(id, 9700) } })
-    expect(atTicks(snap, gold(-1))).toBe(snap)
+    expect(atTicks(live, gold(-1))).toBe(live)
     // no price time (just after a start): the snapshot's own time decides
     const started = snapshot([instrument({ lastPriceAt: null })])
     expect(atTicks(started, gold(-1))).toBe(started)
     expect(atTicks(started, gold(1)).instruments[0]?.last).toBe(9700)
-    expect(atTicks(snap, { OTHER: { last: tick(1, 9700) } })).toBe(snap)
-    expect(atTicks(snap, {})).toBe(snap)
+    expect(atTicks(live, { OTHER: { last: tick(1, 9700) } })).toBe(live)
+    expect(atTicks(live, {})).toBe(live)
   })
 })
 

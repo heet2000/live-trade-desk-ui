@@ -15,7 +15,7 @@ const POINTS = [
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const qc = useQueryClient()
+  const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<unknown>(null)
@@ -23,18 +23,18 @@ export function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const done = async (user: User) => {
-    qc.setQueryData(keys.me, user)
+    queryClient.setQueryData(keys.account, user)
     await navigate('/')
   }
 
-  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
     setBusy(true)
     setError(null)
     try {
       await done(await api<User>('/api/auth/login', { method: 'POST', json: { email, password } }))
-    } catch (err) {
-      setError(err)
+    } catch (error) {
+      setError(error)
     } finally {
       setBusy(false)
     }
@@ -45,8 +45,8 @@ export function LoginPage() {
     setError(null)
     try {
       await done(await api<User>('/api/auth/demo', { method: 'POST' }))
-    } catch (err) {
-      setError(err)
+    } catch (error) {
+      setError(error)
     } finally {
       setBusy(false)
     }
@@ -58,8 +58,8 @@ export function LoginPage() {
       setNotice('Enter your email first.')
       return
     }
-    const res = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
-    setNotice(res.message)
+    const response = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
+    setNotice(response.message)
   }
 
   return (
@@ -78,8 +78,8 @@ export function LoginPage() {
           The rules trade MCX Gold Petal on live prices with paper money. You see every trade as it happens.
         </p>
         <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-2)', lineHeight: 1.9 }}>
-          {POINTS.map((p) => (
-            <li key={p}>{p}</li>
+          {POINTS.map((point) => (
+            <li key={point}>{point}</li>
           ))}
         </ul>
         <span className="chip" style={{ alignSelf: 'flex-start' }}>
@@ -88,7 +88,7 @@ export function LoginPage() {
       </section>
       <section aria-label="Sign in" className="login-form">
         <form
-          onSubmit={(e) => void submit(e)}
+          onSubmit={(event) => void submit(event)}
           className="panel stack"
           style={{ width: 'min(400px, 100%)', padding: 28 }}
         >
@@ -107,8 +107,8 @@ export function LoginPage() {
               autoComplete="username"
               required
               value={email}
-              onChange={(e) => {
-                setEmail(e.target.value)
+              onChange={(event) => {
+                setEmail(event.target.value)
               }}
             />
           </div>
@@ -138,8 +138,8 @@ export function LoginPage() {
               autoComplete="current-password"
               required
               value={password}
-              onChange={(e) => {
-                setPassword(e.target.value)
+              onChange={(event) => {
+                setPassword(event.target.value)
               }}
             />
           </div>

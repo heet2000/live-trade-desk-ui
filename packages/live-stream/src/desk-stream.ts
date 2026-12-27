@@ -3,7 +3,7 @@ import { decode } from '@msgpack/msgpack'
 import { useDesk } from './desk-store'
 import type { DeskFrame } from './desk-types'
 
-type Decoded = { ok: true; msg: DeskFrame } | { ok: false; error: string }
+type Decoded = { ok: true; message: DeskFrame } | { ok: false; error: string }
 interface Applied {
   ch: string
   type: 'snapshot' | 'delta'
@@ -18,7 +18,7 @@ export interface DeskStreamOptions {
   worker?: boolean
   /** Apply decoded frames once per animation frame (default) or at once (tests). */
   batch?: 'frame' | 'none'
-  WebSocketImpl?: typeof WebSocket
+  WebSocketClass?: typeof WebSocket
 }
 
 /**
@@ -32,7 +32,7 @@ export interface DeskStreamOptions {
  * - Reconnects with backoff and subscribes again to everything the screen still needs.
  */
 export class DeskStream {
-  private ws: WebSocket | null = null
+  private socket: WebSocket | null = null
   private worker: Worker | null = null
   private closed = true
   private retry = 0
@@ -44,35 +44,35 @@ export class DeskStream {
   private pingTimer: ReturnType<typeof setInterval> | undefined
   private offsetMs = 0
   private latencies: number[] = []
-  private readonly opts: Required<Omit<DeskStreamOptions, 'url' | 'WebSocketImpl'>> &
-    Pick<DeskStreamOptions, 'url' | 'WebSocketImpl'>
+  private readonly options: Required<Omit<DeskStreamOptions, 'url' | 'WebSocketClass'>> &
+    Pick<DeskStreamOptions, 'url' | 'WebSocketClass'>
 
-  constructor(opts: DeskStreamOptions = {}) {
-    this.opts = {
-      codec: opts.codec ?? 'msgpack',
-      worker: opts.worker ?? typeof Worker !== 'undefined',
-      batch: opts.batch ?? 'frame',
-      url: opts.url,
-      WebSocketImpl: opts.WebSocketImpl,
+  constructor(options: DeskStreamOptions = {}) {
+    this.options = {
+      codec: options.codec ?? 'msgpack',
+      worker: options.worker ?? typeof Worker !== 'undefined',
+      batch: options.batch ?? 'frame',
+      url: options.url,
+      WebSocketClass: options.WebSocketClass,
     }
   }
 
   connect(): void {
     this.closed = false
-    if (this.opts.worker && !this.worker) {
+    if (this.options.worker && !this.worker) {
       this.worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
-      this.worker.onmessage = (e: MessageEvent<Decoded>) => {
-        this.onDecoded(e.data)
+      this.worker.onmessage = (event: MessageEvent<Decoded>) => {
+        this.onDecoded(event.data)
       }
     }
     const url =
-      this.opts.url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`
-    const Impl = this.opts.WebSocketImpl ?? WebSocket
-    const ws = new Impl(this.opts.codec === 'json' ? `${url}?codec=json` : url)
-    ws.binaryType = 'arraybuffer'
-    this.ws = ws
+      this.options.url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`
+    const SocketClass = this.options.WebSocketClass ?? WebSocket
+    const socket = new SocketClass(this.options.codec === 'json' ? `${url}?codec=json` : url)
+    socket.binaryType = 'arraybuffer'
+    this.socket = socket
     useDesk.getState().setStatus(this.retry ? 'reconnecting' : 'connecting')
-    ws.onopen = () => {
+    socket.onopen = () => {
       this.retry = 0
       useDesk.getState().heard()
       this.seq.clear()
@@ -85,11 +85,11 @@ export class DeskStream {
         this.ping()
       }, 10_000)
     }
-    ws.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
-      if (this.worker) this.worker.postMessage(e.data, typeof e.data === 'string' ? [] : [e.data])
-      else this.onDecoded(decodeInline(e.data))
+    socket.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
+      if (this.worker) this.worker.postMessage(event.data, typeof event.data === 'string' ? [] : [event.data])
+      else this.onDecoded(decodeInline(event.data))
     }
-    ws.onclose = () => {
+    socket.onclose = () => {
       clearInterval(this.pingTimer)
       if (this.closed) return
       useDesk.getState().setStatus('reconnecting')
@@ -103,8 +103,8 @@ export class DeskStream {
   close(): void {
     this.closed = true
     clearInterval(this.pingTimer)
-    this.ws?.close()
-    this.ws = null
+    this.socket?.close()
+    this.socket = null
     this.worker?.terminate()
     this.worker = null
     useDesk.getState().setStatus('offline')
@@ -118,9 +118,9 @@ export class DeskStream {
   subscribe(channels: string[]): () => void {
     const added: string[] = []
     for (const ch of channels) {
-      const n = this.refs.get(ch) ?? 0
-      this.refs.set(ch, n + 1)
-      if (n === 0) added.push(ch)
+      const users = this.refs.get(ch) ?? 0
+      this.refs.set(ch, users + 1)
+      if (users === 0) added.push(ch)
     }
     if (added.length) this.send({ op: 'subscribe', channels: added })
     let done = false
@@ -129,12 +129,12 @@ export class DeskStream {
       done = true
       const removed: string[] = []
       for (const ch of channels) {
-        const n = (this.refs.get(ch) ?? 1) - 1
-        if (n <= 0) {
+        const users = (this.refs.get(ch) ?? 1) - 1
+        if (users <= 0) {
           this.refs.delete(ch)
           this.seq.delete(ch)
           removed.push(ch)
-        } else this.refs.set(ch, n)
+        } else this.refs.set(ch, users)
       }
       if (removed.length) this.send({ op: 'unsubscribe', channels: removed })
     }
@@ -149,32 +149,32 @@ export class DeskStream {
     useDesk.getState().applyFrames(frames)
   }
 
-  private send(msg: object): void {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg))
+  private send(message: object): void {
+    if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message))
   }
 
   private ping(): void {
-    this.send({ op: 'ping', t: Date.now() })
+    this.send({ op: 'ping', time: Date.now() })
   }
 
   private resync(ch: string): void {
     if (this.resyncing.has(ch)) return
     this.resyncing.add(ch)
-    const s = useDesk.getState().stats
-    useDesk.getState().setStats({ gaps: s.gaps + 1, resyncs: s.resyncs + 1 })
+    const stats = useDesk.getState().stats
+    useDesk.getState().setStats({ gaps: stats.gaps + 1, resyncs: stats.resyncs + 1 })
     this.send({ op: 'resync', channel: ch })
   }
 
-  private enqueue(f: Applied): void {
-    this.queue.push(f)
-    if (this.opts.batch === 'none') {
+  private enqueue(applied: Applied): void {
+    this.queue.push(applied)
+    if (this.options.batch === 'none') {
       this.flush()
       return
     }
     if (this.scheduled) return
     this.scheduled = true
-    const raf = typeof requestAnimationFrame === 'function' && !document.hidden
-    if (raf) {
+    const frameRequest = typeof requestAnimationFrame === 'function' && !document.hidden
+    if (frameRequest) {
       requestAnimationFrame(() => {
         this.flush()
       })
@@ -185,43 +185,43 @@ export class DeskStream {
     }
   }
 
-  private onDecoded(d: Decoded): void {
-    if (!d.ok) {
-      console.error('desk stream decode failed', d.error)
+  private onDecoded(decoded: Decoded): void {
+    if (!decoded.ok) {
+      console.error('desk stream decode failed', decoded.error)
       return
     }
-    const msg = d.msg
+    const message = decoded.message
     const now = Date.now()
     useDesk.getState().heard()
-    switch (msg.type) {
+    switch (message.type) {
       case 'snapshot':
       case 'delta': {
-        if (!this.refs.has(msg.ch)) return // unsubscribed while the frame was on its way
-        const last = this.seq.get(msg.ch)
-        if (msg.type === 'delta') {
-          if (last === undefined || this.resyncing.has(msg.ch)) return // wait for the snapshot
-          if (msg.seq !== last + 1) {
-            this.resync(msg.ch)
+        if (!this.refs.has(message.ch)) return // unsubscribed while the frame was on its way
+        const last = this.seq.get(message.ch)
+        if (message.type === 'delta') {
+          if (last === undefined || this.resyncing.has(message.ch)) return // wait for the snapshot
+          if (message.seq !== last + 1) {
+            this.resync(message.ch)
             return
           }
-        } else this.resyncing.delete(msg.ch)
-        this.seq.set(msg.ch, msg.seq)
-        this.latencies.push(now + this.offsetMs - msg.at)
+        } else this.resyncing.delete(message.ch)
+        this.seq.set(message.ch, message.seq)
+        this.latencies.push(now + this.offsetMs - message.at)
         if (this.latencies.length > 200) this.latencies = this.latencies.slice(-100)
-        this.enqueue({ ch: msg.ch, type: msg.type, data: msg.data })
+        this.enqueue({ ch: message.ch, type: message.type, data: message.data })
         if (this.latencies.length % 20 === 0) this.publishLatency()
         break
       }
       case 'error': {
-        const s = useDesk.getState().stats
-        useDesk.getState().setStats({ errors: s.errors + 1 })
-        if (msg.ch && msg.data.code !== 'NOT_SUBSCRIBED')
-          console.warn('desk channel refused', msg.ch, msg.data)
+        const stats = useDesk.getState().stats
+        useDesk.getState().setStats({ errors: stats.errors + 1 })
+        if (message.ch && message.data.code !== 'NOT_SUBSCRIBED')
+          console.warn('desk channel refused', message.ch, message.data)
         break
       }
       case 'pong': {
-        const rtt = now - msg.t
-        this.offsetMs = msg.at - (msg.t + rtt / 2)
+        const roundTrip = now - message.time
+        this.offsetMs = message.at - (message.time + roundTrip / 2)
         break
       }
       case 'hb':
@@ -230,21 +230,21 @@ export class DeskStream {
   }
 
   private publishLatency(): void {
-    const sorted = this.latencies.slice().sort((a, b) => a - b)
-    const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? null
+    const sorted = this.latencies.slice().sort((first, second) => first - second)
+    const percentile95 = sorted[Math.floor(sorted.length * 0.95)] ?? null
     const last = this.latencies[this.latencies.length - 1] ?? null
     useDesk.getState().setStats({
       latencyMs: last === null ? null : Math.max(0, last),
-      latencyP95: p95 === null ? null : Math.max(0, p95),
+      latencyPercentile95: percentile95 === null ? null : Math.max(0, percentile95),
     })
   }
 }
 
 function decodeInline(data: ArrayBuffer | string): Decoded {
   try {
-    const msg = (typeof data === 'string' ? JSON.parse(data) : decode(new Uint8Array(data))) as DeskFrame
-    return { ok: true, msg }
-  } catch (err) {
-    return { ok: false, error: String(err) }
+    const message = (typeof data === 'string' ? JSON.parse(data) : decode(new Uint8Array(data))) as DeskFrame
+    return { ok: true, message }
+  } catch (error) {
+    return { ok: false, error: String(error) }
   }
 }

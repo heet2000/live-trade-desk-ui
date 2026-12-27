@@ -33,12 +33,13 @@ const toastText = async (text: string | RegExp) => {
     expect(document.querySelector('.lv-toast')?.textContent).toMatch(text)
   })
 }
-const posts = (calls: ReturnType<typeof mockApi>, method = 'POST') => calls.filter((c) => c.method === method)
+const posts = (calls: ReturnType<typeof mockApi>, method = 'POST') =>
+  calls.filter((call) => call.method === method)
 
 /** The next snapshot from the live channel, as the stream would deliver it. */
-const push = (snap: LiveSnapshot) => {
+const push = (snapshot: LiveSnapshot) => {
   act(() => {
-    useDesk.setState({ live: snap, liveAt: Date.now() })
+    useDesk.setState({ live: snapshot, liveAt: Date.now() })
   })
 }
 
@@ -459,7 +460,7 @@ describe('Live page: tab strip by keyboard and pointer', () => {
       name,
       trades: [trade({ tradeKey: `${id}-1`, strategyName: 'ORB', qty: 1 })],
     })
-  const order = () => screen.getAllByRole('tab').map((t) => t.querySelector('.nm')?.textContent)
+  const order = () => screen.getAllByRole('tab').map((tab) => tab.querySelector('.nm')?.textContent)
 
   afterEach(() => {
     vi.restoreAllMocks()
@@ -546,7 +547,9 @@ describe('Live page: tab strip by keyboard and pointer', () => {
     })
     const names = ['Gold Petal', 'Silver Mini', 'Zinc', 'Crude', 'Copper']
     mockApi({
-      'GET /api/v1/live': snapshot(names.map((n, i) => (i ? market(`MCX-${String(i)}`, n) : instrument()))),
+      'GET /api/v1/live': snapshot(
+        names.map((name, index) => (index ? market(`MCX-${String(index)}`, name) : instrument())),
+      ),
     })
     const user = userEvent.setup()
     page()

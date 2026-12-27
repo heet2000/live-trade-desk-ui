@@ -16,49 +16,49 @@ import { useToast } from './toastStore'
 
 // The stand-in chart: a candle every 10 px from 0, the price is 200 - y. 30 candles of one minute.
 const NIFTY = 'NSE-NIFTY50-INDEX'
-const T0 = Date.parse('2026-12-24T04:00:00Z') / 1000
+const START = Date.parse('2026-12-24T04:00:00Z') / 1000
 const asked: string[] = []
 const page = (url: string) => {
   asked.push(url)
   const before = Number(new URL(url, 'http://x').searchParams.get('before'))
-  const start = before ? before - 1800 : T0
+  const start = before ? before - 1800 : START
   return {
     ...{ instrumentId: 'x', timeframe: '1m', more: true, sessionOpen: 555, current: true },
-    candles: Array.from({ length: 30 }, (_, i) => [start + 60 * i, 100, 110, 90, 105, 7]),
+    candles: Array.from({ length: 30 }, (_, index) => [start + 60 * index, 100, 110, 90, 105, 7]),
   }
 }
-const inst = (id: string, name: string) =>
+const chartInstrument = (id: string, name: string) =>
   instrument({ instrumentId: id, name, trades: [], priceDecimals: 0 })
 const show = async (id = NIFTY, name = 'Nifty 50') => {
   mockApi({ [`GET /api/v1/charts/${id}/candles`]: page })
-  const r = renderPage(
+  const view = renderPage(
     <>
-      <PriceChart inst={inst(id, name)} tz="Asia/Kolkata" />
+      <PriceChart instrument={chartInstrument(id, name)} timeZone="Asia/Kolkata" />
       <ToastView />
     </>,
   )
   await waitFor(() => {
     expect(FakeChart.last?.series.candles?.data.length).toBeGreaterThan(0)
   })
-  return r
+  return view
 }
 const canvas = () => screen.getByRole('img')
 const mouse = (type: string, x: number, y: number, over = {}) => {
-  const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, ...over })
-  Object.assign(e, { isPrimary: true, pointerType: 'mouse' })
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, ...over })
+  Object.assign(event, { isPrimary: true, pointerType: 'mouse' })
   act(() => {
-    canvas().dispatchEvent(e)
+    canvas().dispatchEvent(event)
   })
 }
 const click = (x: number, y: number) => {
   mouse('pointerdown', x, y)
   mouse('pointerup', x, y)
 }
-const pull = (...at: [number, number][]) => {
-  at.forEach(([x, y], i) => {
-    mouse(i ? 'pointermove' : 'pointerdown', x, y)
+const pull = (...path: [number, number][]) => {
+  path.forEach(([x, y], index) => {
+    mouse(index ? 'pointermove' : 'pointerdown', x, y)
   })
-  mouse('pointerup', ...(at.at(-1) ?? [0, 0]))
+  mouse('pointerup', ...(path.at(-1) ?? [0, 0]))
 }
 const tool = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
 const kept = (id = NIFTY) => savedDrawings()[id] ?? []
@@ -67,8 +67,8 @@ const scene = () => {
   layer.refresh()
   return (layer as unknown as { scene: Scene }).scene
 }
-const level = (p: number, over: Partial<Drawing> = {}): Drawing => ({
-  ...{ id: `l${p}`, tool: 'level', points: [{ t: T0, p }], colour: 'info' },
+const level = (price: number, over: Partial<Drawing> = {}): Drawing => ({
+  ...{ id: `l${price}`, tool: 'level', points: [{ time: START, price }], colour: 'info' },
   ...over,
 })
 const start = (items: Drawing[]) => {
@@ -92,7 +92,9 @@ describe('drawing on the chart', () => {
     await tool('More lines')
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Horizontal line' }))
     click(52, 90)
-    expect(kept()).toMatchObject([{ tool: 'level', points: [{ t: T0 + 300, p: 110 }], colour: 'info' }])
+    expect(kept()).toMatchObject([
+      { tool: 'level', points: [{ time: START + 300, price: 110 }], colour: 'info' },
+    ])
     expect(screen.getByRole('button', { name: 'Cross' })).toHaveAttribute('aria-pressed', 'true')
     first.unmount()
 
@@ -111,18 +113,21 @@ describe('drawing on the chart', () => {
     click(20, 100)
     click(20, 100)
     mouse('pointermove', 60, 80)
-    expect(scene().shapes).toMatchObject([{ k: 'line', a: { x: 20, y: 100 }, b: { x: 60, y: 80 } }])
+    expect(scene().shapes).toMatchObject([{ kind: 'line', start: { x: 20, y: 100 }, end: { x: 60, y: 80 } }])
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(scene().shapes).toEqual([])
     click(20, 100)
     click(60, 80)
     expect(kept()[0]?.points).toEqual([
-      { t: T0 + 120, p: 100 },
-      { t: T0 + 360, p: 120 },
+      { time: START + 120, price: 100 },
+      { time: START + 360, price: 120 },
     ])
     await tool('Fib retracement')
     pull([10, 100], [50, 50], [90, 50])
-    expect(kept()[1]).toMatchObject({ tool: 'fib', points: [{ p: 100 }, { t: T0 + 540, p: 150 }] })
+    expect(kept()[1]).toMatchObject({
+      tool: 'fib',
+      points: [{ price: 100 }, { time: START + 540, price: 150 }],
+    })
   })
 
   it('a pattern takes five clicks, the brush one stroke', async () => {
@@ -142,7 +147,7 @@ describe('drawing on the chart', () => {
     pull([10, 100], [11, 100], [15, 90], [22, 85])
     expect(kept()[1]).toMatchObject({
       tool: 'brush',
-      points: [{ t: T0 + 60 }, { t: T0 + 90 }, { t: T0 + 132 }],
+      points: [{ time: START + 60 }, { time: START + 90 }, { time: START + 132 }],
     })
     await tool('Brush')
     click(10, 10) // no stroke
@@ -154,20 +159,21 @@ describe('drawing on the chart', () => {
     await tool('Long or short')
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Short position' }))
     click(20, 100)
-    const [d] = kept()
-    expect(d?.points).toEqual([
-      { t: T0 + 120, p: 100 },
-      { t: T0 + 1320, p: 148 },
-      { t: T0 + 1320, p: 4 },
+    const [drawing] = kept()
+    expect(drawing?.points).toEqual([
+      { time: START + 120, price: 100 },
+      { time: START + 1320, price: 148 },
+      { time: START + 1320, price: 4 },
     ])
-    if (!d) return
-    expect(movePoint(d, 1, { t: T0 + 600, p: 90 }).points[1]).toEqual({ t: T0 + 600, p: 100 })
-    expect(movePoint(d, 2, { t: T0 + 600, p: 120 }).points.map((p) => p.t)).toEqual([
-      T0 + 120,
-      T0 + 600,
-      T0 + 600,
-    ])
-    expect(movePoint(d, 0, { t: T0, p: 160 }).points[0]).toEqual({ t: T0, p: 148 })
+    if (!drawing) return
+    expect(movePoint(drawing, 1, { time: START + 600, price: 90 }).points[1]).toEqual({
+      time: START + 600,
+      price: 100,
+    })
+    expect(
+      movePoint(drawing, 2, { time: START + 600, price: 120 }).points.map((point) => point.time),
+    ).toEqual([START + 120, START + 600, START + 600])
+    expect(movePoint(drawing, 0, { time: START, price: 160 }).points[0]).toEqual({ time: START, price: 148 })
   })
 
   it('a text is typed on the chart, and can be changed', async () => {
@@ -175,7 +181,7 @@ describe('drawing on the chart', () => {
     await tool('Text')
     click(30, 80)
     await userEvent.type(screen.getByRole('textbox', { name: 'Text on the chart' }), 'support{Enter}')
-    expect(kept()).toMatchObject([{ tool: 'text', text: 'support', points: [{ p: 120 }] }])
+    expect(kept()).toMatchObject([{ tool: 'text', text: 'support', points: [{ price: 120 }] }])
     await userEvent.click(screen.getByRole('button', { name: 'Edit text' }))
     const box = screen.getByRole('textbox', { name: 'Text on the chart' })
     expect(box).toHaveValue('support')
@@ -203,8 +209,8 @@ describe('drawing on the chart', () => {
       level(100, {
         tool: 'trend',
         points: [
-          { t: T0, p: 100 },
-          { t: T0 + 600, p: 100 },
+          { time: START, price: 100 },
+          { time: START + 600, price: 100 },
         ],
       }),
     ])
@@ -212,14 +218,14 @@ describe('drawing on the chart', () => {
     canvas().addEventListener('mousedown', down)
     pull([50, 100], [60, 90], [70, 80]) // two candles right, 20 up
     expect(kept()[0]?.points).toEqual([
-      { t: T0 + 120, p: 120 },
-      { t: T0 + 720, p: 120 },
+      { time: START + 120, price: 120 },
+      { time: START + 720, price: 120 },
     ])
     expect(scene().handles).toHaveLength(2)
     pull([120, 80], [100, 60]) // its right end alone
     expect(kept()[0]?.points).toEqual([
-      { t: T0 + 120, p: 120 },
-      { t: T0 + 600, p: 140 },
+      { time: START + 120, price: 120 },
+      { time: START + 600, price: 140 },
     ])
     await userEvent.click(screen.getByRole('button', { name: 'Red' }))
     expect(kept()[0]?.colour).toBe('neg')
@@ -237,7 +243,7 @@ describe('drawing on the chart', () => {
     start([level(100), level(150)])
     await tool('Lock all drawings')
     pull([50, 100], [50, 80])
-    expect(kept()[0]?.points[0]?.p).toBe(100)
+    expect(kept()[0]?.points[0]?.price).toBe(100)
     const all = screen.getByRole('button', { name: 'Remove all drawings (2)' })
     expect(all).toBeDisabled()
     await tool('Lock all drawings')
@@ -262,7 +268,7 @@ describe('drawing on the chart', () => {
     })
     click(50, 93) // 107: the close is 105, the high 110
     click(50, 20) // too far from the candle
-    expect(kept().map((d) => d.points[0]?.p)).toEqual([105, 180])
+    expect(kept().map((drawing) => drawing.points[0]?.price)).toEqual([105, 180])
     expect(useDrawings.getState().mode).toBe('level')
     expect(savedOptions()).toMatchObject({ magnet: true, stay: true })
   })
@@ -287,16 +293,16 @@ describe('drawing on the chart', () => {
 
   it('goes back for the candles a sloped line starts at', async () => {
     const points = [
-      { t: T0 - 3000, p: 100 },
-      { t: T0 + 60, p: 110 },
+      { time: START - 3000, price: 100 },
+      { time: START + 60, price: 110 },
     ]
     localStorage.setItem(`desk.live.drawings.${NIFTY}`, JSON.stringify([level(1, { tool: 'trend', points })]))
     useDrawings.setState({ items: savedDrawings() })
     await show()
     await waitFor(() => {
-      expect(FakeChart.last?.series.candles?.data[0]?.time).toBe(T0 - 3600)
+      expect(FakeChart.last?.series.candles?.data[0]?.time).toBe(START - 3600)
     })
-    expect(asked.filter((u) => u.includes('timeframe=1m') && u.includes('before'))).toHaveLength(2)
+    expect(asked.filter((url) => url.includes('timeframe=1m') && url.includes('before'))).toHaveLength(2)
   })
 
   it('shows what another tab drew, and says when the browser cannot save', async () => {
@@ -321,7 +327,7 @@ describe('drawing on the chart', () => {
     await show()
     const names = within(screen.getByRole('toolbar', { name: 'Drawing tools' }))
       .getAllByRole('button')
-      .map((b) => b.getAttribute('aria-label'))
+      .map((button) => button.getAttribute('aria-label'))
     expect(names).toHaveLength(19)
     expect(names.every(Boolean)).toBe(true)
   })
@@ -330,9 +336,9 @@ describe('drawing on the chart', () => {
 it('broken or unknown saved drawings are left out', () => {
   const bad = [null, { id: 'x' }, level(1, { points: [] }), level(1, { colour: 'pink' as never })]
   const more = [level(1, { tool: 'toString' as never }), level(1, { tool: 'text' })]
-  localStorage.setItem('desk.live.drawings.A', JSON.stringify([...bad, ...more, level(5)]))
-  localStorage.setItem('desk.live.drawings.B', '{broken')
+  localStorage.setItem('desk.live.drawings.GOLD', JSON.stringify([...bad, ...more, level(5)]))
+  localStorage.setItem('desk.live.drawings.NIFTY', '{broken')
   localStorage.setItem('desk.live.drawTools', 'null')
-  expect(savedDrawings()).toEqual({ A: [level(5)], B: [] })
+  expect(savedDrawings()).toEqual({ GOLD: [level(5)], NIFTY: [] })
   expect(savedOptions()).toMatchObject({ magnet: false, line: 'trend', emoji: '🎯' })
 })

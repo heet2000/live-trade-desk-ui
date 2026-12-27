@@ -36,25 +36,25 @@ type Group = 'line' | 'position' | 'emoji'
 
 /** The bar at the left of the chart: drawing tools, their options, and remove. */
 export function DrawTools({
-  inst,
+  instrument,
   zoomOut,
 }: {
-  inst: { instrumentId: string; name: string }
+  instrument: { instrumentId: string; name: string }
   zoomOut: () => void
 }) {
-  const s = useDrawings()
-  const items = s.items[inst.instrumentId] ?? NONE
+  const state = useDrawings()
+  const items = state.items[instrument.instrumentId] ?? NONE
   const [menu, setMenu] = useState<{ group: Group; x: number; y: number } | null>(null)
   const close = () => {
     setMenu(null)
   }
 
-  const button = (name: string, icon: IconName, on: boolean, click: () => void, disabled = false) => (
+  const button = (name: string, icon: IconName, pressed: boolean, click: () => void, disabled = false) => (
     <button
       type="button"
       aria-label={name}
       title={name}
-      aria-pressed={on}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={click}
     >
@@ -62,8 +62,8 @@ export function DrawTools({
     </button>
   )
   const tool = (mode: Mode, name: string, icon: IconName) =>
-    button(name, icon, s.mode === mode, () => {
-      s.pick(s.mode === mode ? 'cursor' : mode)
+    button(name, icon, state.mode === mode, () => {
+      state.pick(state.mode === mode ? 'cursor' : mode)
     })
   const more = (group: Group, name: string) => (
     <button
@@ -73,22 +73,22 @@ export function DrawTools({
       title={name}
       aria-haspopup="menu"
       aria-expanded={menu?.group === group}
-      onClick={(e) => {
-        const r = e.currentTarget.getBoundingClientRect()
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
         const height = { line: 268, position: 88, emoji: 176 }[group]
-        const x = Math.max(8, Math.min(r.right + 6, window.innerWidth - 216))
-        setMenu({ group, x, y: Math.max(8, Math.min(r.top, window.innerHeight - height - 8)) })
+        const x = Math.max(8, Math.min(rect.right + 6, window.innerWidth - 216))
+        setMenu({ group, x, y: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) })
       }}
     >
       <Ico name="right" size={10} />
     </button>
   )
-  const choice = (name: string, on: boolean, click: () => void, icon?: IconName) => (
+  const choice = (name: string, pressed: boolean, click: () => void, icon?: IconName) => (
     <button
       key={name}
       type="button"
       role="menuitemradio"
-      aria-checked={on}
+      aria-checked={pressed}
       aria-label={name}
       onClick={() => {
         click()
@@ -104,88 +104,88 @@ export function DrawTools({
     <div className="lv-draw" role="toolbar" aria-label="Drawing tools">
       {tool('cursor', 'Cross', 'cross')}
       <span className="pair">
-        {tool(s.line, LINE[s.line].name, LINE[s.line].icon)}
+        {tool(state.line, LINE[state.line].name, LINE[state.line].icon)}
         {more('line', 'More lines')}
       </span>
       {tool('fib', 'Fib retracement', 'fib')}
       {tool('pattern', 'XABCD pattern', 'pattern')}
       <span className="pair">
-        {tool(s.position, s.position === 'long' ? 'Long position' : 'Short position', s.position)}
+        {tool(state.position, state.position === 'long' ? 'Long position' : 'Short position', state.position)}
         {more('position', 'Long or short')}
       </span>
       {tool('brush', 'Brush', 'brush')}
       {tool('text', 'Text', 'type')}
       <span className="pair">
-        {tool('emoji', `Emoji ${s.emoji}`, 'smile')}
+        {tool('emoji', `Emoji ${state.emoji}`, 'smile')}
         {more('emoji', 'More emoji')}
       </span>
       <hr />
       {tool('range', 'Range summary', 'range')}
       {tool('measure', 'Measure', 'ruler')}
       {tool('zoom', 'Zoom in', 'zoomin')}
-      {s.zoomed && button('Zoom out', 'zoomout', false, zoomOut)}
+      {state.zoomed && button('Zoom out', 'zoomout', false, zoomOut)}
       <hr />
-      {button('Magnet: points jump to the candle', 'magnet', s.magnet, () => {
-        s.option({ magnet: !s.magnet })
+      {button('Magnet: points jump to the candle', 'magnet', state.magnet, () => {
+        state.option({ magnet: !state.magnet })
       })}
-      {button('Stay in drawing mode', 'penlock', s.stay, () => {
-        s.option({ stay: !s.stay })
+      {button('Stay in drawing mode', 'penlock', state.stay, () => {
+        state.option({ stay: !state.stay })
       })}
-      {button('Lock all drawings', s.locked ? 'lock' : 'unlock', s.locked, () => {
-        s.option({ locked: !s.locked })
+      {button('Lock all drawings', state.locked ? 'lock' : 'unlock', state.locked, () => {
+        state.option({ locked: !state.locked })
         useDrawings.setState({ selected: null })
       })}
-      {button('Hide all drawings', s.hidden ? 'eye' : 'look', s.hidden, () => {
-        useDrawings.setState({ hidden: !s.hidden, selected: null })
+      {button('Hide all drawings', state.hidden ? 'eye' : 'look', state.hidden, () => {
+        useDrawings.setState({ hidden: !state.hidden, selected: null })
       })}
       <hr />
       <button
         type="button"
         aria-label={`Remove all drawings (${items.length})`}
-        title={s.locked ? 'Drawings are locked' : `Remove all drawings (${items.length})`}
-        disabled={!items.length || s.locked}
+        title={state.locked ? 'Drawings are locked' : `Remove all drawings (${items.length})`}
+        disabled={!items.length || state.locked}
         onClick={() => {
-          remove(inst.instrumentId, inst.name, items)
+          remove(instrument.instrumentId, instrument.name, items)
         }}
       >
         <Ico name="trash" size={19} />
       </button>
       {menu && (
         <Menu
-          at={menu}
+          position={menu}
           label={{ line: 'Lines', position: 'Position', emoji: 'Emoji' }[menu.group]}
           onClose={close}
         >
           {menu.group === 'line' &&
-            LINES.map((x) =>
+            LINES.map((lineTool) =>
               choice(
-                LINE[x].name,
-                s.line === x,
+                LINE[lineTool].name,
+                state.line === lineTool,
                 () => {
-                  s.option({ line: x })
-                  s.pick(x)
+                  state.option({ line: lineTool })
+                  state.pick(lineTool)
                 },
-                LINE[x].icon,
+                LINE[lineTool].icon,
               ),
             )}
           {menu.group === 'position' &&
-            (['long', 'short'] as const).map((x) =>
+            (['long', 'short'] as const).map((positionTool) =>
               choice(
-                x === 'long' ? 'Long position' : 'Short position',
-                s.position === x,
+                positionTool === 'long' ? 'Long position' : 'Short position',
+                state.position === positionTool,
                 () => {
-                  s.option({ position: x })
-                  s.pick(x)
+                  state.option({ position: positionTool })
+                  state.pick(positionTool)
                 },
-                x,
+                positionTool,
               ),
             )}
           {menu.group === 'emoji' && (
             <div className="emoji">
-              {EMOJI.map((x) =>
-                choice(x, s.emoji === x, () => {
-                  s.option({ emoji: x })
-                  s.pick('emoji')
+              {EMOJI.map((emoji) =>
+                choice(emoji, state.emoji === emoji, () => {
+                  state.option({ emoji })
+                  state.pick('emoji')
                 }),
               )}
             </div>
@@ -198,46 +198,46 @@ export function DrawTools({
 
 /** Over the chart: the colours and Remove of the chosen drawing, and the text being typed. */
 export function DrawOver({
-  inst,
+  instrument,
   control,
 }: {
-  inst: { instrumentId: string; name: string }
+  instrument: { instrumentId: string; name: string }
   control: () => DrawControl | null
 }) {
-  const s = useDrawings()
-  const items = s.items[inst.instrumentId] ?? NONE
-  const d = s.hidden ? undefined : items.find((x) => x.id === s.selected)
-  const { typing } = s
+  const state = useDrawings()
+  const items = state.items[instrument.instrumentId] ?? NONE
+  const drawing = state.hidden ? undefined : items.find((item) => item.id === state.selected)
+  const { typing } = state
   return (
     <>
-      {d && !typing && (
+      {drawing && !typing && (
         <div className="lv-dsel" role="toolbar" aria-label="Chosen drawing">
-          {d.tool !== 'long' &&
-            d.tool !== 'short' &&
-            d.tool !== 'emoji' &&
-            COLOURS.map((c) => (
+          {drawing.tool !== 'long' &&
+            drawing.tool !== 'short' &&
+            drawing.tool !== 'emoji' &&
+            COLOURS.map((colour) => (
               <button
-                key={c}
+                key={colour}
                 type="button"
                 className="dot"
-                data-colour={c}
-                aria-label={COLOUR[c]}
-                title={COLOUR[c]}
-                aria-pressed={d.colour === c}
+                data-colour={colour}
+                aria-label={COLOUR[colour]}
+                title={COLOUR[colour]}
+                aria-pressed={drawing.colour === colour}
                 onClick={() => {
-                  s.option({ colour: c })
-                  s.put(
-                    inst.instrumentId,
-                    items.map((x) => (x.id === d.id ? { ...x, colour: c } : x)),
+                  state.option({ colour })
+                  state.put(
+                    instrument.instrumentId,
+                    items.map((item) => (item.id === drawing.id ? { ...item, colour } : item)),
                   )
                 }}
               />
             ))}
-          {d.tool === 'text' && (
+          {drawing.tool === 'text' && (
             <button
               type="button"
               onClick={() => {
-                control()?.retype(d)
+                control()?.retype(drawing)
               }}
             >
               Edit text
@@ -248,7 +248,7 @@ export function DrawOver({
             aria-label="Remove drawing"
             title="Remove drawing (Delete)"
             onClick={() => {
-              remove(inst.instrumentId, inst.name, [d])
+              remove(instrument.instrumentId, instrument.name, [drawing])
             }}
           >
             <Ico name="trash" size={16} />
@@ -257,7 +257,7 @@ export function DrawOver({
       )}
       {typing && (
         <input
-          key={`${typing.at.t} ${typing.at.p}`}
+          key={`${typing.anchor.time} ${typing.anchor.price}`}
           className="lv-dtext"
           aria-label="Text on the chart"
           placeholder="Type, then Enter"
@@ -265,14 +265,14 @@ export function DrawOver({
           maxLength={120}
           defaultValue={typing.text}
           style={{ left: `min(${typing.x}px, 100% - 260px)`, top: typing.y }}
-          onBlur={(e) => {
-            control()?.typed(e.currentTarget.value)
+          onBlur={(event) => {
+            control()?.typed(event.currentTarget.value)
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            else if (e.key === 'Escape') {
-              e.currentTarget.value = typing.text
-              e.currentTarget.blur()
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+            else if (event.key === 'Escape') {
+              event.currentTarget.value = typing.text
+              event.currentTarget.blur()
             }
           }}
         />

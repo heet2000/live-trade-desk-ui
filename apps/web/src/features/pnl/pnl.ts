@@ -22,21 +22,21 @@ export const todayInIndia = (now = new Date()) =>
   now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
 /** "2026-12" and 1 -> "2027-01". */
-export function addMonths(month: string, n: number): string {
-  const [y = 0, m = 1] = month.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7)
+export function addMonths(month: string, count: number): string {
+  const [year = 0, monthNumber = 1] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, monthNumber - 1 + count, 1)).toISOString().slice(0, 7)
 }
 
 /** The dates of a month in weeks from Monday to Sunday; null: a day of another month. */
 export function weeks(month: string): (string | null)[][] {
-  const [y = 0, m = 1] = month.split('-').map(Number)
-  const before = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  const cells: (string | null)[] = Array.from({ length: Math.ceil((before + days) / 7) * 7 }, (_, i) => {
-    const d = i - before + 1
-    return d >= 1 && d <= days ? `${month}-${String(d).padStart(2, '0')}` : null
+  const [year = 0, monthNumber = 1] = month.split('-').map(Number)
+  const before = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7
+  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  const cells: (string | null)[] = Array.from({ length: Math.ceil((before + days) / 7) * 7 }, (_, index) => {
+    const dayOfMonth = index - before + 1
+    return dayOfMonth >= 1 && dayOfMonth <= days ? `${month}-${String(dayOfMonth).padStart(2, '0')}` : null
   })
-  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7))
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7))
 }
 
 /** How dark a day is: 1 (small) to 4 (big), against the biggest profit or loss of its month; 0: neither. */
@@ -56,9 +56,9 @@ export const dayName = (day: string) =>
   utc(day).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
 
 /** A rupee amount for a narrow cell, at most 6 characters: "+₹840", "−₹1.2k", "−₹12k", "+₹2.1L" (lakh). */
-export function inrShort(n: number): string {
-  const v = Math.abs(Math.round(n))
-  const s = v === 0 ? '' : n > 0 ? '+' : '−'
-  const short = (x: number) => String(x < 9.95 ? Math.round(x * 10) / 10 : Math.round(x))
-  return `${s}₹${v < 1000 ? String(v) : v < 99_500 ? `${short(v / 1000)}k` : `${short(v / 100_000)}L`}`
+export function inrShort(amount: number): string {
+  const rounded = Math.abs(Math.round(amount))
+  const sign = rounded === 0 ? '' : amount > 0 ? '+' : '−'
+  const short = (amount: number) => String(amount < 9.95 ? Math.round(amount * 10) / 10 : Math.round(amount))
+  return `${sign}₹${rounded < 1000 ? String(rounded) : rounded < 99_500 ? `${short(rounded / 1000)}k` : `${short(rounded / 100_000)}L`}`
 }

@@ -20,9 +20,12 @@ interface Props {
 
 /** One month, day by day: green for profit, red for loss, the darker the bigger. */
 export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
-  const byDay = useMemo(() => new Map(data.days.map((d) => [d.day, d])), [data.days])
-  const sum = data.months.find((m) => m.month === month)
-  const biggest = Math.max(0, ...data.days.filter((d) => d.day.startsWith(month)).map((d) => Math.abs(d.pnl)))
+  const byDay = useMemo(() => new Map(data.days.map((day) => [day.day, day])), [data.days])
+  const sum = data.months.find((monthTotal) => monthTotal.month === month)
+  const biggest = Math.max(
+    0,
+    ...data.days.filter((day) => day.day.startsWith(month)).map((day) => Math.abs(day.pnl)),
+  )
   const thisMonth = today.slice(0, 7)
   const first = data.months[0]?.month ?? thisMonth
 
@@ -64,26 +67,26 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
       <table className="pl-cal">
         <thead>
           <tr>
-            {WEEKDAYS.map((w) => (
-              <th key={w} scope="col">
-                {w}
+            {WEEKDAYS.map((weekday) => (
+              <th key={weekday} scope="col">
+                {weekday}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {weeks(month).map((w, n) => (
-            <tr key={n}>
-              {w.map((d, i) => (
-                <td key={d ?? `x${String(i)}`} data-today={d === today || undefined}>
-                  {d && (
+          {weeks(month).map((week, weekIndex) => (
+            <tr key={weekIndex}>
+              {week.map((date, index) => (
+                <td key={date ?? `x${String(index)}`} data-today={date === today || undefined}>
+                  {date && (
                     <Day
-                      date={d}
-                      result={byDay.get(d)}
+                      date={date}
+                      result={byDay.get(date)}
                       biggest={biggest}
-                      picked={d === day}
+                      picked={date === day}
                       onPick={() => {
-                        onDay(d === day ? null : d)
+                        onDay(date === day ? null : date)
                       }}
                     />
                   )}
@@ -96,15 +99,15 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
       <div className="pl-legend muted">
         <span>
           Big loss{' '}
-          {[4, 3, 2, 1].map((l) => (
-            <i key={l} data-tone="neg" data-level={l} />
+          {[4, 3, 2, 1].map((level) => (
+            <i key={level} data-tone="neg" data-level={level} />
           ))}{' '}
           small loss
         </span>
         <span>
           Small profit{' '}
-          {[1, 2, 3, 4].map((l) => (
-            <i key={l} data-tone="pos" data-level={l} />
+          {[1, 2, 3, 4].map((level) => (
+            <i key={level} data-tone="pos" data-level={level} />
           ))}{' '}
           big profit
         </span>
@@ -127,8 +130,8 @@ function Day({
   picked: boolean
   onPick: () => void
 }) {
-  const n = Number(date.slice(8))
-  if (!result) return <span className="pl-day">{n}</span>
+  const dayOfMonth = Number(date.slice(8))
+  if (!result) return <span className="pl-day">{dayOfMonth}</span>
   return (
     <button
       type="button"
@@ -139,7 +142,7 @@ function Day({
       aria-label={`${dayName(date)}: ${word(result.pnl)} ${inr(result.pnl)}, ${trades(result.trades)}`}
       onClick={onPick}
     >
-      <span>{n}</span>
+      <span>{dayOfMonth}</span>
       <b className="num wide">{inr(result.pnl)}</b>
       <b className="num narrow">{inrShort(result.pnl)}</b>
       <small className="wide">{trades(result.trades)}</small>

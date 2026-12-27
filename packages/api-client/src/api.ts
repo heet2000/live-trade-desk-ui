@@ -18,66 +18,66 @@ export class ApiError extends Error {
   }
 }
 
-function isCoded(d: unknown): d is { code: string; message: string } {
+function isCoded(data: unknown): data is { code: string; message: string } {
   return (
-    typeof d === 'object' &&
-    d !== null &&
-    typeof (d as { code?: unknown }).code === 'string' &&
-    typeof (d as { message?: unknown }).message === 'string'
+    typeof data === 'object' &&
+    data !== null &&
+    typeof (data as { code?: unknown }).code === 'string' &&
+    typeof (data as { message?: unknown }).message === 'string'
   )
 }
 
 /** Human-readable message for any thrown value (FastAPI validation errors included). */
-export function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (Array.isArray(err.detail)) {
-      return err.detail
-        .map((d: unknown) => {
-          const item = d as { loc?: unknown[]; msg?: string }
-          const field = Array.isArray(item.loc) ? String(item.loc[item.loc.length - 1]) : ''
-          return field ? `${field}: ${item.msg ?? ''}` : (item.msg ?? '')
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (Array.isArray(error.detail)) {
+      return error.detail
+        .map((data: unknown) => {
+          const item = data as { location?: unknown[]; message?: string }
+          const field = Array.isArray(item.location) ? String(item.location[item.location.length - 1]) : ''
+          return field ? `${field}: ${item.message ?? ''}` : (item.message ?? '')
         })
         .join('; ')
     }
-    return err.message
+    return error.message
   }
-  return err instanceof Error ? err.message : String(err)
+  return error instanceof Error ? error.message : String(error)
 }
 
 /** Fetch with the session cookie; a non-2xx answer becomes an ApiError (and 401 tells the app). */
 async function request(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
   const { json, headers, ...rest } = init
-  const res = await fetch(path, {
+  const response = await fetch(path, {
     credentials: 'include',
     ...rest,
     headers: (() => {
-      const h = new Headers(headers)
-      if (json !== undefined) h.set('Content-Type', 'application/json')
-      return h
+      const responseHeaders = new Headers(headers)
+      if (json !== undefined) responseHeaders.set('Content-Type', 'application/json')
+      return responseHeaders
     })(),
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   })
-  if (!res.ok) {
-    let detail: unknown = res.statusText
+  if (!response.ok) {
+    let detail: unknown = response.statusText
     try {
-      const body = (await res.json()) as { detail?: unknown }
+      const body = (await response.json()) as { detail?: unknown }
       detail = body.detail ?? detail
     } catch {
       // body was not JSON; keep the status text
     }
-    if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    if (response.status === 401 && !path.startsWith('/api/auth/')) {
       window.dispatchEvent(new CustomEvent('desk:unauthorized'))
     }
-    throw new ApiError(res.status, detail)
+    throw new ApiError(response.status, detail)
   }
-  return res
+  return response
 }
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
-  const res = await request(path, init)
-  if (res.status === 204) return undefined as T
-  const type = res.headers.get('content-type') ?? ''
-  return (type.includes('application/json') ? await res.json() : await res.text()) as T
+  const response = await request(path, init)
+  if (response.status === 204) return undefined as T
+  const type = response.headers.get('content-type') ?? ''
+  return (type.includes('application/json') ? await response.json() : await response.text()) as T
 }
 
 /** A binary answer (a PDF), untouched. */

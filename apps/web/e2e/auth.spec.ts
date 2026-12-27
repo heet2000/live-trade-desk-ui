@@ -36,7 +36,7 @@ test("the old frontend's addresses still lead somewhere", async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('button', { name: 'Open demo workspace' }).click()
   await expect(page).toHaveURL(/\/$/)
-  for (const [from, to] of [
+  for (const [from, target] of [
     ['/terminal', /\/$/],
     ['/registry', /\/strategies$/],
     ['/gold-petal', /\/strategies$/],
@@ -49,6 +49,6 @@ test("the old frontend's addresses still lead somewhere", async ({ page }) => {
     ['/strategies/gold-petal-plan-b/chart', /\/strategies\/gold-petal-plan-b$/],
   ] as const) {
     await page.goto(from)
-    await expect(page).toHaveURL(to)
+    await expect(page).toHaveURL(target)
   }
 })

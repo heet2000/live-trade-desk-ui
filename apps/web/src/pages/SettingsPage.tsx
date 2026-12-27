@@ -16,22 +16,25 @@ export function SettingsPage() {
 }
 
 function SettingsForm({ initial }: { initial: UserSettings }) {
-  const qc = useQueryClient()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const me = useMe()
+  const account = useMe()
   const signOut = async () => {
     await api('/api/auth/logout', { method: 'POST' })
-    qc.clear()
+    queryClient.clear()
     await navigate('/login')
   }
-  const { setTz, setTheme } = useUi()
+  const { setTimeZone, setTheme } = useUi()
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState<string | null>(null)
-  const ds = draft.display
-  const al = draft.alerts
-  const patch = <K extends keyof UserSettings>(k: K, v: Partial<UserSettings[K]>) => {
-    setDraft((d) => ({ ...d, [k]: { ...d[k], ...v } }))
+  const display = draft.display
+  const alerts = draft.alerts
+  const patch = <Section extends keyof UserSettings>(
+    section: Section,
+    saved: Partial<UserSettings[Section]>,
+  ) => {
+    setDraft((values) => ({ ...values, [section]: { ...values[section], ...saved } }))
     setSaved(null)
   }
 
@@ -39,13 +42,13 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
     setError(null)
     try {
       const out = await api<UserSettings>('/api/settings', { method: 'PUT', json: draft })
-      qc.setQueryData(keys.settings, out)
+      queryClient.setQueryData(keys.settings, out)
       setDraft(out)
-      setTz(out.display.timezone)
+      setTimeZone(out.display.timezone)
       setTheme(out.display.theme)
       setSaved('Saved.')
-    } catch (err) {
-      setError(err)
+    } catch (error) {
+      setError(error)
     }
   }
 
@@ -56,7 +59,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
         subtitle="Display, alerts and the FYERS login"
         actions={
           <>
-            <span className="muted">{me.data?.display_name}</span>
+            <span className="muted">{account.data?.display_name}</span>
             <button type="button" className="btn2" onClick={() => void signOut()}>
               <Ico name="signout" /> Sign out
             </button>
@@ -78,15 +81,15 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
             <span className="lbl">Time zone</span>
             <Segmented
               label="Time zone"
-              value={ds.timezone}
+              value={display.timezone}
               options={[
                 { value: 'America/New_York' as const, label: 'New York (ET)' },
                 { value: 'UTC' as const, label: 'UTC' },
                 { value: 'Asia/Kolkata' as const, label: 'India (IST)' },
               ]}
-              onChange={(v) => {
-                patch('display', { timezone: v })
-                setTz(v)
+              onChange={(value) => {
+                patch('display', { timezone: value })
+                setTimeZone(value)
               }}
             />
           </div>
@@ -94,15 +97,15 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
             <span className="lbl">Theme</span>
             <Segmented
               label="Theme"
-              value={ds.theme}
+              value={display.theme}
               options={[
                 { value: 'system' as const, label: 'System' },
                 { value: 'dark' as const, label: 'Dark' },
                 { value: 'light' as const, label: 'Light' },
               ]}
-              onChange={(v) => {
-                patch('display', { theme: v })
-                setTheme(v)
+              onChange={(value) => {
+                patch('display', { theme: value })
+                setTheme(value)
               }}
             />
           </div>
@@ -115,32 +118,32 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
           <Switch
             label="Telegram alerts"
             description="Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the server .env"
-            checked={al.telegram}
-            onChange={(v) => {
-              patch('alerts', { telegram: v })
+            checked={alerts.telegram}
+            onChange={(value) => {
+              patch('alerts', { telegram: value })
             }}
           />
-          {al.telegram && (
+          {alerts.telegram && (
             <div style={{ paddingLeft: 16 }}>
               <Switch
                 label="Fills"
-                checked={al.telegram_fills}
-                onChange={(v) => {
-                  patch('alerts', { telegram_fills: v })
+                checked={alerts.telegram_fills}
+                onChange={(value) => {
+                  patch('alerts', { telegram_fills: value })
                 }}
               />
               <Switch
                 label="Stops and exits"
-                checked={al.telegram_stops}
-                onChange={(v) => {
-                  patch('alerts', { telegram_stops: v })
+                checked={alerts.telegram_stops}
+                onChange={(value) => {
+                  patch('alerts', { telegram_stops: value })
                 }}
               />
               <Switch
                 label="Warnings and pauses"
-                checked={al.telegram_limits}
-                onChange={(v) => {
-                  patch('alerts', { telegram_limits: v })
+                checked={alerts.telegram_limits}
+                onChange={(value) => {
+                  patch('alerts', { telegram_limits: value })
                 }}
               />
             </div>

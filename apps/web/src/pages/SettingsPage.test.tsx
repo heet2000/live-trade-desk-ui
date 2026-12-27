@@ -26,7 +26,7 @@ describe('Settings', () => {
     mockApi(routes())
     renderPage(<SettingsPage />)
     await screen.findByRole('group', { name: 'Time zone' })
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Display',
       'Alerts',
       'Market data · FYERS',
@@ -36,7 +36,7 @@ describe('Settings', () => {
   it('sends every changed setting and applies the time zone and theme here at once', async () => {
     const calls = mockApi(
       routes({
-        'PUT /api/settings': (_u: string, init?: RequestInit) =>
+        'PUT /api/settings': (_url: string, init?: RequestInit) =>
           (typeof init?.body === 'string' ? JSON.parse(init.body) : null) as unknown,
       }),
     )
@@ -50,12 +50,12 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       display: { timezone: 'UTC', theme: 'light' },
       alerts: { telegram: true, telegram_fills: false, telegram_stops: false, telegram_limits: false },
     })
-    expect(useUi.getState().tz).toBe('UTC')
-    expect(useUi.getState().themePref).toBe('light')
+    expect(useUi.getState().timeZone).toBe('UTC')
+    expect(useUi.getState().themePreference).toBe('light')
   })
 
   it('a refused save shows the reason and keeps the draft', async () => {
@@ -76,7 +76,7 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByText('other page')).toBeInTheDocument()
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'POST' && c.url === '/api/auth/logout')).toBe(true)
+      expect(calls.some((call) => call.method === 'POST' && call.url === '/api/auth/logout')).toBe(true)
     })
   })
 

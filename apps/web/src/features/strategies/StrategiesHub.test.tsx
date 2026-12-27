@@ -26,7 +26,7 @@ describe('Strategies', () => {
     expect(within(petal).getByText('gold-petal-plan-b · v1')).toBeInTheDocument()
     expect(within(petal).getByText('Read the rules (PDF)')).toBeInTheDocument()
     expect(screen.getByText(/1 of 1 in paper trading/)).toBeInTheDocument()
-    expect(calls.map((c) => c.url)).toEqual(['/api/v1/strategies'])
+    expect(calls.map((call) => call.url)).toEqual(['/api/v1/strategies'])
     expect(screen.queryByRole('button')).toBeNull() // view only
   })
 

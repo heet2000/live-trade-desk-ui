@@ -30,8 +30,8 @@ export type Colour = (typeof COLOURS)[number]
 
 export interface Point {
   /** Epoch seconds, as the candles' own times. */
-  t: number
-  p: number
+  time: number
+  price: number
 }
 
 export interface Drawing {
@@ -46,25 +46,34 @@ export interface Drawing {
 const PREFIX = 'desk.live.drawings.'
 const OPTIONS = 'desk.live.drawTools'
 
-const isPoint = (x: unknown): x is Point => {
-  const v = x as Partial<Point> | null
-  return Number.isFinite(v?.t) && Number.isFinite(v?.p)
+const isPoint = (input: unknown): input is Point => {
+  const saved = input as Partial<Point> | null
+  return Number.isFinite(saved?.time) && Number.isFinite(saved?.price)
 }
 
-function isDrawing(x: unknown): x is Drawing {
-  const d = x as Partial<Drawing> | null
-  if (!d || typeof d.id !== 'string' || !Array.isArray(d.points) || !d.points.every(isPoint)) return false
-  if (typeof d.tool !== 'string' || !Object.hasOwn(POINTS, d.tool)) return false
-  if (!COLOURS.some((c) => c === d.colour)) return false
-  if ((d.tool === 'text' || d.tool === 'emoji') && typeof d.text !== 'string') return false
-  const n = d.points.length
-  return d.tool === 'brush' ? n > 1 : n === (d.tool === 'long' || d.tool === 'short' ? 3 : POINTS[d.tool])
+function isDrawing(input: unknown): input is Drawing {
+  const candidate = input as Partial<Drawing> | null
+  if (
+    !candidate ||
+    typeof candidate.id !== 'string' ||
+    !Array.isArray(candidate.points) ||
+    !candidate.points.every(isPoint)
+  )
+    return false
+  if (typeof candidate.tool !== 'string' || !Object.hasOwn(POINTS, candidate.tool)) return false
+  if (!COLOURS.some((colour) => colour === candidate.colour)) return false
+  if ((candidate.tool === 'text' || candidate.tool === 'emoji') && typeof candidate.text !== 'string')
+    return false
+  const pointCount = candidate.points.length
+  return candidate.tool === 'brush'
+    ? pointCount > 1
+    : pointCount === (candidate.tool === 'long' || candidate.tool === 'short' ? 3 : POINTS[candidate.tool])
 }
 
 function parse(raw: string | null): Drawing[] {
   try {
-    const v: unknown = JSON.parse(raw ?? '[]')
-    return Array.isArray(v) ? v.filter(isDrawing) : []
+    const saved: unknown = JSON.parse(raw ?? '[]')
+    return Array.isArray(saved) ? saved.filter(isDrawing) : []
   } catch {
     return []
   }
@@ -74,8 +83,8 @@ function parse(raw: string | null): Drawing[] {
 export function savedDrawings(): Record<string, Drawing[]> {
   const out: Record<string, Drawing[]> = {}
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index)
       if (key?.startsWith(PREFIX)) out[key.slice(PREFIX.length)] = parse(localStorage.getItem(key))
     }
   } catch {
@@ -129,27 +138,27 @@ export const EMOJI = [
 ]
 
 export function savedOptions(): Options {
-  let v: Partial<Options> = {}
+  let saved: Partial<Options> = {}
   try {
-    v = (JSON.parse(localStorage.getItem(OPTIONS) ?? '{}') ?? {}) as Partial<Options>
+    saved = (JSON.parse(localStorage.getItem(OPTIONS) ?? '{}') ?? {}) as Partial<Options>
   } catch {
     // broken or unavailable: the defaults
   }
   return {
-    magnet: v.magnet === true,
-    stay: v.stay === true,
-    locked: v.locked === true,
-    line: LINES.find((x) => x === v.line) ?? DEFAULTS.line,
-    position: v.position === 'short' ? 'short' : 'long',
-    emoji: EMOJI.find((x) => x === v.emoji) ?? DEFAULTS.emoji,
-    colour: COLOURS.find((x) => x === v.colour) ?? DEFAULTS.colour,
+    magnet: saved.magnet === true,
+    stay: saved.stay === true,
+    locked: saved.locked === true,
+    line: LINES.find((option) => option === saved.line) ?? DEFAULTS.line,
+    position: saved.position === 'short' ? 'short' : 'long',
+    emoji: EMOJI.find((option) => option === saved.emoji) ?? DEFAULTS.emoji,
+    colour: COLOURS.find((option) => option === saved.colour) ?? DEFAULTS.colour,
   }
 }
 
 /** A text being typed on the chart. `id`: the drawing it changes, null for a new one. */
 export interface Typing {
   id: string | null
-  at: Point
+  anchor: Point
   x: number
   y: number
   text: string
@@ -177,7 +186,7 @@ interface DrawStore extends Options, Session {
   /** False: this browser could not keep them (storage full or off). They stay until the page closes. */
   kept: boolean
   put: (instrumentId: string, items: Drawing[]) => void
-  option: (o: Partial<Options>) => void
+  option: (changes: Partial<Options>) => void
   pick: (mode: Mode) => void
 }
 
@@ -195,10 +204,10 @@ export const useDrawings = create<DrawStore>()((set, get) => ({
     } catch {
       kept = false
     }
-    set((s) => ({ kept, items: { ...s.items, [instrumentId]: items } }))
+    set((state) => ({ kept, items: { ...state.items, [instrumentId]: items } }))
   },
-  option: (o) => {
-    set(o)
+  option: (changes) => {
+    set(changes)
     const { magnet, stay, locked, line, position, emoji, colour } = get()
     try {
       localStorage.setItem(OPTIONS, JSON.stringify({ magnet, stay, locked, line, position, emoji, colour }))
@@ -208,16 +217,16 @@ export const useDrawings = create<DrawStore>()((set, get) => ({
   },
   pick: (mode) => {
     // drawing while everything is hidden would look as if nothing happened
-    set((s) => ({ mode, selected: null, typing: null, hidden: mode === 'cursor' ? s.hidden : false }))
+    set((state) => ({ mode, selected: null, typing: null, hidden: mode === 'cursor' ? state.hidden : false }))
   },
 }))
 
 /** Another tab or window of this browser drew something: show it here too. */
 export function followOtherTabs(): () => void {
-  const onStorage = (e: StorageEvent) => {
-    if (!e.key?.startsWith(PREFIX)) return
-    const id = e.key.slice(PREFIX.length)
-    useDrawings.setState((s) => ({ items: { ...s.items, [id]: parse(e.newValue) } }))
+  const onStorage = (event: StorageEvent) => {
+    if (!event.key?.startsWith(PREFIX)) return
+    const id = event.key.slice(PREFIX.length)
+    useDrawings.setState((state) => ({ items: { ...state.items, [id]: parse(event.newValue) } }))
   }
   window.addEventListener('storage', onStorage)
   return () => {

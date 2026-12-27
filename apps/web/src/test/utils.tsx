@@ -29,8 +29,8 @@ export function mockApi(routes: Record<string, unknown>) {
     const key = `${method} ${path}`
     if (!(key in routes))
       return Promise.resolve(new Response(JSON.stringify({ detail: 'not found' }), { status: 404 }))
-    const r = routes[key]
-    const value = typeof r === 'function' ? (r as Handler)(url, init) : r
+    const answer = routes[key]
+    const value = typeof answer === 'function' ? (answer as Handler)(url, init) : answer
     if (value instanceof Reply)
       return Promise.resolve(
         new Response(JSON.stringify(value.body), {
@@ -47,7 +47,7 @@ export function mockApi(routes: Record<string, unknown>) {
 }
 
 export function renderPage(element: ReactElement, path = '/', url = path) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path, element },
@@ -56,9 +56,9 @@ export function renderPage(element: ReactElement, path = '/', url = path) {
     { initialEntries: [url] },
   )
   return {
-    qc,
+    queryClient,
     ...render(
-      <QueryClientProvider client={qc}>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>,
     ),

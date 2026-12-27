@@ -18,37 +18,37 @@ const results: Record<string, number> = {
   '16': 8100,
 }
 const days = Object.entries(results)
-  .sort(([a], [b]) => a.localeCompare(b)) // "10" is a number to JavaScript, and would come before "01"
-  .map(([d, pnl]) => ({
-    day: `${month}-${d}`,
+  .sort(([first], [second]) => first.localeCompare(second)) // "10" is a number to JavaScript, and would come before "01"
+  .map(([dayOfMonth, pnl]) => ({
+    day: `${month}-${dayOfMonth}`,
     pnl,
     trades: 1,
     won: Number(pnl > 0),
     lost: Number(pnl < 0),
   }))
 const sum = {
-  pnl: days.reduce((a, d) => a + d.pnl, 0),
+  pnl: days.reduce((sum, day) => sum + day.pnl, 0),
   trades: days.length,
-  won: days.filter((d) => d.won).length,
-  lost: days.filter((d) => d.lost).length,
+  won: days.filter((day) => day.won).length,
+  lost: days.filter((day) => day.lost).length,
 }
 const trades = days
-  .map((d, i) => ({
-    tradeKey: `gp-${String(i)}`,
-    day: d.day,
+  .map((day, index) => ({
+    tradeKey: `gp-${String(index)}`,
+    day: day.day,
     instrument: 'Gold Petal',
     contract: month,
-    strategyName: ['HAB', 'MRB', 'Trend'][i % 3],
-    side: i % 2 ? 'sell' : 'buy',
+    strategyName: ['HAB', 'MRB', 'Trend'][index % 3],
+    side: index % 2 ? 'sell' : 'buy',
     qty: 3,
     unit: 'g',
-    openedAt: `${d.day}T04:00:00Z`,
+    openedAt: `${day.day}T04:00:00Z`,
     entry: 12500,
-    closedAt: `${d.day}T09:30:00Z`,
+    closedAt: `${day.day}T09:30:00Z`,
     exit: 12550,
-    reason: d.pnl > 0 ? 'trailing_stop' : 'stop',
+    reason: day.pnl > 0 ? 'trailing_stop' : 'stop',
     costs: 15,
-    pnl: d.pnl,
+    pnl: day.pnl,
   }))
   .reverse()
 
@@ -91,13 +91,13 @@ async function open(page: Page) {
 
 /** How bright the day's background is, 0 to 255. */
 const brightness = (page: Page, name: RegExp) =>
-  page.getByRole('button', { name }).evaluate((el) => {
-    const c = document.createElement('canvas').getContext('2d')
-    if (!c) throw new Error('no canvas')
-    c.fillStyle = getComputedStyle(el).backgroundColor
-    c.fillRect(0, 0, 1, 1)
-    const [r = 0, g = 0, b = 0] = c.getImageData(0, 0, 1, 1).data
-    return 0.299 * r + 0.587 * g + 0.114 * b
+  page.getByRole('button', { name }).evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d')
+    if (!context) throw new Error('no canvas')
+    context.fillStyle = getComputedStyle(element).backgroundColor
+    context.fillRect(0, 0, 1, 1)
+    const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data
+    return 0.299 * red + 0.587 * green + 0.114 * blue
   })
 
 for (const theme of ['light', 'dark'] as const) {
@@ -108,18 +108,18 @@ for (const theme of ['light', 'dark'] as const) {
       [/: profit \+₹95,/, /: profit \+₹8,100,/, /: profit \+₹15,230,/],
       [/: loss −₹60,/, /: loss −₹7,300,/, /: loss −₹12,480,/],
     ] as const) {
-      const [a, b, c] = [
+      const [lightest, medium, darkest] = [
         await brightness(page, small),
         await brightness(page, middle),
         await brightness(page, big),
       ]
-      expect(a).toBeGreaterThan(b)
-      expect(b).toBeGreaterThan(c)
+      expect(lightest).toBeGreaterThan(medium)
+      expect(medium).toBeGreaterThan(darkest)
     }
     await page.getByRole('button', { name: /: loss −₹7,300,/ }).click()
     const row = page.getByRole('region', { name: 'Trade history' }).locator('tbody tr')
     await expect(row).toHaveCount(1)
-    const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color)
+    const colour = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).color)
     expect(await colour(row.locator('td').last())).not.toBe(await colour(row.locator('td').first()))
   })
 }
@@ -129,10 +129,14 @@ test('phone width: the whole month fits, and every page stays one tap away', asy
   await open(page)
   const cut = await page
     .locator('.pl-cal')
-    .evaluate((t) => [...t.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth).length)
+    .evaluate(
+      (table) =>
+        [...table.querySelectorAll('button')].filter((button) => button.scrollWidth > button.clientWidth)
+          .length,
+    )
   expect(cut).toBe(0)
-  const cal = await page.locator('.pl-cal').boundingBox()
-  expect((cal?.x ?? 0) + (cal?.width ?? 999)).toBeLessThanOrEqual(390)
+  const calendar = await page.locator('.pl-cal').boundingBox()
+  expect((calendar?.x ?? 0) + (calendar?.width ?? 999)).toBeLessThanOrEqual(390)
   const rail = page.getByRole('navigation', { name: 'Pages' })
   for (const name of [/^Live paper trade/, 'Strategies', 'P&L', 'Settings'])
     await expect(rail.getByRole('link', { name })).toBeInViewport({ ratio: 1 })

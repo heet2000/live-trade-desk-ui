@@ -3,9 +3,9 @@ import type { Schemas } from '@desk/api-client'
 type Trade = Schemas['PnlTrade']
 
 /** Test data of GET /api/v1/strategies/{id}/pnl. Only tests import this. */
-export function pnlTrade(n: number, day: string, pnl: number, over: Partial<Trade> = {}): Trade {
+export function pnlTrade(number: number, day: string, pnl: number, over: Partial<Trade> = {}): Trade {
   return {
-    tradeKey: `gp-${String(n)}`,
+    tradeKey: `gp-${String(number)}`,
     day,
     instrument: 'Gold Petal',
     contract: day.slice(0, 7),
@@ -24,23 +24,29 @@ export function pnlTrade(n: number, day: string, pnl: number, over: Partial<Trad
   }
 }
 
-const total = (ts: Trade[]) => ({
-  pnl: ts.reduce((a, t) => a + t.pnl, 0),
-  trades: ts.length,
-  won: ts.filter((t) => t.pnl > 0).length,
-  lost: ts.filter((t) => t.pnl < 0).length,
+const total = (list: Trade[]) => ({
+  pnl: list.reduce((sum, trade) => sum + trade.pnl, 0),
+  trades: list.length,
+  won: list.filter((trade) => trade.pnl > 0).length,
+  lost: list.filter((trade) => trade.pnl < 0).length,
 })
 
 /** The answer as the backend builds it from these trades (given oldest first). */
 export function strategyPnl(trades: Trade[], strategyId = 'gold-petal-plan-b'): Schemas['StrategyPnl'] {
-  const by = (key: (t: Trade) => string) =>
-    [...new Set(trades.map(key))].map((k) => ({ k, ...total(trades.filter((t) => key(t) === k)) }))
+  const groupBy = (key: (trade: Trade) => string) =>
+    [...new Set(trades.map(key))].map((group) => ({
+      kind: group,
+      ...total(trades.filter((trade) => key(trade) === group)),
+    }))
   return {
     strategyId,
     currency: 'INR',
     total: total(trades),
-    months: by((t) => t.day.slice(0, 7)).map(({ k, ...r }) => ({ month: k, ...r })),
-    days: by((t) => t.day).map(({ k, ...r }) => ({ day: k, ...r })),
+    months: groupBy((trade) => trade.day.slice(0, 7)).map(({ kind: group, ...result }) => ({
+      month: group,
+      ...result,
+    })),
+    days: groupBy((trade) => trade.day).map(({ kind: group, ...result }) => ({ day: group, ...result })),
     trades: [...trades].reverse(),
   }
 }

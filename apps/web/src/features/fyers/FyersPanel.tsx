@@ -15,11 +15,11 @@ import {
   useSyncNow,
 } from './fyers'
 
-function Setup({ s }: { s: FyersStatus }) {
+function Setup({ settings }: { settings: FyersStatus }) {
   const save = useSaveFyers()
-  const [appId, setAppId] = useState(s.appId ?? '')
+  const [appId, setAppId] = useState(settings.appId ?? '')
   const [secret, setSecret] = useState('')
-  const [redirect, setRedirect] = useState(s.redirectUri ?? defaultRedirect(window.location.origin))
+  const [redirect, setRedirect] = useState(settings.redirectUri ?? defaultRedirect(window.location.origin))
   return (
     <div className="stack" style={{ gap: 10 }}>
       <span className="nav-title">1 · Your FYERS API app</span>
@@ -33,8 +33,8 @@ function Setup({ s }: { s: FyersStatus }) {
             className="input mono"
             value={appId}
             placeholder="XC4XXX67IM-100"
-            onChange={(e) => {
-              setAppId(e.target.value.trim())
+            onChange={(event) => {
+              setAppId(event.target.value.trim())
             }}
           />
         </div>
@@ -49,10 +49,10 @@ function Setup({ s }: { s: FyersStatus }) {
             autoComplete="off"
             value={secret}
             placeholder={
-              s.hasSecret ? 'Saved · enter a new one to replace it' : 'from the FYERS API dashboard'
+              settings.hasSecret ? 'Saved · enter a new one to replace it' : 'from the FYERS API dashboard'
             }
-            onChange={(e) => {
-              setSecret(e.target.value)
+            onChange={(event) => {
+              setSecret(event.target.value)
             }}
           />
         </div>
@@ -64,8 +64,8 @@ function Setup({ s }: { s: FyersStatus }) {
             id="fy-redirect"
             className="input mono"
             value={redirect}
-            onChange={(e) => {
-              setRedirect(e.target.value.trim())
+            onChange={(event) => {
+              setRedirect(event.target.value.trim())
             }}
           />
         </div>
@@ -94,12 +94,12 @@ function Setup({ s }: { s: FyersStatus }) {
   )
 }
 
-function Login({ s }: { s: FyersStatus }) {
+function Login({ settings }: { settings: FyersStatus }) {
   const login = useFyersLogin()
   const paste = usePasteCode()
   const logout = useFyersLogout()
   const [code, setCode] = useState('')
-  const ready = Boolean(s.appId && s.hasSecret && s.redirectUri)
+  const ready = Boolean(settings.appId && settings.hasSecret && settings.redirectUri)
   return (
     <div className="stack" style={{ gap: 10 }}>
       <span className="nav-title">2 · Log in (once a day)</span>
@@ -114,7 +114,7 @@ function Login({ s }: { s: FyersStatus }) {
         >
           Log in to FYERS
         </button>
-        {s.loggedIn && (
+        {settings.loggedIn && (
           <button
             type="button"
             className="btn2"
@@ -127,8 +127,8 @@ function Login({ s }: { s: FyersStatus }) {
           </button>
         )}
         <span className="muted">
-          {s.loggedIn
-            ? `Logged in for ${s.tokenDay ?? 'today'}. FYERS logins last until the end of the day.`
+          {settings.loggedIn
+            ? `Logged in for ${settings.tokenDay ?? 'today'}. FYERS logins last until the end of the day.`
             : ready
               ? 'Opens the FYERS login page, then comes back here.'
               : 'Save your App ID, secret key and redirect URL first.'}
@@ -143,8 +143,8 @@ function Login({ s }: { s: FyersStatus }) {
             style={{ flex: 1 }}
             value={code}
             placeholder="https://…?s=ok&auth_code=…  or the auth code"
-            onChange={(e) => {
-              setCode(e.target.value)
+            onChange={(event) => {
+              setCode(event.target.value)
             }}
           />
           <button
@@ -170,7 +170,7 @@ function Login({ s }: { s: FyersStatus }) {
 
 /** Settings → Market data · FYERS: read-only candles for MCX and NSE instruments. */
 export function FyersPanel() {
-  const q = useFyers()
+  const query = useFyers()
   const [params, setParams] = useSearchParams()
   // the FYERS callback comes back with ?fyers=connected (or =error&message=…): show it once
   const [notice] = useState<{ ok: boolean; text: string } | null>(() => {
@@ -183,15 +183,15 @@ export function FyersPanel() {
   useEffect(() => {
     if (params.get('fyers')) setParams({}, { replace: true })
   }, [params, setParams])
-  const s = q.data
+  const settings = query.data
   return (
     <Panel
       title="Market data · FYERS"
       subtitle="Read-only: candles and prices for MCX and NSE. Nothing here can place an order; trades stay on paper."
       actions={
-        s && (
-          <span className={`chip ${s.loggedIn ? 'pos' : ''}`}>
-            {s.loggedIn ? 'logged in' : 'not logged in'}
+        settings && (
+          <span className={`chip ${settings.loggedIn ? 'pos' : ''}`}>
+            {settings.loggedIn ? 'logged in' : 'not logged in'}
           </span>
         )
       }
@@ -202,12 +202,12 @@ export function FyersPanel() {
             {notice.text}
           </div>
         )}
-        <ErrorBanner error={q.error} />
-        {s && (
+        <ErrorBanner error={query.error} />
+        {settings && (
           <>
-            <Setup key={`${s.appId ?? ''}${s.redirectUri ?? ''}`} s={s} />
-            <Login s={s} />
-            <Sync s={s} />
+            <Setup key={`${settings.appId ?? ''}${settings.redirectUri ?? ''}`} settings={settings} />
+            <Login settings={settings} />
+            <Sync settings={settings} />
           </>
         )}
       </div>
@@ -222,48 +222,49 @@ const STATE_LABEL: Record<string, string> = {
   missing: 'not downloaded',
 }
 
-function Sync({ s }: { s: FyersStatus }) {
-  const run = s.sync
+function Sync({ settings }: { settings: FyersStatus }) {
+  const run = settings.sync
   const running = run?.status === 'queued' || run?.status === 'running'
-  const ds = useFyersDatasets(running)
-  const opts = useSyncOptions()
+  const datasets = useFyersDatasets(running)
+  const options = useSyncOptions()
   const now = useSyncNow()
-  const d = ds.data
-  const behind = (d?.nifty500 ?? []).filter((x) => x.state !== 'current')
+  const dataset = datasets.data
+  const behind = (dataset?.nifty500 ?? []).filter((dataset) => dataset.state !== 'current')
   return (
     <div className="stack" style={{ gap: 10 }}>
       <span className="nav-title">3 · Keep the data folder up to date</span>
       <span className="muted">
         Every symbol below is kept as a 1-minute CSV in{' '}
-        <span className="mono">{d?.folder ?? 'the data folder'}</span>: a missing one gets all the history
-        FYERS has, one that is behind gets the candles since its last day, one that is up to date is skipped.
+        <span className="mono">{dataset?.folder ?? 'the data folder'}</span>: a missing one gets all the
+        history FYERS has, one that is behind gets the candles since its last day, one that is up to date is
+        skipped.
       </span>
       <div className="row" style={{ gap: 20 }}>
         <label className="row" style={{ gap: 8 }}>
           <input
             type="checkbox"
-            checked={s.autoSync}
-            disabled={opts.isPending}
-            onChange={(e) => {
-              opts.mutate({ autoSync: e.target.checked, includeNifty500: s.includeNifty500 })
+            checked={settings.autoSync}
+            disabled={options.isPending}
+            onChange={(event) => {
+              options.mutate({ autoSync: event.target.checked, includeNifty500: settings.includeNifty500 })
             }}
           />
           Update the indices, GOLDM, GOLDPETAL, SILVER and crude oil by themselves after each login and at{' '}
-          {s.syncTimes.join(' and ')} (India time)
+          {settings.syncTimes.join(' and ')} (India time)
         </label>
         <label className="row" style={{ gap: 8 }}>
           <input
             type="checkbox"
-            checked={s.includeNifty500}
-            disabled={opts.isPending}
-            onChange={(e) => {
-              opts.mutate({ autoSync: s.autoSync, includeNifty500: e.target.checked })
+            checked={settings.includeNifty500}
+            disabled={options.isPending}
+            onChange={(event) => {
+              options.mutate({ autoSync: settings.autoSync, includeNifty500: event.target.checked })
             }}
           />
           Sync now also downloads every Nifty 500 stock
         </label>
       </div>
-      <ErrorBanner error={opts.error ?? now.error ?? ds.error} />
+      <ErrorBanner error={options.error ?? now.error ?? datasets.error} />
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className={run?.status === 'failed' ? 'warn' : 'muted'} role="status">
           {run ? `${run.status}${run.current ? ` · ${run.current}` : ''} · ${run.message}` : 'No sync yet.'}
@@ -271,7 +272,7 @@ function Sync({ s }: { s: FyersStatus }) {
         <button
           type="button"
           className="btn2"
-          disabled={!s.loggedIn || running || now.isPending}
+          disabled={!settings.loggedIn || running || now.isPending}
           onClick={() => {
             now.mutate()
           }}
@@ -284,7 +285,7 @@ function Sync({ s }: { s: FyersStatus }) {
           <span style={{ width: `${String(Math.round((100 * run.done) / run.total))}%` }} />
         </div>
       )}
-      {d && (
+      {dataset && (
         <div className="table-wrap">
           <table className="data" aria-label="Data folder">
             <thead>
@@ -296,23 +297,27 @@ function Sync({ s }: { s: FyersStatus }) {
               </tr>
             </thead>
             <tbody>
-              {d.base.map((x) => (
-                <tr key={x.name}>
-                  <td className="mono">{x.name}</td>
-                  <td>{x.description}</td>
-                  <td className={x.state === 'current' ? 'pos' : 'warn'}>{STATE_LABEL[x.state]}</td>
-                  <td className="num">{x.last ?? '–'}</td>
+              {dataset.base.map((dataset) => (
+                <tr key={dataset.name}>
+                  <td className="mono">{dataset.name}</td>
+                  <td>{dataset.description}</td>
+                  <td className={dataset.state === 'current' ? 'pos' : 'warn'}>
+                    {STATE_LABEL[dataset.state]}
+                  </td>
+                  <td className="num">{dataset.last ?? '–'}</td>
                 </tr>
               ))}
-              {s.includeNifty500 && (
+              {settings.includeNifty500 && (
                 <tr>
                   <td className="mono">NIFTY 500</td>
                   <td>
-                    {d.nifty500.length ? `${String(d.nifty500.length)} stocks` : 'list not downloaded yet'}
+                    {dataset.nifty500.length
+                      ? `${String(dataset.nifty500.length)} stocks`
+                      : 'list not downloaded yet'}
                   </td>
                   <td className={behind.length ? 'warn' : 'pos'}>
-                    {d.nifty500.length
-                      ? `${String(d.nifty500Counts.current ?? 0)} up to date · ${String(behind.length)} to do`
+                    {dataset.nifty500.length
+                      ? `${String(dataset.nifty500Counts.current ?? 0)} up to date · ${String(behind.length)} to do`
                       : '–'}
                   </td>
                   <td className="num">–</td>
@@ -326,7 +331,9 @@ function Sync({ s }: { s: FyersStatus }) {
         <details>
           <summary className="muted">Nifty 500 stocks not up to date ({behind.length})</summary>
           <p className="mono muted" style={{ lineHeight: 1.7 }}>
-            {behind.map((x) => `${x.name} (${STATE_LABEL[x.state] ?? x.state})`).join(' · ')}
+            {behind
+              .map((dataset) => `${dataset.name} (${STATE_LABEL[dataset.state] ?? dataset.state})`)
+              .join(' · ')}
           </p>
         </details>
       )}
@@ -334,8 +341,8 @@ function Sync({ s }: { s: FyersStatus }) {
         <details>
           <summary className="warn">Failed in the last sync ({run.failed.length})</summary>
           <ul className="muted" style={{ margin: 0 }}>
-            {run.failed.map((f) => (
-              <li key={f}>{f}</li>
+            {run.failed.map((failure) => (
+              <li key={failure}>{failure}</li>
             ))}
           </ul>
         </details>

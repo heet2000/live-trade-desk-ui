@@ -7,22 +7,29 @@ const listed = (instrumentId: string, name: string, exchange: string) => ({
   ...{ lastDay: '2026-12-24', last: 9820, prevClose: 9800 },
 })
 const END = Date.parse('2026-12-24T10:00:00Z') / 1000
-const candles = (tf: string) => {
-  const step = tf === '1h' ? 3600 : 300
-  const n = tf === '1h' ? 100 : 300
-  const price = (i: number) => 9800 + Math.round(60 * Math.sin(i / 17) + 15 * Math.sin(i / 3))
+const candles = (timeframe: string) => {
+  const step = timeframe === '1h' ? 3600 : 300
+  const length = timeframe === '1h' ? 100 : 300
+  const price = (index: number) => 9800 + Math.round(60 * Math.sin(index / 17) + 15 * Math.sin(index / 3))
   return {
-    ...{ instrumentId: '', timeframe: tf, more: false, sessionOpen: 570, current: true },
-    candles: Array.from({ length: n }, (_, i) => {
-      const [o, c] = [price(i), price(i + 1)]
-      return [END - (n - 1 - i) * step, o, Math.max(o, c) + 5, Math.min(o, c) - 5, c, 10]
+    ...{ instrumentId: '', timeframe, more: false, sessionOpen: 570, current: true },
+    candles: Array.from({ length }, (_, index) => {
+      const [open, close] = [price(index), price(index + 1)]
+      return [
+        END - (length - 1 - index) * step,
+        open,
+        Math.max(open, close) + 5,
+        Math.min(open, close) - 5,
+        close,
+        10,
+      ]
     }),
   }
 }
 
 async function open(page: Page) {
   const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.routeWebSocket(/\/api\/v1\/ws/, () => undefined)
   await page.route(/\/api\//, (route) => {
     const url = new URL(route.request().url())
@@ -59,50 +66,52 @@ const openNifty = async (page: Page) => {
   await expect(page.locator('.plot')).toHaveAttribute('aria-busy', 'false')
 }
 const box = async (page: Page) => {
-  const b = await page.locator('.lv-chart .canvas').boundingBox()
-  if (!b) throw new Error('no chart')
-  return b
+  const bounds = await page.locator('.lv-chart .canvas').boundingBox()
+  if (!bounds) throw new Error('no chart')
+  return bounds
 }
 /** Presses at the first place, goes over the others and lets go. */
-const pull = async (page: Page, ...at: [number, number][]) => {
-  const b = await box(page)
-  for (const [i, [x, y]] of at.entries()) {
-    await page.mouse.move(b.x + x, b.y + y, { steps: 4 })
-    if (!i) await page.mouse.down()
+const pull = async (page: Page, ...path: [number, number][]) => {
+  const bounds = await box(page)
+  for (const [index, [x, y]] of path.entries()) {
+    await page.mouse.move(bounds.x + x, bounds.y + y, { steps: 4 })
+    if (!index) await page.mouse.down()
   }
   await page.mouse.up()
 }
 const tool = (page: Page, name: string | RegExp) =>
   page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name }).click()
 const chosen = (page: Page) => page.getByRole('toolbar', { name: 'Chosen drawing' })
-const count = (page: Page, n: number) =>
-  expect(page.getByRole('button', { name: `Remove all drawings (${n})` })).toBeVisible()
+const count = (page: Page, expected: number) =>
+  expect(page.getByRole('button', { name: `Remove all drawings (${expected})` })).toBeVisible()
 /** Is the canvas painted in the theme's blue at this place (the colour of a new drawing)? */
 const blueAt = async (page: Page, x: number, y: number) =>
   page.locator('.lv-chart .canvas').evaluate(
-    (el, [px, py]) => {
-      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      if (!c) throw new Error('no canvas')
+    (element, [pointX, pointY]) => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      if (!context) throw new Error('no canvas')
       const probe = document.createElement('i')
       probe.style.color = 'var(--info)'
-      el.append(probe)
-      c.fillStyle = getComputedStyle(probe).color
+      element.append(probe)
+      context.fillStyle = getComputedStyle(probe).color
       probe.remove()
-      c.fillRect(0, 0, 1, 1)
-      const want = c.getImageData(0, 0, 1, 1).data
-      const box = el.getBoundingClientRect()
-      for (const layer of el.querySelectorAll('canvas')) {
-        const r = layer.getBoundingClientRect()
-        const [left, top] = [box.left + px - r.left, box.top + py - r.top]
-        if (left < 0 || top < 0 || left >= r.width || top >= r.height) continue
-        const k = layer.width / r.width
-        c.canvas.width = c.canvas.height = 9
-        c.drawImage(layer, Math.round(left * k) - 4, Math.round(top * k) - 4, 9, 9, 0, 0, 9, 9)
-        const d = c.getImageData(0, 0, 9, 9).data
-        for (let i = 0; i < d.length; i += 4)
+      context.fillRect(0, 0, 1, 1)
+      const want = context.getImageData(0, 0, 1, 1).data
+      const box = element.getBoundingClientRect()
+      for (const layer of element.querySelectorAll('canvas')) {
+        const rect = layer.getBoundingClientRect()
+        const [left, top] = [box.left + pointX - rect.left, box.top + pointY - rect.top]
+        if (left < 0 || top < 0 || left >= rect.width || top >= rect.height) continue
+        const ratio = layer.width / rect.width
+        context.canvas.width = context.canvas.height = 9
+        context.drawImage(layer, Math.round(left * ratio) - 4, Math.round(top * ratio) - 4, 9, 9, 0, 0, 9, 9)
+        const pixels = context.getImageData(0, 0, 9, 9).data
+        for (let index = 0; index < pixels.length; index += 4)
           if (
-            [0, 1, 2].every((j) => Math.abs((d[i + j] ?? 0) - (want[j] ?? 0)) < 12) &&
-            (d[i + 3] ?? 0) > 200
+            [0, 1, 2].every(
+              (channel) => Math.abs((pixels[index + channel] ?? 0) - (want[channel] ?? 0)) < 12,
+            ) &&
+            (pixels[index + 3] ?? 0) > 200
           )
             return true
       }
@@ -175,19 +184,19 @@ test('a line is drawn, moved without moving the chart, and removed; Undo brings 
 test('every tool draws on the real chart', async ({ page }) => {
   const errors = await open(page)
   const two = ['Fib retracement', 'Range summary']
-  for (const [i, name] of two.entries()) {
+  for (const [index, name] of two.entries()) {
     await tool(page, name)
-    await pull(page, [100 + 150 * i, 250], [200 + 150 * i, 120])
+    await pull(page, [100 + 150 * index, 250], [200 + 150 * index, 120])
   }
   await tool(page, 'XABCD pattern')
-  for (const at of [
+  for (const corner of [
     [420, 300],
     [450, 150],
     [480, 240],
     [510, 180],
     [540, 320],
   ] as [number, number][])
-    await pull(page, at)
+    await pull(page, corner)
   await tool(page, 'Long position')
   await pull(page, [600, 200])
   await tool(page, 'Brush')
@@ -216,9 +225,9 @@ const priceAt = async (page: Page, y: number) => {
   await pull(page, [300, y])
   return page.evaluate(() => {
     const all = JSON.parse(localStorage.getItem('desk.live.drawings.MCX-GOLDPETAL') ?? '[]') as {
-      points: { p: number }[]
+      points: { price: number }[]
     }[]
-    return all.at(-1)?.points[0]?.p ?? NaN
+    return all.at(-1)?.points[0]?.price ?? NaN
   })
 }
 
@@ -226,11 +235,11 @@ test('a double click on the price scale fits the prices again', async ({ page })
   await open(page)
   const span = async () => (await priceAt(page, 60)) - (await priceAt(page, 360))
   const fitted = await span()
-  const b = await box(page)
-  await pull(page, [b.width - 20, 150], [b.width - 20, 300]) // squeezes the prices
+  const bounds = await box(page)
+  await pull(page, [bounds.width - 20, 150], [bounds.width - 20, 300]) // squeezes the prices
   const squeezed = await span()
   expect(squeezed).toBeGreaterThan(fitted * 1.3)
-  await page.mouse.dblclick(b.x + b.width - 20, b.y + 200)
+  await page.mouse.dblclick(bounds.x + bounds.width - 20, bounds.y + 200)
   await expect.poll(span).toBeCloseTo(fitted, -1)
   // the same after moving the chart up and down, and after zooming in
   await tool(page, 'Zoom in')
@@ -245,13 +254,13 @@ test('phone width: the tools are a row above the chart, and a finger draws', asy
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const page = await context.newPage()
   await open(page)
-  const b = await box(page)
+  const bounds = await box(page)
   await tool(page, 'Trend line')
-  await page.touchscreen.tap(b.x + 100, b.y + 150)
-  await page.touchscreen.tap(b.x + 220, b.y + 100)
+  await page.touchscreen.tap(bounds.x + 100, bounds.y + 150)
+  await page.touchscreen.tap(bounds.x + 220, bounds.y + 100)
   await count(page, 1)
   const bar = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox()
-  expect((bar?.y ?? 999) + (bar?.height ?? 0)).toBeLessThanOrEqual(b.y + 1)
+  expect((bar?.y ?? 999) + (bar?.height ?? 0)).toBeLessThanOrEqual(bounds.y + 1)
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/draw-p.png` })
   await context.close()
 })

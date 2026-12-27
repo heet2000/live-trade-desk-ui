@@ -12,7 +12,7 @@ import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
 
 const NIFTY = 'NSE-NIFTY50-INDEX'
-const T0 = Date.parse('2026-12-24T04:00:00Z') / 1000 // 9:30 in India
+const START = Date.parse('2026-12-24T04:00:00Z') / 1000 // 9:30 in India
 const listed = (over: Partial<ChartInstrument>): ChartInstrument => ({
   instrumentId: 'MCX-GOLDPETAL',
   name: 'Gold Petal',
@@ -36,13 +36,13 @@ const charts = [
   }),
 ]
 const candles = (url: string, over = {}) => {
-  const q = new URL(url, 'http://x').searchParams
-  const before = q.get('before')
-  const start = before ? Number(before) - 120 : T0
+  const query = new URL(url, 'http://x').searchParams
+  const before = query.get('before')
+  const start = before ? Number(before) - 120 : START
   return {
     instrumentId: 'x',
-    timeframe: q.get('timeframe'),
-    candles: [0, 60].map((s) => [start + s, 100, 110, 90, 105, 7]),
+    timeframe: query.get('timeframe'),
+    candles: [0, 60].map((offset) => [start + offset, 100, 110, 90, 105, 7]),
     more: !before,
     sessionOpen: 555,
     current: true,
@@ -57,7 +57,7 @@ const routes = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const send = (id: string, ...ticks: Partial<LiveTick>[]) => {
-  const all = ticks.map((t) => ({ at: Date.now(), qty: 1, volume: 1, bid: null, ask: null, ...t }))
+  const all = ticks.map((tick) => ({ at: Date.now(), qty: 1, volume: 1, bid: null, ask: null, ...tick }))
   act(() => {
     useDesk
       .getState()
@@ -83,11 +83,11 @@ describe('the live chart', () => {
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
-    send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 120 }, { id: 2, time: T0 + 125, price: 118 })
+    send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 120 }, { id: 2, time: START + 125, price: 118 })
     expect(drawn()).toMatchObject([
-      { time: T0 },
-      { time: T0 + 60, high: 120, close: 120 },
-      { time: T0 + 120, open: 118, close: 118 },
+      { time: START },
+      { time: START + 60, high: 120, close: 120 },
+      { time: START + 120, open: 118, close: 118 },
     ])
     expect(drawn('line').at(-1)).toMatchObject({ value: 118 })
     expect(drawn('volume').at(-1)).toMatchObject({ value: 1 })
@@ -106,7 +106,7 @@ describe('the live chart', () => {
     })
     expect(screen.getByText(/No strategy trades it/)).toBeInTheDocument()
     // the next day: the change counts from the last close; an index has no volume
-    send(NIFTY, { id: 1, time: T0 + 86_400, price: 24150.5, qty: 0, volume: null })
+    send(NIFTY, { id: 1, time: START + 86_400, price: 24150.5, qty: 0, volume: null })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
     expect(screen.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeInTheDocument()
     expect(screen.getByText('24,150.50', { selector: '.lv-px' }).parentElement).toHaveTextContent(
@@ -116,7 +116,7 @@ describe('the live chart', () => {
     expect(within(tape).getAllByRole('listitem')).toHaveLength(1)
     expect(tape).not.toHaveTextContent('Traded today')
     // gold's ticks are not Nifty's
-    send('MCX-GOLDPETAL', { id: 9, time: T0 + 90_000, price: 9900 })
+    send('MCX-GOLDPETAL', { id: 9, time: START + 90_000, price: 9900 })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
   })
 
@@ -124,9 +124,9 @@ describe('the live chart', () => {
     let answer: (() => void) | undefined
     const slow = (url: string) =>
       url.includes('timeframe=1h')
-        ? new Promise((r) => {
+        ? new Promise((resolve) => {
             answer = () => {
-              r(candles(url))
+              resolve(candles(url))
             }
           })
         : candles(url)
@@ -141,7 +141,7 @@ describe('the live chart', () => {
     expect(
       within(group)
         .getAllByRole('button')
-        .map((b) => b.textContent),
+        .map((button) => button.textContent),
     ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo']])
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
@@ -165,7 +165,7 @@ describe('the live chart', () => {
     mockApi(routes())
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    const shown = () => ['candles', 'line'].filter((k) => FakeChart.last?.series[k]?.options.visible)
+    const shown = () => ['candles', 'line'].filter((kind) => FakeChart.last?.series[kind]?.options.visible)
     expect(shown()).toEqual(['candles'])
     await userEvent.click(screen.getByRole('button', { name: 'Line' }))
     expect(shown()).toEqual(['line'])
@@ -183,7 +183,7 @@ describe('the live chart', () => {
     if (chart) chart.range = { from: 3, to: 50 }
     act(() => chart?.scroll({ from: 3, to: 50 }))
     await waitFor(() => {
-      expect(drawn().map((b) => b.time)).toEqual([T0 - 120, T0 - 60, T0, T0 + 60])
+      expect(drawn().map((point) => point.time)).toEqual([START - 120, START - 60, START, START + 60])
     })
     expect(chart?.range).toEqual({ from: 5, to: 52 })
   })
@@ -196,9 +196,9 @@ describe('the live chart', () => {
     await waitFor(() => {
       expect(legend()).toHaveTextContent('O 100 H 110 L 90 C 105 +5')
     })
-    send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 95 })
+    send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 95 })
     expect(legend()).toHaveTextContent('C 95 −5')
-    act(() => FakeChart.last?.crosshair({ time: T0 }))
+    act(() => FakeChart.last?.crosshair({ time: START }))
     expect(legend()).toHaveTextContent('C 105 +5')
     act(() => FakeChart.last?.crosshair({}))
     expect(legend()).toHaveTextContent('C 95 −5')
@@ -215,11 +215,11 @@ describe('the live chart', () => {
     mockApi(routes())
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    const label = (at: string, type: number) => {
-      const o = FakeChart.last?.options.timeScale as {
-        tickMarkFormatter: (t: number, type: number) => string
+    const label = (moment: string, type: number) => {
+      const timeScale = FakeChart.last?.options.timeScale as {
+        tickMarkFormatter: (time: number, type: number) => string
       }
-      return o.tickMarkFormatter(Date.parse(at) / 1000, type)
+      return timeScale.tickMarkFormatter(Date.parse(moment) / 1000, type)
     }
     await waitFor(() => {
       expect(label('2026-12-01T03:30:00Z', 1)).toBe('30 Nov') // 22:30 in New York
@@ -239,7 +239,7 @@ describe('the live chart', () => {
     mockApi(
       routes({
         'GET /api/v1/live': snapshot([]),
-        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (u: string) => candles(u, { current: false }),
+        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (url: string) => candles(url, { current: false }),
       }),
     )
     renderPage(<LivePage />)
@@ -248,7 +248,7 @@ describe('the live chart', () => {
     ).toBeInTheDocument()
     expect(drawn()).toHaveLength(2)
     // ticks alone do not make up for the candles that are missing
-    send('MCX-GOLDPETAL', { id: 1, time: T0 + 90_000, price: 120 })
+    send('MCX-GOLDPETAL', { id: 1, time: START + 90_000, price: 120 })
     await userEvent.click(screen.getByRole('button', { name: '2m' }))
     await ready('Gold Petal, 2m candles')
     expect(await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01/)).toBeInTheDocument()
@@ -258,8 +258,8 @@ describe('the live chart', () => {
     let down = true
     mockApi(
       routes({
-        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (u: string) =>
-          down ? reply(500, { detail: 'broken' }) : candles(u),
+        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (url: string) =>
+          down ? reply(500, { detail: 'broken' }) : candles(url),
       }),
     )
     renderPage(<LivePage />)
@@ -278,16 +278,16 @@ describe('the live chart', () => {
       const calls = mockApi(routes())
       renderPage(<LivePage />)
       await vi.waitFor(() => {
-        expect(calls.filter((c) => c.url.includes('/candles'))).toHaveLength(12) // each time frame once
+        expect(calls.filter((call) => call.url.includes('/candles'))).toHaveLength(12) // each time frame once
       })
       const minute = () => {
         act(() => {
           vi.advanceTimersByTime(60_000)
         })
-        return calls.filter((c) => c.url.includes('/candles')).length
+        return calls.filter((call) => call.url.includes('/candles')).length
       }
       expect(minute()).toBe(12)
-      send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 95 })
+      send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 95 })
       expect(minute()).toBe(13)
     } finally {
       vi.useRealTimers()

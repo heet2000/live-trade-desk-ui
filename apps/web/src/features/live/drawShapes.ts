@@ -4,18 +4,26 @@ import { price, signed } from './model'
 
 // Drawings as plain shapes in pixels: one description to paint them and to find the one under the mouse.
 
-export interface Px {
+export interface Pixel {
   x: number
   y: number
 }
 
 export type Shape =
-  | { k: 'line'; a: Px; b: Px; colour: Colour; dash?: boolean; thin?: boolean; arrow?: boolean }
-  | { k: 'path'; pts: Px[]; colour: Colour }
-  | { k: 'area'; pts: Px[]; colour: Colour; alpha: number; grab?: boolean }
   | {
-      k: 'label'
-      at: Px
+      kind: 'line'
+      start: Pixel
+      end: Pixel
+      colour: Colour
+      dash?: boolean
+      thin?: boolean
+      arrow?: boolean
+    }
+  | { kind: 'path'; pixels: Pixel[]; colour: Colour }
+  | { kind: 'area'; pixels: Pixel[]; colour: Colour; alpha: number; grab?: boolean }
+  | {
+      kind: 'label'
+      position: Pixel
       lines: string[]
       colour: Colour
       size: number
@@ -27,273 +35,376 @@ export interface View {
   width: number
   height: number
   bars: Bar[]
-  tf: Timeframe
+  timeframe: Timeframe
   decimals: number
   /** Pixels of a candle's place (0 is the first candle), and of a price. */
   x: (index: number) => number
-  y: (p: number) => number | null
+  y: (price: number) => number | null
 }
 
 /** Average seconds between two candles, nights and weekends included: for times before the first one. */
-const pace = (bars: Bar[], tf: Timeframe) => {
+const pace = (bars: Bar[], timeframe: Timeframe) => {
   const [first, last] = [bars[0], bars.at(-1)]
-  return first && last && bars.length > 1 ? (last.t - first.t) / (bars.length - 1) : stepOf(tf)
+  return first && last && bars.length > 1 ? (last.time - first.time) / (bars.length - 1) : stepOf(timeframe)
 }
 
 /** The place of a moment among the candles of any time frame: the candle it belongs to, or the next one
  * when there was no trading. `exact` keeps the part of a candle (freehand). */
-export function indexOf(bars: Bar[], tf: Timeframe, t: number, exact = false): number {
+export function indexOf(bars: Bar[], timeframe: Timeframe, time: number, exact = false): number {
   const [first, last] = [bars[0], bars.at(-1)]
   if (!first || !last) return NaN
-  if (t < first.t) return (t - first.t) / pace(bars, tf)
-  const step = stepOf(tf)
-  if (t >= last.t) {
-    const n = (t - last.t) / step
-    return bars.length - 1 + (exact ? n : Math.floor(n + 1e-6))
+  if (time < first.time) return (time - first.time) / pace(bars, timeframe)
+  const step = stepOf(timeframe)
+  if (time >= last.time) {
+    const stepsAfter = (time - last.time) / step
+    return bars.length - 1 + (exact ? stepsAfter : Math.floor(stepsAfter + 1e-6))
   }
-  let lo = 0
-  let hi = bars.length - 1
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1
-    if ((bars[mid]?.t ?? 0) <= t) lo = mid
-    else hi = mid
+  let low = 0
+  let high = bars.length - 1
+  while (high - low > 1) {
+    const mid = (low + high) >> 1
+    if ((bars[mid]?.time ?? 0) <= time) low = mid
+    else high = mid
   }
-  const from = bars[lo]?.t ?? 0
-  const length = isDaily(tf) ? (bars[hi]?.t ?? 0) - from : step
-  const part = (t - from) / length
-  return part >= 1 ? hi : lo + (exact ? part : 0)
+  const from = bars[low]?.time ?? 0
+  const length = isDaily(timeframe) ? (bars[high]?.time ?? 0) - from : step
+  const part = (time - from) / length
+  return part >= 1 ? high : low + (exact ? part : 0)
 }
 
 /** The moment at a place, also before the first and after the newest candle. */
-export function timeAt(bars: Bar[], tf: Timeframe, index: number): number {
+export function timeAt(bars: Bar[], timeframe: Timeframe, index: number): number {
   const [first, last] = [bars[0], bars.at(-1)]
   if (!first || !last) return NaN
-  if (index < 0) return Math.round(first.t + index * pace(bars, tf))
-  const i = Math.min(Math.floor(index), bars.length - 1)
-  const from = bars[i]?.t ?? last.t
-  const next = bars[i + 1]?.t
-  const step = next === undefined ? stepOf(tf) : Math.min(next - from, isDaily(tf) ? Infinity : stepOf(tf))
-  return Math.round(from + (index - i) * step)
+  if (index < 0) return Math.round(first.time + index * pace(bars, timeframe))
+  const whole = Math.min(Math.floor(index), bars.length - 1)
+  const from = bars[whole]?.time ?? last.time
+  const next = bars[whole + 1]?.time
+  const step =
+    next === undefined
+      ? stepOf(timeframe)
+      : Math.min(next - from, isDaily(timeframe) ? Infinity : stepOf(timeframe))
+  return Math.round(from + (index - whole) * step)
 }
 
 export const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618]
 
-const percent = (from: number, to: number) => (from ? `${signed((100 * (to - from)) / from, 2)}%` : '')
-const ratio = (a: number, b: number) => (b ? Math.abs(a / b).toFixed(3) : '–')
+const percent = (from: number, target: number) =>
+  from ? `${signed((100 * (target - from)) / from, 2)}%` : ''
+const ratio = (numerator: number, denominator: number) =>
+  denominator ? Math.abs(numerator / denominator).toFixed(3) : '–'
 
-const far = (v: View, a: Px, b: Px): Px => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  const length = Math.hypot(dx, dy) || 1
-  const k = (v.width + v.height + Math.abs(a.x) + Math.abs(a.y)) / length
-  return { x: a.x + dx * k, y: a.y + dy * k }
+const far = (view: View, start: Pixel, end: Pixel): Pixel => {
+  const [deltaX, deltaY] = [end.x - start.x, end.y - start.y]
+  const length = Math.hypot(deltaX, deltaY) || 1
+  const factor = (view.width + view.height + Math.abs(start.x) + Math.abs(start.y)) / length
+  return { x: start.x + deltaX * factor, y: start.y + deltaY * factor }
 }
 
 const duration = (seconds: number) => {
-  const m = Math.round(Math.abs(seconds) / 60)
-  const [d, h, min] = [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60]
-  return [d && `${d}d`, h && `${h}h`, min && !d && `${min}m`].filter(Boolean).join(' ') || '0m'
+  const minutes = Math.round(Math.abs(seconds) / 60)
+  const [days, hours, min] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60]
+  return (
+    [days && `${days}d`, hours && `${hours}h`, min && !days && `${min}m`].filter(Boolean).join(' ') || '0m'
+  )
 }
 
 /** The candles between two times, summed up. */
-export function summary(bars: Bar[], tf: Timeframe, decimals: number, a: Point, b: Point): string[] {
-  const [i, j] = [indexOf(bars, tf, a.t), indexOf(bars, tf, b.t)].sort((x, y) => x - y) as [number, number]
-  const inside = bars.slice(Math.max(0, Math.ceil(i)), Math.max(0, Math.floor(j) + 1))
+export function summary(
+  bars: Bar[],
+  timeframe: Timeframe,
+  decimals: number,
+  start: Point,
+  end: Point,
+): string[] {
+  const [startIndex, endIndex] = [
+    indexOf(bars, timeframe, start.time),
+    indexOf(bars, timeframe, end.time),
+  ].sort((first, second) => first - second) as [number, number]
+  const inside = bars.slice(Math.max(0, Math.ceil(startIndex)), Math.max(0, Math.floor(endIndex) + 1))
   const [first, last] = [inside[0], inside.at(-1)]
   if (!first || !last) return ['No candles here']
-  const n = (x: number) => price(x, decimals)
-  const volume = inside.reduce((s, x) => s + x.v, 0)
+  const shownPrice = (value: number) => price(value, decimals)
+  const volume = inside.reduce((sum, bar) => sum + bar.volume, 0)
   return [
     `${inside.length} ${inside.length === 1 ? 'candle' : 'candles'}`,
-    `Change ${signed(last.c - first.o, decimals)} (${percent(first.o, last.c)})`,
-    `High ${n(Math.max(...inside.map((x) => x.h)))}`,
-    `Low ${n(Math.min(...inside.map((x) => x.l)))}`,
+    `Change ${signed(last.close - first.open, decimals)} (${percent(first.open, last.close)})`,
+    `High ${shownPrice(Math.max(...inside.map((bar) => bar.high)))}`,
+    `Low ${shownPrice(Math.min(...inside.map((bar) => bar.low)))}`,
     ...(volume ? [`Volume ${price(volume, 0)}`] : []),
   ]
 }
 
 export function shapesOf(
-  d: { tool: Mode; points: Point[]; colour: Colour; text?: string },
-  v: View,
+  drawing: { tool: Mode; points: Point[]; colour: Colour; text?: string },
+  view: View,
 ): Shape[] {
-  const { colour } = d
-  const at = (p: Point): Px => ({
-    x: v.x(indexOf(v.bars, v.tf, p.t, d.tool === 'brush')),
-    y: v.y(p.p) ?? NaN,
+  const { colour } = drawing
+  const toPixel = (point: Point): Pixel => ({
+    x: view.x(indexOf(view.bars, view.timeframe, point.time, drawing.tool === 'brush')),
+    y: view.y(point.price) ?? NaN,
   })
-  const pts = d.points.map(at)
-  const [a, b, c] = pts
-  const [pa, pb, pc] = d.points
-  if (!a || !pa || pts.some((p) => Number.isNaN(p.x) || Number.isNaN(p.y))) return []
-  const n = (x: number) => price(x, v.decimals)
-  const line = (from: Px, to: Px, more = {}): Shape => ({ k: 'line', a: from, b: to, colour, ...more })
-  const rect = (from: Px, to: Px) => [from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }]
-  const outline = (r: Px[]) => r.map((p, i) => line(p, r[(i + 1) % r.length] ?? p))
+  const pixels = drawing.points.map(toPixel)
+  const [start, end, third] = pixels
+  const [startPoint, endPoint, thirdPoint] = drawing.points
+  if (!start || !startPoint || pixels.some((pixel) => Number.isNaN(pixel.x) || Number.isNaN(pixel.y)))
+    return []
+  const shownPrice = (value: number) => price(value, view.decimals)
+  const line = (from: Pixel, target: Pixel, more = {}): Shape => ({
+    kind: 'line',
+    start: from,
+    end: target,
+    colour,
+    ...more,
+  })
+  const rect = (from: Pixel, target: Pixel) => [
+    from,
+    { x: target.x, y: from.y },
+    target,
+    { x: from.x, y: target.y },
+  ]
+  const outline = (corners: Pixel[]) =>
+    corners.map((corner, index) => line(corner, corners[(index + 1) % corners.length] ?? corner))
 
-  switch (d.tool) {
+  switch (drawing.tool) {
     case 'cursor':
       return []
     case 'level':
-      return [line({ x: 0, y: a.y }, { x: v.width, y: a.y })]
+      return [line({ x: 0, y: start.y }, { x: view.width, y: start.y })]
     case 'vertical':
-      return [line({ x: a.x, y: 0 }, { x: a.x, y: v.height })]
+      return [line({ x: start.x, y: 0 }, { x: start.x, y: view.height })]
     case 'text':
     case 'emoji': {
-      const emoji = d.tool === 'emoji'
-      const lines = [d.text ?? '']
-      return [{ k: 'label', at: a, lines, colour, size: emoji ? 26 : 14, align: emoji ? 'center' : 'left' }]
+      const emoji = drawing.tool === 'emoji'
+      const lines = [drawing.text ?? '']
+      return [
+        {
+          kind: 'label',
+          position: start,
+          lines,
+          colour,
+          size: emoji ? 26 : 14,
+          align: emoji ? 'center' : 'left',
+        },
+      ]
     }
     case 'brush':
-      return [{ k: 'path', pts, colour }]
+      return [{ kind: 'path', pixels, colour }]
     case 'long':
     case 'short': {
-      if (!b || !c || !pb || !pc) return []
-      const corner = { x: b.x, y: a.y }
-      const x = Math.min(a.x, b.x) + 6
-      const [risk, gain] = [Math.abs(pa.p - pb.p), Math.abs(pc.p - pa.p)]
-      const up = c.y < a.y
+      if (!end || !third || !endPoint || !thirdPoint) return []
+      const corner = { x: end.x, y: start.y }
+      const x = Math.min(start.x, end.x) + 6
+      const [risk, gain] = [
+        Math.abs(startPoint.price - endPoint.price),
+        Math.abs(thirdPoint.price - startPoint.price),
+      ]
+      const targetAbove = third.y < start.y
       const label = (y: number, text: string): Shape => ({
-        ...{ k: 'label', at: { x, y }, lines: [text], colour: 'text', size: 12, align: 'left', box: true },
+        kind: 'label',
+        position: { x, y },
+        lines: [text],
+        colour: 'text',
+        size: 12,
+        align: 'left',
+        box: true,
       })
       return [
-        { k: 'area', pts: rect(a, c), colour: 'pos', alpha: 0.18, grab: true },
-        { k: 'area', pts: rect(a, b), colour: 'neg', alpha: 0.18, grab: true },
-        line(a, corner, { colour: 'text' }),
-        line({ x: a.x, y: c.y }, { x: b.x, y: c.y }, { colour: 'pos' }),
-        line({ x: a.x, y: b.y }, b, { colour: 'neg' }),
-        label(up ? c.y - 11 : c.y + 11, `Target ${n(pc.p)} (${percent(pa.p, pc.p)})`),
+        { kind: 'area', pixels: rect(start, third), colour: 'pos', alpha: 0.18, grab: true },
+        { kind: 'area', pixels: rect(start, end), colour: 'neg', alpha: 0.18, grab: true },
+        line(start, corner, { colour: 'text' }),
+        line({ x: start.x, y: third.y }, { x: end.x, y: third.y }, { colour: 'pos' }),
+        line({ x: start.x, y: end.y }, end, { colour: 'neg' }),
         label(
-          a.y,
-          `${d.tool === 'long' ? 'Buy' : 'Sell'} ${n(pa.p)}, risk 1 : ${risk ? (gain / risk).toFixed(2) : '–'}`,
+          targetAbove ? third.y - 11 : third.y + 11,
+          `Target ${shownPrice(thirdPoint.price)} (${percent(startPoint.price, thirdPoint.price)})`,
         ),
-        label(up ? b.y + 11 : b.y - 11, `Stop ${n(pb.p)} (${percent(pa.p, pb.p)})`),
+        label(
+          start.y,
+          `${drawing.tool === 'long' ? 'Buy' : 'Sell'} ${shownPrice(startPoint.price)}, risk 1 : ${risk ? (gain / risk).toFixed(2) : '–'}`,
+        ),
+        label(
+          targetAbove ? end.y + 11 : end.y - 11,
+          `Stop ${shownPrice(endPoint.price)} (${percent(startPoint.price, endPoint.price)})`,
+        ),
       ]
     }
     case 'pattern': {
       const names = ['X', 'A', 'B', 'C', 'D']
-      const out: Shape[] = [{ k: 'path', pts, colour }]
-      const leg = (i: number) => (d.points[i + 1]?.p ?? 0) - (d.points[i]?.p ?? 0)
-      const dashed = (i: number, j: number, text: string) => {
-        const [p, q] = [pts[i], pts[j]]
-        if (!p || !q) return
-        out.push(line(p, q, { dash: true, thin: true }), {
-          ...{ k: 'label', at: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, lines: [text] },
-          ...{ colour: 'text', size: 11, align: 'center', box: true },
+      const out: Shape[] = [{ kind: 'path', pixels, colour }]
+      const segment = (index: number) =>
+        (drawing.points[index + 1]?.price ?? 0) - (drawing.points[index]?.price ?? 0)
+      const dashed = (fromIndex: number, toIndex: number, text: string) => {
+        const [from, target] = [pixels[fromIndex], pixels[toIndex]]
+        if (!from || !target) return
+        out.push(line(from, target, { dash: true, thin: true }), {
+          kind: 'label',
+          position: { x: (from.x + target.x) / 2, y: (from.y + target.y) / 2 },
+          lines: [text],
+          colour: 'text',
+          size: 11,
+          align: 'center',
+          box: true,
         })
       }
       for (const from of [0, 2])
-        if (pts.length > from + 2)
-          out.push({ k: 'area', pts: pts.slice(from, from + 3), colour, alpha: 0.14, grab: true })
-      dashed(0, 2, ratio(leg(1), leg(0)))
-      dashed(1, 3, ratio(leg(2), leg(1)))
-      dashed(2, 4, ratio(leg(3), leg(2)))
-      const [first, second, last] = [d.points[0], d.points[1], d.points[4]]
-      if (first && second && last) dashed(0, 4, ratio(last.p - second.p, second.p - first.p))
-      pts.forEach((p, i) => {
-        const near = pts[i ? i - 1 : 1]
-        const y = near && p.y > near.y ? p.y + 14 : p.y - 14
+        if (pixels.length > from + 2)
+          out.push({ kind: 'area', pixels: pixels.slice(from, from + 3), colour, alpha: 0.14, grab: true })
+      dashed(0, 2, ratio(segment(1), segment(0)))
+      dashed(1, 3, ratio(segment(2), segment(1)))
+      dashed(2, 4, ratio(segment(3), segment(2)))
+      const [first, second, last] = [drawing.points[0], drawing.points[1], drawing.points[4]]
+      if (first && second && last) dashed(0, 4, ratio(last.price - second.price, second.price - first.price))
+      pixels.forEach((pixel, index) => {
+        const near = pixels[index ? index - 1 : 1]
+        const y = near && pixel.y > near.y ? pixel.y + 14 : pixel.y - 14
         out.push({
-          ...{ k: 'label', at: { x: p.x, y }, lines: [names[i] ?? ''], colour, size: 13, align: 'center' },
+          kind: 'label',
+          position: { x: pixel.x, y },
+          lines: [names[index] ?? ''],
+          colour,
+          size: 13,
+          align: 'center',
         })
       })
       return out
     }
   }
 
-  if (!b || !pb) return []
-  switch (d.tool) {
+  if (!end || !endPoint) return []
+  switch (drawing.tool) {
     case 'trend':
-      return [line(a, b)]
+      return [line(start, end)]
     case 'arrow':
-      return [line(a, b, { arrow: true })]
+      return [line(start, end, { arrow: true })]
     case 'ray':
-      return [line(a, far(v, a, b))]
+      return [line(start, far(view, start, end))]
     case 'extended':
-      return [line(far(v, b, a), far(v, a, b))]
+      return [line(far(view, end, start), far(view, start, end))]
     case 'box':
-      return [{ k: 'area', pts: rect(a, b), colour, alpha: 0.12 }, ...outline(rect(a, b))]
+      return [{ kind: 'area', pixels: rect(start, end), colour, alpha: 0.12 }, ...outline(rect(start, end))]
     case 'fib': {
-      const [x1, x2] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
-      const rows = FIB.map((f) => {
-        const p = pb.p + (pa.p - pb.p) * f
-        return { f, p, y: v.y(p) ?? NaN }
+      const [left, right] = [Math.min(start.x, end.x), Math.max(start.x, end.x)]
+      const rows = FIB.map((level) => {
+        const price = endPoint.price + (startPoint.price - endPoint.price) * level
+        return { fraction: level, price, y: view.y(price) ?? NaN }
       })
       return [
-        ...rows.slice(1).map((r, i): Shape => {
-          const alpha = i % 2 ? 0.05 : 0.11
-          return { k: 'area', pts: rect({ x: x1, y: rows[i]?.y ?? r.y }, { x: x2, y: r.y }), colour, alpha }
+        ...rows.slice(1).map((row, index): Shape => {
+          const alpha = index % 2 ? 0.05 : 0.11
+          return {
+            kind: 'area',
+            pixels: rect({ x: left, y: rows[index]?.y ?? row.y }, { x: right, y: row.y }),
+            colour,
+            alpha,
+          }
         }),
-        line(a, b, { dash: true, thin: true }),
-        ...rows.map((r) => line({ x: x1, y: r.y }, { x: x2, y: r.y })),
-        ...rows.map((r): Shape => {
-          const lines = [`${r.f} (${n(r.p)})`]
-          return { k: 'label', at: { x: x1 + 4, y: r.y - 8 }, lines, colour: 'text', size: 11, align: 'left' }
+        line(start, end, { dash: true, thin: true }),
+        ...rows.map((row) => line({ x: left, y: row.y }, { x: right, y: row.y })),
+        ...rows.map((row): Shape => {
+          const lines = [`${row.fraction} (${shownPrice(row.price)})`]
+          return {
+            kind: 'label',
+            position: { x: left + 4, y: row.y - 8 },
+            lines,
+            colour: 'text',
+            size: 11,
+            align: 'left',
+          }
         }),
       ]
     }
     case 'range': {
-      const [x1, x2] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
-      const lines = summary(v.bars, v.tf, v.decimals, pa, pb)
-      const [top, end] = [
-        { x: x1, y: 0 },
-        { x: x2, y: v.height },
+      const [left, right] = [Math.min(start.x, end.x), Math.max(start.x, end.x)]
+      const lines = summary(view.bars, view.timeframe, view.decimals, startPoint, endPoint)
+      const [top, bottom] = [
+        { x: left, y: 0 },
+        { x: right, y: view.height },
       ]
       return [
-        { k: 'area', pts: rect(top, end), colour, alpha: 0.08 },
-        line(top, { x: x1, y: v.height }),
-        line({ x: x2, y: 0 }, end),
-        { k: 'label', at: { x: x1 + 8, y: 72 }, lines, colour: 'text', size: 12, align: 'left', box: true },
+        { kind: 'area', pixels: rect(top, bottom), colour, alpha: 0.08 },
+        line(top, { x: left, y: view.height }),
+        line({ x: right, y: 0 }, bottom),
+        {
+          kind: 'label',
+          position: { x: left + 8, y: 72 },
+          lines,
+          colour: 'text',
+          size: 12,
+          align: 'left',
+          box: true,
+        },
       ]
     }
     case 'measure': {
-      const tone: Colour = pb.p < pa.p ? 'neg' : 'pos'
-      const bars = Math.abs(Math.round(indexOf(v.bars, v.tf, pb.t) - indexOf(v.bars, v.tf, pa.t)))
+      const tone: Colour = endPoint.price < startPoint.price ? 'neg' : 'pos'
+      const bars = Math.abs(
+        Math.round(
+          indexOf(view.bars, view.timeframe, endPoint.time) -
+            indexOf(view.bars, view.timeframe, startPoint.time),
+        ),
+      )
       const lines = [
-        `${signed(pb.p - pa.p, v.decimals)} (${percent(pa.p, pb.p)})`,
-        `${bars} ${bars === 1 ? 'candle' : 'candles'}, ${duration(pb.t - pa.t)}`,
+        `${signed(endPoint.price - startPoint.price, view.decimals)} (${percent(startPoint.price, endPoint.price)})`,
+        `${bars} ${bars === 1 ? 'candle' : 'candles'}, ${duration(endPoint.time - startPoint.time)}`,
       ]
-      const [mid, x] = [(a.y + b.y) / 2, (a.x + b.x) / 2]
-      const y = b.y < a.y ? Math.max(24, b.y - 24) : Math.min(v.height - 24, b.y + 24)
+      const [mid, x] = [(start.y + end.y) / 2, (start.x + end.x) / 2]
+      const y = end.y < start.y ? Math.max(24, end.y - 24) : Math.min(view.height - 24, end.y + 24)
       return [
-        { k: 'area', pts: rect(a, b), colour: tone, alpha: 0.16 },
-        line({ x: a.x, y: mid }, { x: b.x, y: mid }, { colour: tone, arrow: true }),
-        line({ x, y: a.y }, { x, y: b.y }, { colour: tone, arrow: true }),
-        { k: 'label', at: { x, y }, lines, colour: 'text', size: 12, align: 'center', box: true },
+        { kind: 'area', pixels: rect(start, end), colour: tone, alpha: 0.16 },
+        line({ x: start.x, y: mid }, { x: end.x, y: mid }, { colour: tone, arrow: true }),
+        line({ x, y: start.y }, { x, y: end.y }, { colour: tone, arrow: true }),
+        { kind: 'label', position: { x, y }, lines, colour: 'text', size: 12, align: 'center', box: true },
       ]
     }
     case 'zoom':
-      return [{ k: 'area', pts: rect(a, b), colour, alpha: 0.12 }, ...outline(rect(a, b))]
+      return [{ kind: 'area', pixels: rect(start, end), colour, alpha: 0.12 }, ...outline(rect(start, end))]
   }
 }
 
 export const LINE_HEIGHT = 1.35
 /** About as wide as the browser paints it: only to find a label under the mouse. */
-const labelWidth = (s: Extract<Shape, { k: 'label' }>) =>
-  Math.max(...s.lines.map((l) => l.length)) * s.size * (s.size > 20 ? 1 : 0.58)
+const labelWidth = (label: Extract<Shape, { kind: 'label' }>) =>
+  Math.max(...label.lines.map((line) => line.length)) * label.size * (label.size > 20 ? 1 : 0.58)
 
-const toSegment = (p: Px, a: Px, b: Px) => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  const long = dx * dx + dy * dy
-  const k = long ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / long)) : 0
-  return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy)
+const toSegment = (pixel: Pixel, start: Pixel, end: Pixel) => {
+  const [deltaX, deltaY] = [end.x - start.x, end.y - start.y]
+  const long = deltaX * deltaX + deltaY * deltaY
+  const share = long
+    ? Math.max(0, Math.min(1, ((pixel.x - start.x) * deltaX + (pixel.y - start.y) * deltaY) / long))
+    : 0
+  return Math.hypot(pixel.x - start.x - share * deltaX, pixel.y - start.y - share * deltaY)
 }
 
-const inside = (p: Px, pts: Px[]) => {
+const inside = (pixel: Pixel, pixels: Pixel[]) => {
   let odd = false
-  pts.forEach((a, i) => {
-    const b = pts[(i + 1) % pts.length] ?? a
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) odd = !odd
+  pixels.forEach((corner, index) => {
+    const nextCorner = pixels[(index + 1) % pixels.length] ?? corner
+    if (
+      corner.y > pixel.y !== nextCorner.y > pixel.y &&
+      pixel.x < ((nextCorner.x - corner.x) * (pixel.y - corner.y)) / (nextCorner.y - corner.y) + corner.x
+    )
+      odd = !odd
   })
   return odd
 }
 
 /** Is `p` on one of the shapes? The inside of a big area does not count, so the chart can still be moved. */
-export function touches(shapes: Shape[], p: Px, reach = 6): boolean {
-  return shapes.some((s) => {
-    if (s.k === 'line') return toSegment(p, s.a, s.b) <= reach
-    if (s.k === 'path') return s.pts.some((b, i) => i > 0 && toSegment(p, s.pts[i - 1] ?? b, b) <= reach)
-    if (s.k === 'area') return s.grab === true && inside(p, s.pts)
-    const [w, h] = [labelWidth(s), s.lines.length * s.size * LINE_HEIGHT]
-    const left = s.align === 'center' ? s.at.x - w / 2 : s.at.x
-    return p.x >= left - 4 && p.x <= left + w + 4 && Math.abs(p.y - s.at.y) <= h / 2 + 4
+export function touches(shapes: Shape[], pixel: Pixel, reach = 6): boolean {
+  return shapes.some((shape) => {
+    if (shape.kind === 'line') return toSegment(pixel, shape.start, shape.end) <= reach
+    if (shape.kind === 'path')
+      return shape.pixels.some(
+        (current, index) =>
+          index > 0 && toSegment(pixel, shape.pixels[index - 1] ?? current, current) <= reach,
+      )
+    if (shape.kind === 'area') return shape.grab === true && inside(pixel, shape.pixels)
+    const [width, height] = [labelWidth(shape), shape.lines.length * shape.size * LINE_HEIGHT]
+    const left = shape.align === 'center' ? shape.position.x - width / 2 : shape.position.x
+    return (
+      pixel.x >= left - 4 &&
+      pixel.x <= left + width + 4 &&
+      Math.abs(pixel.y - shape.position.y) <= height / 2 + 4
+    )
   })
 }

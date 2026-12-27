@@ -3,10 +3,10 @@ import { expect, it } from 'vitest'
 import { addMonths, inrShort, level, monthName, todayInIndia, weeks } from './pnl'
 
 it('weeks: Monday first, with the days of other months left empty', () => {
-  const dec = weeks('2026-12') // 1 December 2026 is a Tuesday
-  expect(dec).toHaveLength(5)
-  expect(dec[0]?.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02'])
-  expect(dec[4]).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null])
+  const decoder = weeks('2026-12') // 1 December 2026 is a Tuesday
+  expect(decoder).toHaveLength(5)
+  expect(decoder[0]?.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02'])
+  expect(decoder[4]).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null])
   expect(weeks('2027-02')).toHaveLength(4) // 28 days from a Monday
   expect(weeks('2028-02').flat().filter(Boolean)).toHaveLength(29)
   expect(weeks('2027-08')).toHaveLength(6) // from a Sunday
@@ -19,7 +19,9 @@ it('months follow each other over the new year', () => {
 })
 
 it('the bigger the result, the darker the day', () => {
-  expect([10, 250, 251, -500, 750, -751, 1000].map((x) => level(x, 1000))).toEqual([1, 1, 2, 2, 3, 4, 4])
+  expect([10, 250, 251, -500, 750, -751, 1000].map((result) => level(result, 1000))).toEqual([
+    1, 1, 2, 2, 3, 4, 4,
+  ])
   expect(level(0.3, 1000)).toBe(0)
   expect(level(5, 0)).toBe(0)
 })

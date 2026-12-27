@@ -4,6 +4,6 @@ import { ApiError } from '@desk/api-client'
 export const rulesPdfPath = (id: string) => `/api/v1/strategies/${encodeURIComponent(id)}/rules.pdf`
 
 /** A 404 or 501 without an error code: this backend version has no rules PDF API. */
-export function noPdfApi(err: unknown): boolean {
-  return err instanceof ApiError && err.code === null && (err.status === 404 || err.status === 501)
+export function noPdfApi(error: unknown): boolean {
+  return error instanceof ApiError && error.code === null && (error.status === 404 || error.status === 501)
 }

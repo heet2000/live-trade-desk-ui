@@ -6,23 +6,23 @@ import { ClosedToday, Empty, Fact, Head } from './parts'
 
 /** The pinned "All live" tab: every instrument with open trades, its total and one small bar per trade. */
 export function AllView({
-  snap,
+  snapshot,
   order,
   hidden,
   stale,
-  tz,
+  timeZone,
   banner,
   chart,
   tape,
   onShow,
   onStrategies,
 }: {
-  snap: LiveSnapshot
+  snapshot: LiveSnapshot
   /** Instrument ids in tab order, then the hidden ones. */
   order: string[]
   hidden: Set<string>
   stale: boolean
-  tz: string
+  timeZone: string
   banner: React.ReactNode
   /** The live chart, for a page without a trade. */
   chart: React.ReactNode
@@ -31,26 +31,31 @@ export function AllView({
   onShow: (id: string) => void
   onStrategies: () => void
 }) {
-  const byId = new Map(snap.instruments.map((i) => [i.instrumentId, i]))
-  const rest = snap.instruments.map((i) => i.instrumentId).filter((k) => !order.includes(k))
+  const byId = new Map(snapshot.instruments.map((instrument) => [instrument.instrumentId, instrument]))
+  const rest = snapshot.instruments
+    .map((instrument) => instrument.instrumentId)
+    .filter((instrumentId) => !order.includes(instrumentId))
   const list = [...order, ...rest]
-    .map((k) => byId.get(k))
-    .filter((i): i is LiveInstrument => !!i && i.trades.length > 0)
-  const n = list.reduce((a, i) => a + i.trades.length, 0)
-  const open = list.reduce((a, i) => a + total(i), 0)
-  const booked = snap.instruments.reduce((a, i) => a + i.bookedToday, 0)
-  const risk = list.reduce((a, i) => a + ifStopsHit(i), 0)
-  const inProfit = list.reduce((a, i) => a + i.trades.filter((t) => pnl(i, t) > 0).length, 0)
+    .map((instrumentId) => byId.get(instrumentId))
+    .filter((instrument): instrument is LiveInstrument => !!instrument && instrument.trades.length > 0)
+  const tradeCount = list.reduce((sum, instrument) => sum + instrument.trades.length, 0)
+  const open = list.reduce((sum, instrument) => sum + total(instrument), 0)
+  const booked = snapshot.instruments.reduce((sum, instrument) => sum + instrument.bookedToday, 0)
+  const risk = list.reduce((sum, instrument) => sum + ifStopsHit(instrument), 0)
+  const inProfit = list.reduce(
+    (sum, instrument) => sum + instrument.trades.filter((trade) => pnl(instrument, trade) > 0).length,
+    0,
+  )
 
   // the price on top while there is one instrument; with more, each has its row
-  const only = snap.instruments.length === 1 ? snap.instruments[0] : undefined
+  const only = snapshot.instruments.length === 1 ? snapshot.instruments[0] : undefined
 
-  if (!n) {
+  if (!tradeCount) {
     return (
       <>
         <Head label="Open P&L, no trades" value={0} stale={stale}>
-          {only && <PriceFact inst={only} />}
-          <Fact label="Booked today" value={inr(booked)} cls={tone(booked)} />
+          {only && <PriceFact instrument={only} />}
+          <Fact label="Booked today" value={inr(booked)} className={tone(booked)} />
         </Head>
         {banner}
         <div className="lv-body">
@@ -58,8 +63,8 @@ export function AllView({
             {chart}
             <Empty title="No open trades" slim={chart !== null}>
               <p>
-                {snap.strategiesRunning > 0
-                  ? `${String(snap.strategiesRunning)} ${snap.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running and waiting for a signal. `
+                {snapshot.strategiesRunning > 0
+                  ? `${String(snapshot.strategiesRunning)} ${snapshot.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running and waiting for a signal. `
                   : 'No strategy is paper trading right now. '}
                 The first trade opens its own tab here.
               </p>
@@ -74,17 +79,17 @@ export function AllView({
     )
   }
 
-  const closed = snap.instruments
-    .flatMap((i) => closedRows(i, true))
-    .sort((a, b) => b.closed.closedAt.localeCompare(a.closed.closedAt))
+  const closed = snapshot.instruments
+    .flatMap((instrument) => closedRows(instrument, true))
+    .sort((first, second) => second.closed.closedAt.localeCompare(first.closed.closedAt))
 
   return (
     <>
-      <Head label={`Open P&L, ${trades(n)}`} value={open} stale={stale}>
-        {only && <PriceFact inst={only} />}
-        <Fact label="In profit" value={`${String(inProfit)} of ${String(n)}`} />
-        <Fact label="Booked today" value={inr(booked)} cls={tone(booked)} />
-        <Fact label="If every stop hits" value={inr(risk)} cls={tone(risk)} />
+      <Head label={`Open P&L, ${trades(tradeCount)}`} value={open} stale={stale}>
+        {only && <PriceFact instrument={only} />}
+        <Fact label="In profit" value={`${String(inProfit)} of ${String(tradeCount)}`} />
+        <Fact label="Booked today" value={inr(booked)} className={tone(booked)} />
+        <Fact label="If every stop hits" value={inr(risk)} className={tone(risk)} />
       </Head>
       {banner}
       <div className="lv-body">
@@ -98,57 +103,57 @@ export function AllView({
             <span className="e">Booked today</span>
             <span className="e">Open P&amp;L</span>
           </div>
-          {list.map((i) => {
-            const ps = i.trades.map((t) => pnl(i, t))
-            const mx = Math.max(...ps.map(Math.abs), 1)
-            const v = total(i)
+          {list.map((instrument) => {
+            const profits = instrument.trades.map((trade) => pnl(instrument, trade))
+            const largest = Math.max(...profits.map(Math.abs), 1)
+            const openPnl = total(instrument)
             return (
               <button
                 type="button"
-                key={i.instrumentId}
+                key={instrument.instrumentId}
                 className="lv-ov r2"
                 onClick={() => {
-                  onShow(i.instrumentId)
+                  onShow(instrument.instrumentId)
                 }}
               >
                 <span>
-                  <b>{i.name}</b>
+                  <b>{instrument.name}</b>
                   <span className="mut" style={{ fontSize: 12 }}>
-                    {i.trades.length} open {i.trades.length > 1 ? 'trades' : 'trade'}
-                    {hidden.has(i.instrumentId) ? ', tab hidden' : ''}
+                    {instrument.trades.length} open {instrument.trades.length > 1 ? 'trades' : 'trade'}
+                    {hidden.has(instrument.instrumentId) ? ', tab hidden' : ''}
                   </span>
                 </span>
                 <span className="m e h" style={{ fontSize: 14 }}>
-                  {price(i.last, i.priceDecimals)}
+                  {price(instrument.last, instrument.priceDecimals)}
                 </span>
                 <i className="h" />
-                <span className="lv-bars h" style={{ ['--n' as string]: ps.length }} aria-hidden="true">
-                  {ps.map((p, k) => (
-                    <div key={String(k)}>
+                <span className="lv-bars h" style={{ ['--n' as string]: profits.length }} aria-hidden="true">
+                  {profits.map((profit, index) => (
+                    <div key={String(index)}>
                       <i
-                        className={p < 0 ? 'bneg' : 'bpos'}
+                        className={profit < 0 ? 'bneg' : 'bpos'}
                         style={{
-                          height: `${Math.max(3, (Math.abs(p) / mx) * 26).toFixed(1)}px`,
-                          ...(p < 0 ? { top: 32 } : { bottom: 31 }),
+                          height: `${Math.max(3, (Math.abs(profit) / largest) * 26).toFixed(1)}px`,
+                          ...(profit < 0 ? { top: 32 } : { bottom: 31 }),
                         }}
                       />
                     </div>
                   ))}
                 </span>
                 <span className="lv-bw h">
-                  {ps.length > 1 && (
+                  {profits.length > 1 && (
                     <>
                       <span>Best</span>
-                      <span className={`m ${tone(Math.max(...ps))}`}>{inr(Math.max(...ps))}</span>
+                      <span className={`m ${tone(Math.max(...profits))}`}>{inr(Math.max(...profits))}</span>
                       <span>Worst</span>
-                      <span className={`m ${tone(Math.min(...ps))}`}>{inr(Math.min(...ps))}</span>
+                      <span className={`m ${tone(Math.min(...profits))}`}>{inr(Math.min(...profits))}</span>
                     </>
                   )}
                 </span>
-                <span className={`m e h ${tone(i.bookedToday)}`} style={{ fontSize: 14 }}>
-                  {inr(i.bookedToday)}
+                <span className={`m e h ${tone(instrument.bookedToday)}`} style={{ fontSize: 14 }}>
+                  {inr(instrument.bookedToday)}
                 </span>
-                <span className={`m e big ${stale ? 'mut' : tone(v)}`}>{inr(v)}</span>
+                <span className={`m e big ${stale ? 'mut' : tone(openPnl)}`}>{inr(openPnl)}</span>
                 <span className="mut" style={{ justifySelf: 'end' }}>
                   <Ico name="right" size={18} />
                 </span>
@@ -156,7 +161,7 @@ export function AllView({
             )
           })}
           {tape}
-          <ClosedToday rows={closed} tz={tz} />
+          <ClosedToday rows={closed} timeZone={timeZone} />
         </div>
       </div>
     </>

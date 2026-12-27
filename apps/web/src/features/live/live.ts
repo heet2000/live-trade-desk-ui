@@ -14,9 +14,9 @@ export function useLiveSnapshot() {
   return useQuery({
     queryKey: liveKeys.snapshot,
     queryFn: async () => {
-      const snap = await api<LiveSnapshot>(BASE)
-      useDesk.getState().seedLive(snap)
-      return snap
+      const snapshot = await api<LiveSnapshot>(BASE)
+      useDesk.getState().seedLive(snapshot)
+      return snapshot
     },
     staleTime: 30_000,
   })
@@ -24,8 +24,8 @@ export function useLiveSnapshot() {
 
 /** The backend has no Live Trades API (404 or 501 without a code): show "not available yet", not an error.
  * A 404 with a code (TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND) is the API's own answer: show its message. */
-export const notBuilt = (err: unknown) =>
-  err instanceof ApiError && err.code === null && (err.status === 404 || err.status === 501)
+export const notBuilt = (error: unknown) =>
+  error instanceof ApiError && error.code === null && (error.status === 404 || error.status === 501)
 
 /** A new key per user action, so a double click or a retry after a timeout does nothing twice. */
 const once = () => ({ 'Idempotency-Key': crypto.randomUUID() })
@@ -34,10 +34,10 @@ export interface Accepted {
   accepted: string[]
 }
 
-const enc = encodeURIComponent
+const encoder = encodeURIComponent
 
 export function closeTrade(tradeKey: string, qty: number | null) {
-  return api<Accepted>(`${BASE}/trades/${enc(tradeKey)}/close`, {
+  return api<Accepted>(`${BASE}/trades/${encoder(tradeKey)}/close`, {
     method: 'POST',
     headers: once(),
     json: { qty },
@@ -45,7 +45,7 @@ export function closeTrade(tradeKey: string, qty: number | null) {
 }
 
 export function setLevels(tradeKey: string, stop: number, target: number | null) {
-  return api<LiveTrade>(`${BASE}/trades/${enc(tradeKey)}/levels`, {
+  return api<LiveTrade>(`${BASE}/trades/${encoder(tradeKey)}/levels`, {
     method: 'PATCH',
     headers: once(),
     json: { stop, target },
@@ -53,7 +53,7 @@ export function setLevels(tradeKey: string, stop: number, target: number | null)
 }
 
 export function closeInstrument(instrumentId: string, pauseStrategies: boolean) {
-  return api<Accepted>(`${BASE}/instruments/${enc(instrumentId)}/close-all`, {
+  return api<Accepted>(`${BASE}/instruments/${encoder(instrumentId)}/close-all`, {
     method: 'POST',
     headers: once(),
     json: { pauseStrategies },
@@ -68,5 +68,7 @@ export const useStopEverything = () => useMutation({ mutationFn: stopEverything 
 
 /** Open trades across every instrument, for the badge on Live in the left rail. */
 export function useOpenTradeCount(): number {
-  return useDesk((s) => s.live?.instruments.reduce((a, i) => a + i.trades.length, 0) ?? 0)
+  return useDesk(
+    (state) => state.live?.instruments.reduce((sum, instrument) => sum + instrument.trades.length, 0) ?? 0,
+  )
 }

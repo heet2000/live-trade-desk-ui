@@ -30,7 +30,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T10:00:00Z') })
-  useUi.setState({ tz: 'Asia/Kolkata' })
+  useUi.setState({ timeZone: 'Asia/Kolkata' })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -61,7 +61,7 @@ describe('P&L', () => {
     open()
     await cell(/^22 Dec/)
     expect(rows()).toHaveLength(6)
-    expect([...(rows()[1]?.children ?? [])].map((c) => c.textContent)).toEqual([
+    expect([...(rows()[1]?.children ?? [])].map((child) => child.textContent)).toEqual([
       ...[
         '24 Dec, 12:00',
         'Sell 3 g, Gold Petal',
@@ -110,7 +110,7 @@ describe('P&L', () => {
     expect(
       within(list)
         .getAllByRole('option')
-        .map((o) => o.textContent),
+        .map((option) => option.textContent),
     ).toEqual([...['Gold Petal Plan B', 'Other plan']])
     await userEvent.selectOptions(list, 'Other plan')
     expect(await screen.findByText(/^No closed trades yet/)).toBeInTheDocument()
@@ -131,7 +131,7 @@ describe('P&L', () => {
   })
 
   it('shows 50 trades at a time', async () => {
-    const many = Array.from({ length: 70 }, (_, i) => pnlTrade(i, '2026-12-22', 1))
+    const many = Array.from({ length: 70 }, (_, index) => pnlTrade(index, '2026-12-22', 1))
     open({ [URL_B]: strategyPnl(many) })
     await cell(/^22 Dec/)
     expect(rows()).toHaveLength(50)

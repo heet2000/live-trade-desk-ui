@@ -6,7 +6,7 @@ import { Ico, Loading, type IconName } from '@desk/ui-kit'
 import { DeskStream, LIVE_CHANNEL } from '@desk/live-stream'
 import { useMe, useSettings } from '../shared/queries'
 import { api } from '@desk/api-client'
-import { useUi, type ThemePref } from '../lib/ui'
+import { useUi, type ThemePreference } from '../lib/ui'
 import { DeskStreamContext, useChannels } from '../shared/stream'
 import { KillSwitchButton } from '../features/live/KillSwitch'
 import { useOpenTradeCount } from '../features/live/live'
@@ -34,48 +34,48 @@ export function AppLoading() {
 }
 
 export function AppLayout() {
-  const me = useMe()
+  const account = useMe()
   const settings = useSettings()
   const navigate = useNavigate()
-  const qc = useQueryClient()
-  const { setTz, setTheme } = useUi()
+  const queryClient = useQueryClient()
+  const { setTimeZone, setTheme } = useUi()
 
   useEffect(() => {
     const onUnauthorized = () => {
-      qc.clear()
+      queryClient.clear()
       void navigate('/login')
     }
     window.addEventListener('desk:unauthorized', onUnauthorized)
     return () => {
       window.removeEventListener('desk:unauthorized', onUnauthorized)
     }
-  }, [navigate, qc])
+  }, [navigate, queryClient])
 
   // Display preferences saved on the server win over the browser's last values.
   useEffect(() => {
     if (!settings.data) return
-    setTz(settings.data.display.timezone)
+    setTimeZone(settings.data.display.timezone)
     setTheme(settings.data.display.theme)
-  }, [settings.data, setTz, setTheme])
+  }, [settings.data, setTimeZone, setTheme])
 
   // One WebSocket per signed-in tab.
   const [desk] = useState(() => new DeskStream())
   useEffect(() => {
-    if (!me.data) return
+    if (!account.data) return
     desk.connect()
     return () => {
       desk.close()
     }
-  }, [me.data, desk])
+  }, [account.data, desk])
 
-  if (me.isPending) {
+  if (account.isPending) {
     return (
       <div className="main">
         <Loading height={200} />
       </div>
     )
   }
-  if (me.isError) return <Navigate to="/login" replace />
+  if (account.isError) return <Navigate to="/login" replace />
 
   return (
     <DeskStreamContext.Provider value={desk}>
@@ -94,17 +94,17 @@ function Rail() {
   useChannels([LIVE_CHANNEL])
   const open = useOpenTradeCount()
   const [theme, setThemeMenu] = useState<MenuAt | null>(null)
-  const pref = useUi((s) => s.themePref)
+  const preference = useUi((state) => state.themePreference)
   return (
     <nav aria-label="Pages" className="rail">
       <div className="rail-logo" aria-hidden="true">
         LT
       </div>
-      {LINKS.map((l) => (
-        <NavLink key={l.to} to={l.to} end={l.end} className="rail-nav">
-          <Ico name={l.icon} size={20} />
-          {l.label}
-          {l.to === '/' && open > 0 && (
+      {LINKS.map((link) => (
+        <NavLink key={link.to} to={link.to} end={link.end} className="rail-nav">
+          <Ico name={link.icon} size={20} />
+          {link.label}
+          {link.to === '/' && open > 0 && (
             <span className="rail-badge num" aria-label={`${String(open)} open trades`}>
               {open}
             </span>
@@ -114,19 +114,19 @@ function Rail() {
       <button
         type="button"
         className="rail-nav rail-theme"
-        aria-label={`Theme, now ${pref}`}
+        aria-label={`Theme, now ${preference}`}
         aria-haspopup="menu"
-        onClick={(e) => {
-          const el = e.currentTarget
-          setThemeMenu((m) => (m ? null : menuAt(el, 260, 140, 72)))
+        onClick={(event) => {
+          const element = event.currentTarget
+          setThemeMenu((menu) => (menu ? null : menuAt(element, 260, 140, 72)))
         }}
       >
-        <Ico name={THEME_ICON[pref]} size={20} />
+        <Ico name={THEME_ICON[preference]} size={20} />
         Theme
       </button>
       {theme && (
         <ThemeMenu
-          at={theme}
+          position={theme}
           onClose={() => {
             setThemeMenu(null)
           }}
@@ -138,43 +138,43 @@ function Rail() {
   )
 }
 
-const THEME_ICON: Record<ThemePref, IconName> = { system: 'screen', light: 'sun', dark: 'moon' }
-const THEMES: { value: ThemePref; label: string }[] = [
+const THEME_ICON: Record<ThemePreference, IconName> = { system: 'screen', light: 'sun', dark: 'moon' }
+const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Same as this device' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ]
 
 /** Theme: same as this device, light or dark. Applies at once, kept in this browser and in Settings. */
-function ThemeMenu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
-  const { themePref, setTheme } = useUi()
+function ThemeMenu({ position, onClose }: { position: MenuAt; onClose: () => void }) {
+  const { themePreference, setTheme } = useUi()
   const settings = useSettings()
-  const qc = useQueryClient()
-  const pick = (value: ThemePref) => {
+  const queryClient = useQueryClient()
+  const pick = (value: ThemePreference) => {
     setTheme(value)
     onClose()
-    const cur = settings.data
-    if (!cur) return
-    const body = { ...cur, display: { ...cur.display, theme: value } }
-    void api<typeof cur>('/api/settings', { method: 'PUT', json: body }).then((out) => {
-      qc.setQueryData(['settings'], out)
+    const current = settings.data
+    if (!current) return
+    const body = { ...current, display: { ...current.display, theme: value } }
+    void api<typeof current>('/api/settings', { method: 'PUT', json: body }).then((out) => {
+      queryClient.setQueryData(['settings'], out)
     })
   }
   return (
-    <Menu at={at} label="Theme" onClose={onClose}>
-      {THEMES.map((t) => (
+    <Menu position={position} label="Theme" onClose={onClose}>
+      {THEMES.map((option) => (
         <button
-          key={t.value}
+          key={option.value}
           type="button"
           role="menuitemradio"
-          aria-checked={themePref === t.value}
+          aria-checked={themePreference === option.value}
           onClick={() => {
-            pick(t.value)
+            pick(option.value)
           }}
         >
-          <Ico name={THEME_ICON[t.value]} />
-          {t.label}
-          {themePref === t.value && (
+          <Ico name={THEME_ICON[option.value]} />
+          {option.label}
+          {themePreference === option.value && (
             <span style={{ marginLeft: 'auto' }}>
               <Ico name="check" />
             </span>
