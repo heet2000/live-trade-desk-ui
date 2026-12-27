@@ -36,7 +36,7 @@ After any code change, use the regression-tests skill before you commit. A commi
 
 - pnpm + Turborepo workspace. App `apps/web` (React, TypeScript, Vite, TanStack Query, React Router); packages
   `packages/ui-kit` (tokens, components), `charts` (Lightweight Charts), `api-client` (OpenAPI types),
-  `live-stream` (WebSockets), `strategy-spec` (generated Zod), `config`. A feature folder never imports another feature.
+  `live-stream` (WebSockets), `config`. A feature folder never imports another feature.
 - Screens: `apps/web/src/features/*` and `apps/web/src/pages/*`; routes in `apps/web/src/app/router.tsx`.
 - Runs on http://localhost:3000 (`make dev` or `make up`); the backend on http://localhost:8000.
 - Commands: `make help`. Types from the backend: `make gen-types` (needs `BACKEND_REPO` in `.env`).

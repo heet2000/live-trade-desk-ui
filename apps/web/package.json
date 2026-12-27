@@ -18,7 +18,6 @@
     "@desk/api-client": "workspace:*",
     "@desk/charts": "workspace:*",
     "@desk/live-stream": "workspace:*",
-    "@desk/strategy-spec": "workspace:*",
     "@desk/ui-kit": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
     "react": "^19.3.1",

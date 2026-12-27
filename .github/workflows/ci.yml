@@ -29,8 +29,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm turbo run lint check-types
-      - name: Generated StrategySpec Zod schema is up to date
-        run: pnpm --filter @desk/strategy-spec gen:check
       - run: pnpm turbo run test:coverage
       - name: Coverage reports name files from the repository root (or diff-cover measures nothing)
         run: node scripts/check-coverage-paths.mjs

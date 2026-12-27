@@ -10,7 +10,6 @@ COPY packages/api-client/package.json packages/api-client/
 COPY packages/charts/package.json packages/charts/
 COPY packages/config/package.json packages/config/
 COPY packages/live-stream/package.json packages/live-stream/
-COPY packages/strategy-spec/package.json packages/strategy-spec/
 COPY packages/ui-kit/package.json packages/ui-kit/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY packages packages
