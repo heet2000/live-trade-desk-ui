@@ -241,7 +241,18 @@ test('a double click on the price scale fits the prices again', async ({ page })
   expect(squeezed).toBeGreaterThan(fitted * 1.3)
   await page.mouse.dblclick(bounds.x + bounds.width - 20, bounds.y + 200)
   await expect.poll(span).toBeCloseTo(fitted, -1)
-  // the same after moving the chart up and down, and after zooming in
+  // a slow double click, as slow as the computer allows
+  await pull(page, [bounds.width - 20, 150], [bounds.width - 20, 300])
+  expect(await span()).toBeGreaterThan(fitted * 1.3)
+  await page.mouse.move(bounds.x + bounds.width - 20, bounds.y + 200)
+  await page.waitForTimeout(600) // apart from the pull
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.waitForTimeout(700)
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+  await expect.poll(span).toBeCloseTo(fitted, -1)
+  // after zooming in
   await tool(page, 'Zoom in')
   await pull(page, [200, 100], [400, 250])
   await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible()

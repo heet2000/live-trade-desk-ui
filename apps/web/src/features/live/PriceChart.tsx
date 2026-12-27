@@ -245,7 +245,15 @@ export default function PriceChart({
       },
     )
     draw.current = control
+    // A double click on the prices fits them again. The library does this too, but only for two clicks within half
+    // a second; the browser's own event follows the speed that is set on the computer.
+    const fitPrices = (event: MouseEvent) => {
+      if (event.clientX - element.getBoundingClientRect().left > chart.timeScale().width())
+        chartParts.candles.priceScale().setAutoScale(true)
+    }
+    element.addEventListener('dblclick', fitPrices)
     return () => {
+      element.removeEventListener('dblclick', fitPrices)
       control.stop()
       draw.current = null
       parts.current = null
@@ -501,7 +509,7 @@ export default function PriceChart({
       </div>
       {until !== null && (
         <p className="note">
-          Candles up to {formats(timeframe, timeZone).full(until)}. Log in to FYERS in Settings to get the
+          Candles up to {formats(timeframe, timeZone).full(until)}. Log in to your broker in Settings to get
           newer ones.
         </p>
       )}
