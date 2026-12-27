@@ -13,7 +13,6 @@ import {
   priceRange,
   qty,
   rMultiple,
-  signed,
   SORT_LABEL,
   sortRows,
   tone,
@@ -25,6 +24,7 @@ import {
   type SortOrder,
 } from './model'
 import type { Edit } from './edit'
+import { PriceFact } from './LivePrice'
 import { ClosedToday, Empty, Fact, Head } from './parts'
 
 export const Side = ({ t }: { t: Pick<LiveTrade, 'side'> }) => (
@@ -38,8 +38,6 @@ interface Props {
   inst: LiveInstrument
   stale: boolean
   tz: string
-  /** Bumped by every live frame: alternates the flash animation so each change replays it. */
-  tick: number
   filter: string | null
   sort: SortOrder
   selected: string | null
@@ -50,6 +48,12 @@ interface Props {
   progress: { sent: number; done: number } | null
   fresh: Set<string>
   banner: ReactNode
+  /** No strategy trades this instrument. */
+  chartOnly: boolean
+  /** The live chart. */
+  chart: ReactNode
+  /** The live ticks. */
+  tape: ReactNode
   side: ReactNode
   onFilter: (g: string | null) => void
   onSort: () => void
@@ -65,9 +69,13 @@ interface Props {
 export function InstrumentView(p: Props) {
   const { inst, stale } = p
   // P&L of each trade in the previous snapshot: a change since then flashes the cell once.
-  const [seen, setSeen] = useState({ inst, before: new Map<string, number>() })
+  const [seen, setSeen] = useState({ inst, before: new Map<string, number>(), n: 0 })
   if (seen.inst !== inst)
-    setSeen({ inst, before: new Map(seen.inst.trades.map((t) => [t.tradeKey, pnl(seen.inst, t)])) })
+    setSeen({
+      inst,
+      before: new Map(seen.inst.trades.map((t) => [t.tradeKey, pnl(seen.inst, t)])),
+      n: seen.n + 1,
+    })
   const prev = seen.before
   const n = inst.trades.length
   const v = total(inst)
@@ -77,22 +85,31 @@ export function InstrumentView(p: Props) {
     return (
       <>
         <Head label="Open P&L, no trades" value={0} stale={stale}>
-          <Fact label={inst.description} value={price(inst.last, inst.priceDecimals)} />
+          <PriceFact inst={inst} />
           <Fact label="Booked today" value={inr(inst.bookedToday)} cls={tone(inst.bookedToday)} />
         </Head>
         {p.banner}
-        <Empty title={`No open trades in ${inst.name}`}>
-          <p>
-            {inst.closedToday.length ? `You booked ${inr(inst.bookedToday)} here today. ` : ''}This tab fills
-            again when a strategy opens a trade. Hide it if you are done.
-          </p>
-          <span style={{ display: 'flex', gap: 12 }}>
-            <button type="button" className="btn2" onClick={p.onHide}>
-              Hide tab
-            </button>
-          </span>
-        </Empty>
-        {inst.closedToday.length > 0 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+        <div className="lv-body">
+          <div className="lv-scr">
+            {p.chart}
+            <Empty title={`No open trades in ${inst.name}`} slim>
+              <p>
+                {inst.closedToday.length ? `You booked ${inr(inst.bookedToday)} here today. ` : ''}
+                {p.chartOnly
+                  ? 'No strategy trades it: this tab is for its live chart.'
+                  : 'This tab fills again when a strategy opens a trade.'}{' '}
+                Hide it if you are done.
+              </p>
+              <span style={{ display: 'flex', gap: 12 }}>
+                <button type="button" className="btn2" onClick={p.onHide}>
+                  Hide tab
+                </button>
+              </span>
+            </Empty>
+            {p.tape}
+            {inst.closedToday.length > 0 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+          </div>
+        </div>
       </>
     )
   }
@@ -115,7 +132,7 @@ export function InstrumentView(p: Props) {
   const sold = rows.reduce((a, t) => a + (t.side === 'sell' ? t.qty : 0), 0)
   const net = bought - sold
   const shown = total(inst, rows)
-  const flashKey = p.tick % 2
+  const flashKey = seen.n % 2 // another class name replays the animation
 
   const dragStart = (e: ReactPointerEvent<HTMLElement>, t: LiveTrade) => {
     e.preventDefault()
@@ -160,15 +177,7 @@ export function InstrumentView(p: Props) {
           )
         }
       >
-        <Fact
-          label={inst.description}
-          value={price(inst.last, inst.priceDecimals)}
-          extra={
-            <i className={`m ${inst.changeToday < 0 ? 'neg' : 'pos'}`}>
-              {signed(inst.changeToday, inst.priceDecimals)} today
-            </i>
-          }
-        />
+        <PriceFact inst={inst} />
         <Fact label="Booked today" value={inr(inst.bookedToday)} cls={tone(inst.bookedToday)} />
         <Fact label="If every stop hits" value={inr(risk)} cls={tone(risk)} />
       </Head>
@@ -186,6 +195,7 @@ export function InstrumentView(p: Props) {
       {p.banner}
       <div className="lv-body">
         <div className="lv-scr">
+          {p.chart}
           <div className="lv-fl" role="toolbar" aria-label="Filter by strategy">
             <button
               type="button"
@@ -400,6 +410,7 @@ export function InstrumentView(p: Props) {
             </div>
             <span className={`m e ${stale ? 'mut' : tone(shown)}`}>{inr(shown)}</span>
           </div>
+          {p.tape}
           {n < 8 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
         </div>
         {p.side}

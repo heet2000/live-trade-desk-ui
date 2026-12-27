@@ -100,9 +100,18 @@ export function ClosedToday({ rows, tz }: { rows: ClosedRow[]; tz: string }) {
   )
 }
 
-export function Empty({ title, children }: { title: string; children: ReactNode }) {
+/** `slim`: a line or two under the chart, not the whole page. */
+export function Empty({
+  title,
+  slim = false,
+  children,
+}: {
+  title: string
+  slim?: boolean
+  children: ReactNode
+}) {
   return (
-    <div className="lv-nil">
+    <div className={`lv-nil${slim ? ' slim' : ''}`}>
       <h2>{title}</h2>
       {children}
     </div>

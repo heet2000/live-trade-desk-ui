@@ -1,4 +1,4 @@
-import type { LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
+import type { LiveInstrument, LiveSnapshot, LiveTick, LiveTrade } from '@desk/live-stream'
 
 /** Test data for Live Trades (shapes of the backend's GET /api/v1/live). Only tests import this. */
 
@@ -53,6 +53,22 @@ export function snapshot(
     feed: { status: 'live', lastTickAt: '2026-12-24T05:00:00Z' },
     strategiesRunning: 1,
     instruments,
+    ...over,
+  }
+}
+
+/** A tick `id` ms after 24 Dec 2026, 05:00 UTC (when the snapshot above was made). */
+export function tick(id: number, price: number, over: Partial<LiveTick> = {}): LiveTick {
+  const at = Date.parse('2026-12-24T05:00:00Z') + id
+  return {
+    id: at,
+    at,
+    time: Math.floor(at / 1000),
+    price,
+    qty: 1,
+    volume: 5000,
+    bid: price - 1,
+    ask: price + 1,
     ...over,
   }
 }

@@ -1,0 +1,275 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ticksChannel, useDesk, type LiveTick } from '@desk/live-stream'
+import { FakeChart } from '../../test/fakeChart'
+import { instrument, snapshot } from '../../test/liveData'
+import { mockApi, renderPage, reply } from '../../test/utils'
+import type { ChartInstrument } from './chartApi'
+import { savedView, useChartView } from './chartView'
+import { LivePage } from './LivePage'
+import { EMPTY_TABS, useTabs } from './tabs'
+
+const NIFTY = 'NSE-NIFTY50-INDEX'
+const T0 = Date.parse('2026-12-24T04:00:00Z') / 1000 // 9:30 in India
+const listed = (over: Partial<ChartInstrument>): ChartInstrument => ({
+  instrumentId: 'MCX-GOLDPETAL',
+  name: 'Gold Petal',
+  description: 'MCX',
+  exchange: 'MCX',
+  priceDecimals: 0,
+  lastDay: '2026-12-24',
+  last: 9805,
+  prevClose: 9800,
+  ...over,
+})
+const charts = [
+  listed({}),
+  listed({
+    instrumentId: NIFTY,
+    name: 'Nifty 50',
+    exchange: 'NSE',
+    priceDecimals: 2,
+    last: 24100.5,
+    prevClose: 24000,
+  }),
+]
+const candles = (url: string, over = {}) => {
+  const q = new URL(url, 'http://x').searchParams
+  const before = q.get('before')
+  const start = before ? Number(before) - 120 : T0
+  return {
+    instrumentId: 'x',
+    timeframe: q.get('timeframe'),
+    candles: [0, 60].map((s) => [start + s, 100, 110, 90, 105, 7]),
+    more: !before,
+    sessionOpen: 555,
+    current: true,
+    ...over,
+  }
+}
+const routes = (over: Record<string, unknown> = {}) => ({
+  'GET /api/v1/live': snapshot([instrument({ trades: [] })]),
+  'GET /api/v1/charts': charts,
+  'GET /api/v1/charts/MCX-GOLDPETAL/candles': (url: string) => candles(url),
+  [`GET /api/v1/charts/${NIFTY}/candles`]: (url: string) => candles(url),
+  ...over,
+})
+const send = (id: string, ...ticks: Partial<LiveTick>[]) => {
+  const all = ticks.map((t) => ({ at: Date.now(), qty: 1, volume: 1, bid: null, ask: null, ...t }))
+  act(() => {
+    useDesk
+      .getState()
+      .applyFrames([{ ch: ticksChannel(id), type: 'delta', data: { instrumentId: id, ticks: all } }])
+  })
+}
+const drawn = (kind = 'candles') => FakeChart.last?.series[kind]?.data ?? []
+const ready = (name: string) => screen.findByRole('img', { name })
+
+beforeEach(() => {
+  localStorage.clear()
+  FakeChart.last = null
+  useDesk.getState().reset()
+  useTabs.setState({ ...EMPTY_TABS })
+  useChartView.setState({ timeframe: '1m', style: 'candles' })
+})
+
+describe('the live chart', () => {
+  it('shows candles without an open trade, and every tick moves them', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 120 }, { id: 2, time: T0 + 125, price: 118 })
+    expect(drawn()).toMatchObject([
+      { time: T0 },
+      { time: T0 + 60, high: 120, close: 120 },
+      { time: T0 + 120, open: 118, close: 118 },
+    ])
+    expect(drawn('line').at(-1)).toMatchObject({ value: 118 })
+    expect(drawn('volume').at(-1)).toMatchObject({ value: 1 })
+  })
+
+  it('Nifty has its own tab and its own live chart', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    await userEvent.click(screen.getByRole('button', { name: 'Open a tab' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Nifty 50/ }))
+    await ready('Nifty 50, 1m candles')
+    expect(screen.getByRole('tab', { name: 'Nifty 50, 24,100.50' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    expect(screen.getByText(/No strategy trades it/)).toBeInTheDocument()
+    // the next day: the change counts from the last close; an index has no volume
+    send(NIFTY, { id: 1, time: T0 + 86_400, price: 24150.5, qty: 0, volume: null })
+    expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
+    expect(screen.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeInTheDocument()
+    expect(screen.getByText('24,150.50', { selector: '.lv-px' }).parentElement).toHaveTextContent(
+      '+50.00 today',
+    )
+    const tape = screen.getByRole('region', { name: 'Live ticks' })
+    expect(within(tape).getAllByRole('listitem')).toHaveLength(1)
+    expect(tape).not.toHaveTextContent('Traded today')
+    // gold's ticks are not Nifty's
+    send('MCX-GOLDPETAL', { id: 9, time: T0 + 90_000, price: 9900 })
+    expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
+  })
+
+  it('every time frame is a button; the old candles stay until the new ones are here, then fade', async () => {
+    let answer: (() => void) | undefined
+    const slow = (url: string) =>
+      url.includes('timeframe=1h')
+        ? new Promise((r) => {
+            answer = () => {
+              r(candles(url))
+            }
+          })
+        : candles(url)
+    const real = routes()
+    mockApi(real)
+    const plain = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+      url.includes('candles') ? Response.json(await slow(url)) : plain(url, init),
+    )
+    renderPage(<LivePage />)
+    const group = await screen.findByRole('group', { name: 'Time frame' })
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo']])
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    await userEvent.click(within(group).getByRole('button', { name: '1h' }))
+    expect(within(group).getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
+    expect(drawn()).toHaveLength(2)
+    expect(FakeChart.last?.screenshots).toBe(0)
+    await waitFor(() => {
+      expect(answer).toBeDefined()
+    })
+    act(() => answer?.())
+    await waitFor(() => {
+      expect(FakeChart.last?.screenshots).toBe(1)
+    })
+    expect(document.querySelectorAll('.lv-fade')).toHaveLength(1)
+    expect(savedView()).toEqual({ timeframe: '1h', style: 'candles' }) // for the next visit
+  })
+
+  it('candles first, a line when chosen', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    const shown = () => ['candles', 'line'].filter((k) => FakeChart.last?.series[k]?.options.visible)
+    expect(shown()).toEqual(['candles'])
+    await userEvent.click(screen.getByRole('button', { name: 'Line' }))
+    expect(shown()).toEqual(['line'])
+    expect(savedView().style).toBe('line')
+  })
+
+  it('scrolling back loads older candles and keeps the place', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    const chart = FakeChart.last
+    if (chart) chart.range = { from: 3, to: 50 }
+    act(() => chart?.scroll({ from: 3, to: 50 }))
+    await waitFor(() => {
+      expect(drawn().map((b) => b.time)).toEqual([T0 - 120, T0 - 60, T0, T0 + 60])
+    })
+    expect(chart?.range).toEqual({ from: 5, to: 52 })
+  })
+
+  it('the legend follows the crosshair', async () => {
+    mockApi(routes())
+    const { container } = renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    const legend = () => container.querySelector('.ohlc')
+    await waitFor(() => {
+      expect(legend()).toHaveTextContent('O 100 H 110 L 90 C 105 +5')
+    })
+    send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 95 })
+    expect(legend()).toHaveTextContent('C 95 −5')
+    act(() => FakeChart.last?.crosshair({ time: T0 }))
+    expect(legend()).toHaveTextContent('C 105 +5')
+    act(() => FakeChart.last?.crosshair({}))
+    expect(legend()).toHaveTextContent('C 95 −5')
+  })
+
+  it('market closed and not logged in: past candles, and until when they are', async () => {
+    mockApi(
+      routes({
+        'GET /api/v1/live': snapshot([]),
+        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (u: string) => candles(u, { current: false }),
+      }),
+    )
+    renderPage(<LivePage />)
+    expect(
+      await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01. Log in to FYERS/),
+    ).toBeInTheDocument()
+    expect(drawn()).toHaveLength(2)
+    // ticks alone do not make up for the candles that are missing
+    send('MCX-GOLDPETAL', { id: 1, time: T0 + 90_000, price: 120 })
+    await userEvent.click(screen.getByRole('button', { name: '2m' }))
+    await ready('Gold Petal, 2m candles')
+    expect(await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01/)).toBeInTheDocument()
+  })
+
+  it('says when the candles cannot be loaded, and loads them again', async () => {
+    let down = true
+    mockApi(
+      routes({
+        'GET /api/v1/charts/MCX-GOLDPETAL/candles': (u: string) =>
+          down ? reply(500, { detail: 'broken' }) : candles(u),
+      }),
+    )
+    renderPage(<LivePage />)
+    expect(await screen.findByText(/Could not load the chart/)).toBeInTheDocument()
+    down = false
+    await userEvent.click(screen.getByRole('button', { name: 'Load again' }))
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    expect(screen.queryByText(/Could not load the chart/)).toBeNull()
+  })
+
+  it('asks the backend again while ticks come, not while the market is quiet', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const calls = mockApi(routes())
+      renderPage(<LivePage />)
+      await vi.waitFor(() => {
+        expect(calls.filter((c) => c.url.includes('/candles'))).toHaveLength(12) // each time frame once
+      })
+      const minute = () => {
+        act(() => {
+          vi.advanceTimersByTime(60_000)
+        })
+        return calls.filter((c) => c.url.includes('/candles')).length
+      }
+      expect(minute()).toBe(12)
+      send('MCX-GOLDPETAL', { id: 1, time: T0 + 70, price: 95 })
+      expect(minute()).toBe(13)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('savedView', () => {
+  it('falls back to 5 minute candles', () => {
+    expect(savedView()).toEqual({ timeframe: '5m', style: 'candles' })
+    localStorage.setItem('desk.live.chart', '{"timeframe":"7m","style":"line"}')
+    expect(savedView()).toEqual({ timeframe: '5m', style: 'line' })
+    localStorage.setItem('desk.live.chart', '{broken')
+    expect(savedView()).toEqual({ timeframe: '5m', style: 'candles' })
+  })
+})

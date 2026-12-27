@@ -20,17 +20,20 @@ export const EMPTY_TABS: TabsState = { tabs: [], hidden: [], active: ALL }
  * - An instrument whose first trade just opened (no open trade in `before`) gets a tab at the right end,
  *   also when it was hidden; it is returned in `opened` so the page can tint it and say so.
  * - On the very first snapshot (`before` null) every instrument with open trades gets a tab, unless hidden.
- * - Tabs never disappear by themselves, even with no trade left; unknown ids are dropped.
+ * - Tabs never disappear by themselves, even with no trade left; unknown ids are dropped. `charts`: the
+ *   instruments that only have a chart; null: not known yet, so nothing is dropped.
  * - The active tab does not change.
  */
 export function reconcile(
   s: TabsState,
   instruments: LiveInstrument[],
   before: Map<string, number> | null,
+  charts: string[] | null = [],
 ): { state: TabsState; opened: string[] } {
-  const known = new Set(instruments.map((i) => i.instrumentId))
-  let tabs = s.tabs.filter((k) => known.has(k))
-  let hidden = s.hidden.filter((k) => known.has(k))
+  const ids = new Set([...instruments.map((i) => i.instrumentId), ...(charts ?? [])])
+  const known = (k: string) => charts === null || ids.has(k)
+  let tabs = s.tabs.filter(known)
+  let hidden = s.hidden.filter(known)
   const opened: string[] = []
   for (const i of instruments) {
     const k = i.instrumentId
@@ -44,7 +47,7 @@ export function reconcile(
       }
     } else if (!tabs.includes(k) && !hidden.includes(k)) tabs = [...tabs, k]
   }
-  const active = s.active === ALL || known.has(s.active) ? s.active : ALL
+  const active = s.active === ALL || known(s.active) ? s.active : ALL
   const same =
     active === s.active &&
     tabs.length === s.tabs.length &&

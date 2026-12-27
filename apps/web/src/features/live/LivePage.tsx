@@ -2,19 +2,23 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { useNavigate } from 'react-router'
 
 import { errorMessage } from '@desk/api-client'
-import { LIVE_CHANNEL, useDesk } from '@desk/live-stream'
+import { LIVE_CHANNEL, ticksChannel, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 import { useUi } from '../../lib/ui'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
 import { AllView } from './AllView'
+import { Chart } from './Chart'
+import { asInstrument, HOME_INSTRUMENT, useChartInstruments } from './chartApi'
 import { CloseAllDialog, CloseTradeDialog } from './Dialogs'
 import { diff, openCounts } from './events'
 import { checkEdit, editFor, type Edit } from './edit'
 import { InstrumentView } from './InstrumentView'
+import { LiveTape } from './LivePrice'
 import { closeInstrument, closeTrade, notBuilt, setLevels, useLiveSnapshot } from './live'
 import { Menu } from './Menu'
 import { menuAt, type MenuAt } from './menuPlace'
 import {
+  atTicks,
   canStopToEntry,
   EXIT_WORD,
   inr,
@@ -99,6 +103,12 @@ function LiveBody() {
   return <Desk snap={snap} liveAt={liveAt} heardAt={heardAt} status={status} />
 }
 
+/** The ticks of one instrument, while its tab is there. */
+function TickChannel({ instrumentId }: { instrumentId: string }) {
+  useChannels([ticksChannel(instrumentId)])
+  return null
+}
+
 function useNow(ms: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -144,7 +154,25 @@ function Desk({
   const [freshRows, setFreshRows] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
 
-  const byId = useMemo(() => new Map(snap.instruments.map((i) => [i.instrumentId, i])), [snap])
+  // what is on screen: the snapshot at the price of the newest tick
+  const ticks = useDesk((s) => s.ticks)
+  const shown = useMemo(() => atTicks(snap, ticks), [snap, ticks])
+  // and every other instrument that has a chart
+  const charts = useChartInstruments()
+  const byId = useMemo(
+    () =>
+      new Map([
+        ...(charts.data ?? []).map((c) => [c.instrumentId, asInstrument(c, ticks[c.instrumentId])] as const),
+        ...shown.instruments.map((i) => [i.instrumentId, i] as const),
+      ]),
+    [shown, charts.data, ticks],
+  )
+  // the one in the page without a trade: the engine's, also while the engine has no price yet
+  const home = shown.instruments[0] ?? byId.get(HOME_INSTRUMENT)
+  const chartIds = useRef<string[] | null>(null)
+  useEffect(() => {
+    chartIds.current = charts.data?.map((c) => c.instrumentId) ?? null // not known: no tab goes
+  }, [charts.data])
   const stale = pricesStopped(snap.feed, status, heardAt, now)
   const staleSince = snap.feed.lastTickAt ? stoppedAt(snap.feed.lastTickAt, tz, new Date(now)) : null
 
@@ -159,7 +187,12 @@ function Desk({
   useEffect(() => {
     const prev = prevSnap.current
     prevSnap.current = snap
-    const r = reconcile(useTabs.getState(), snap.instruments, prev ? openCounts(prev) : null)
+    const r = reconcile(
+      useTabs.getState(),
+      snap.instruments,
+      prev ? openCounts(prev) : null,
+      chartIds.current,
+    )
     if (r.state !== useTabs.getState()) set(() => r.state)
     if (r.opened.length) {
       setFreshTabs((s) => new Set([...s, ...r.opened]))
@@ -410,7 +443,14 @@ function Desk({
   ) : null
 
   const sel = inst && selected ? (inst.trades.find((t) => t.tradeKey === selected) ?? null) : null
-  const allTotal = snap.instruments.reduce((a, i) => a + total(i), 0)
+  const tapeOf = (i: LiveInstrument | undefined) =>
+    i ? <LiveTape inst={i} ticks={ticks[i.instrumentId]} tz={tz} now={now} /> : null
+  const watched = new Set([
+    ...(home ? [home.instrumentId] : []),
+    ...tabs,
+    ...shown.instruments.map((i) => i.instrumentId),
+  ])
+  const allTotal = shown.instruments.reduce((a, i) => a + total(i), 0)
   const hiddenWithTrades = hidden.filter((k) => (byId.get(k)?.trades.length ?? 0) > 0).length
   const dlgInst = dialog ? byId.get(dialog.instrumentId) : undefined
   const dlgTrade =
@@ -418,6 +458,9 @@ function Desk({
 
   return (
     <div className={`lv${stale ? ' stale' : ''}`}>
+      {[...watched].map((k) => (
+        <TickChannel key={k} instrumentId={k} />
+      ))}
       <TabStrip
         byId={byId}
         tabs={tabs}
@@ -446,12 +489,14 @@ function Desk({
       />
       {active === ALL || !inst ? (
         <AllView
-          snap={snap}
+          snap={shown}
           order={tabs}
           hidden={new Set(hidden)}
           stale={stale}
           tz={tz}
           banner={banner}
+          chart={home ? <Chart inst={home} tz={tz} /> : null}
+          tape={tapeOf(shown.instruments.length > 1 ? undefined : home)}
           onShow={select}
           onStrategies={() => void navigate('/strategies')}
         />
@@ -460,7 +505,6 @@ function Desk({
           inst={inst}
           stale={stale}
           tz={tz}
-          tick={liveAt}
           filter={filter}
           sort={sort}
           selected={selected}
@@ -469,6 +513,12 @@ function Desk({
           progress={progressView}
           fresh={freshRows}
           banner={banner}
+          chartOnly={
+            inst.instrumentId !== HOME_INSTRUMENT &&
+            !shown.instruments.some((i) => i.instrumentId === inst.instrumentId)
+          }
+          chart={<Chart inst={inst} tz={tz} />}
+          tape={tapeOf(inst)}
           onFilter={setFilter}
           onSort={() => {
             setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length] ?? 'oldest')
@@ -715,7 +765,7 @@ function Desk({
             const hid = hidden
               .map((k) => byId.get(k))
               .filter((i): i is LiveInstrument => !!i && i.trades.length > 0 && match(i))
-            const idle = snap.instruments.filter(
+            const idle = [...byId.values()].filter(
               (i) => !tabs.includes(i.instrumentId) && !i.trades.length && match(i),
             )
             const item = (i: LiveInstrument) => (
