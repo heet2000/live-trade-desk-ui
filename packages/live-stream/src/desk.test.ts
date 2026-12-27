@@ -41,6 +41,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// eslint-disable-next-line id-length -- the backend's name for this key
+const pong = (pingedAt: number, at: number) => ({ type: 'pong', t: pingedAt, at })
+
 const tick = (id: number, over: Partial<LiveTick> = {}): LiveTick => ({
   id,
   at: id,
@@ -206,7 +209,7 @@ describe('desk stream', () => {
     socket.push({ type: 'hb', at: 11_000 })
     expect(useDesk.getState().heardAt).toBe(11_000)
     vi.setSystemTime(21_000)
-    socket.push({ type: 'pong', time: 20_990, at: 21_000 })
+    socket.push(pong(20_990, 21_000))
     expect(useDesk.getState().heardAt).toBe(21_000)
     vi.advanceTimersByTime(10_000)
     expect(socket.sent.filter((message) => (message as { op: string }).op === 'ping')).toHaveLength(2)
@@ -237,6 +240,65 @@ describe('desk stream', () => {
     third?.drop()
     vi.advanceTimersByTime(20_000)
     expect(FakeSocket.last).toBe(third) // closed on purpose: no new connection
+  })
+
+  it('connects again on request with one socket, although the old one reports its close later', () => {
+    vi.useFakeTimers()
+    const { desk, socket } = stream()
+    desk.subscribe([LIVE_CHANNEL])
+    socket.open()
+    desk.close()
+    desk.connect()
+    const second = FakeSocket.last
+    expect(second).not.toBe(socket)
+    second?.open()
+    socket.drop() // the browser tells about the close only now
+    expect(useDesk.getState().status).toBe('live')
+    socket.push(frame(1, 'snapshot')) // a late frame of the old socket
+    expect(useDesk.getState().live).toBeNull()
+    vi.advanceTimersByTime(20_000)
+    expect(FakeSocket.last).toBe(second)
+    expect(second?.sent.filter((message) => (message as { op: string }).op === 'ping')).toHaveLength(3)
+    desk.close()
+  })
+
+  it('a request to connect replaces the wait for the next try', () => {
+    vi.useFakeTimers()
+    const { desk, socket } = stream()
+    socket.open()
+    socket.drop() // a new try is planned in 500 ms
+    desk.close()
+    desk.connect()
+    const second = FakeSocket.last
+    second?.open()
+    vi.advanceTimersByTime(20_000)
+    expect(FakeSocket.last).toBe(second)
+    desk.close()
+  })
+
+  it('never leaves an open socket behind when connect is called twice', () => {
+    const { desk, socket } = stream()
+    socket.open()
+    desk.connect()
+    expect(FakeSocket.last).not.toBe(socket)
+    expect(socket.readyState).toBe(3)
+    desk.close()
+  })
+
+  it('measures latency with the clock of the server, from the names the server uses', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(100_000)
+    const { desk, socket } = stream()
+    socket.open()
+    desk.subscribe([LIVE_CHANNEL])
+    // eslint-disable-next-line id-length -- the backend's name for this key
+    expect(socket.sent[0]).toEqual({ op: 'ping', t: 100_000 })
+    vi.setSystemTime(100_040) // 40 ms there and back; the server's clock is 5 s ahead
+    socket.push(pong(100_000, 105_020))
+    for (let index = 1; index <= 20; index++)
+      socket.push({ ...frame(index, index === 1 ? 'snapshot' : 'delta'), at: 105_010 })
+    expect(useDesk.getState().stats).toMatchObject({ latencyMs: 30, latencyPercentile95: 30 })
+    desk.close()
   })
 
   it('reports frame latency every 20 frames', () => {

@@ -212,6 +212,9 @@ history the answer is `{"points": []}`: the chart then shows only the level line
 On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`, `resync`, `ping`; frames
 `{ch, seq, type, at, data}`; msgpack by default, JSON with `?codec=json`).
 
+The client sends `{"op": "ping", "t": <its time in ms>}` every 10 s. The answer is
+`{"type": "pong", "t": <the same number>, "at": <server time in ms>}`; the client works out the latency from it.
+
 ### 4.1 `live:summary`
 
 - On subscribe: a `snapshot` frame with the whole `LiveSnapshot` (same as `GET /api/v1/live`).

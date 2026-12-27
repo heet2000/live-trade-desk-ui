@@ -35,9 +35,20 @@ describe('API errors', () => {
     expect(new ApiError(500, { other: 1 }).message).toBe('Request failed (500)')
   })
 
-  it('lists FastAPI validation errors by field', () => {
-    const error = new ApiError(422, [{ location: ['body', 'qty'], message: 'must be greater than 0' }])
-    expect(errorMessage(error)).toBe('qty: must be greater than 0')
+  it('lists FastAPI validation errors by field', async () => {
+    // the text that the backend sends, as it is
+    const body =
+      '{"detail":[{"type":"missing","loc":["body","email"],"msg":"Field required","input":{}},' +
+      '{"type":"missing","loc":["body","password"],"msg":"Field required","input":{}},' +
+      '{"type":"value_error","msg":"No field"}]}'
+    answer(422, JSON.parse(body))
+    const error = await api('/api/auth/login').catch((error: unknown) => error)
+    expect(errorMessage(error)).toBe('email: Field required; password: Field required; No field')
+  })
+
+  it('never gives an empty message for a list it does not know', () => {
+    expect(errorMessage(new ApiError(422, [{ other: 1 }]))).toBe('Request failed (422)')
+    expect(errorMessage(new ApiError(422, []))).toBe('Request failed (422)')
   })
 })
 

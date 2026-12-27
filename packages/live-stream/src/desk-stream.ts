@@ -30,11 +30,12 @@ export interface DeskStreamOptions {
  * - Frames are decoded in a Web Worker and applied to the `useDesk` store once per animation frame.
  * - Each channel's `seq` must go up by one; after a gap the client asks for that channel's snapshot.
  * - Reconnects with backoff and subscribes again to everything the screen still needs.
+ * - Has one socket at most. A socket reports its close late, so events of an older one are ignored.
  */
 export class DeskStream {
   private socket: WebSocket | null = null
   private worker: Worker | null = null
-  private closed = true
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
   private retry = 0
   private readonly refs = new Map<string, number>()
   private readonly seq = new Map<string, number>()
@@ -58,7 +59,7 @@ export class DeskStream {
   }
 
   connect(): void {
-    this.closed = false
+    this.dropSocket()
     if (this.options.worker && !this.worker) {
       this.worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
       this.worker.onmessage = (event: MessageEvent<Decoded>) => {
@@ -73,6 +74,7 @@ export class DeskStream {
     this.socket = socket
     useDesk.getState().setStatus(this.retry ? 'reconnecting' : 'connecting')
     socket.onopen = () => {
+      if (this.socket !== socket) return
       this.retry = 0
       useDesk.getState().heard()
       this.seq.clear()
@@ -86,25 +88,32 @@ export class DeskStream {
       }, 10_000)
     }
     socket.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
+      if (this.socket !== socket) return
       if (this.worker) this.worker.postMessage(event.data, typeof event.data === 'string' ? [] : [event.data])
       else this.onDecoded(decodeInline(event.data))
     }
     socket.onclose = () => {
+      if (this.socket !== socket) return
       clearInterval(this.pingTimer)
-      if (this.closed) return
       useDesk.getState().setStatus('reconnecting')
       const delay = Math.min(10_000, 500 * 2 ** this.retry++)
-      setTimeout(() => {
-        if (!this.closed) this.connect()
+      this.retryTimer = setTimeout(() => {
+        this.connect()
       }, delay)
     }
   }
 
-  close(): void {
-    this.closed = true
+  /** Let go of the socket, its pings and a planned new try. */
+  private dropSocket(): void {
+    clearTimeout(this.retryTimer)
     clearInterval(this.pingTimer)
-    this.socket?.close()
+    const socket = this.socket
     this.socket = null
+    socket?.close()
+  }
+
+  close(): void {
+    this.dropSocket()
     this.worker?.terminate()
     this.worker = null
     useDesk.getState().setStatus('offline')
@@ -154,7 +163,8 @@ export class DeskStream {
   }
 
   private ping(): void {
-    this.send({ op: 'ping', time: Date.now() })
+    // eslint-disable-next-line id-length -- the backend's name for this key
+    this.send({ op: 'ping', t: Date.now() })
   }
 
   private resync(ch: string): void {
@@ -220,8 +230,8 @@ export class DeskStream {
         break
       }
       case 'pong': {
-        const roundTrip = now - message.time
-        this.offsetMs = message.at - (message.time + roundTrip / 2)
+        const roundTrip = now - message.t
+        this.offsetMs = message.at - (message.t + roundTrip / 2)
         break
       }
       case 'hb':
