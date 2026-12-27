@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  stoppedAt,
   axisStep,
   canStopToEntry,
   clampQty,
@@ -123,6 +124,22 @@ describe('words and numbers', () => {
     const now = new Date('2026-12-24T10:00:00Z')
     expect(when('2026-12-24T04:12:00Z', 'Asia/Kolkata', now)).toBe('Today, 09:42')
     expect(when('2026-12-22T05:00:00Z', 'UTC', now)).toBe('22 Dec, 05:00')
+  })
+  it('a replayed trade from another year shows its year, so it does not look recent', () => {
+    const now = new Date('2027-01-05T10:00:00Z')
+    expect(when('2026-12-09T14:00:00Z', 'UTC', now)).toBe('9 Dec 2026, 14:00')
+    expect(when('2027-01-02T14:00:00Z', 'UTC', now)).toBe('2 Jan, 14:00')
+    // the year is the one in the chosen zone: 31 Dec 20:00 in New York is already 1 Jan in India
+    const newYear = new Date('2027-01-01T02:00:00Z')
+    expect(when('2027-01-01T00:30:00Z', 'Asia/Kolkata', newYear)).toBe('Today, 06:00')
+    expect(when('2026-12-31T12:00:00Z', 'America/New_York', newYear)).toBe('Today, 07:00')
+    expect(when('2026-12-30T12:00:00Z', 'Asia/Kolkata', newYear)).toBe('30 Dec 2026, 17:30')
+  })
+  it('"prices stopped at": the time alone today, with the date (and year) before today', () => {
+    const now = new Date('2027-01-05T10:00:00Z')
+    expect(stoppedAt('2027-01-05T09:58:07Z', 'UTC', now)).toBe('09:58:07')
+    expect(stoppedAt('2027-01-04T09:58:07Z', 'UTC', now)).toBe('4 Jan, 09:58')
+    expect(stoppedAt('2026-12-09T14:00:00Z', 'UTC', now)).toBe('9 Dec 2026, 14:00')
   })
   it('history lines', () => {
     const inst = instrument()

@@ -20,6 +20,7 @@ import {
   inr,
   price,
   pricesStopped,
+  stoppedAt,
   qty,
   tone,
   total,
@@ -69,8 +70,8 @@ function LiveBody() {
         <div className="lv">
           <Empty title="Live Trades is not available yet">
             <p>
-              The backend does not serve the Live Trades API yet (GET /api/v1/live). Every other page works.
-              The contract for it is in docs/api/backend-contract.pdf.
+              This backend version has no Live Trades API. Update and restart the backend. Every other page
+              works.
             </p>
           </Empty>
         </div>
@@ -145,9 +146,7 @@ function Desk({
 
   const byId = useMemo(() => new Map(snap.instruments.map((i) => [i.instrumentId, i])), [snap])
   const stale = pricesStopped(snap.feed, status, heardAt, now)
-  const staleSince = snap.feed.lastTickAt
-    ? new Date(snap.feed.lastTickAt).toLocaleTimeString('en-GB', { timeZone: tz, hourCycle: 'h23' })
-    : null
+  const staleSince = snap.feed.lastTickAt ? stoppedAt(snap.feed.lastTickAt, tz, new Date(now)) : null
 
   // Trades this page asked to close: read by the snapshot effect, which must not re-run when it changes.
   const closingRef = useRef(closing)
@@ -321,7 +320,7 @@ function Desk({
       icon: 'warn',
       tone: 'neg',
       text: notBuilt(err)
-        ? `${what} is not available yet: the backend has no API for it.`
+        ? `${what} is not available yet. This backend version has no Live Trades API. Update and restart the backend.`
         : `${what} failed. ${errorMessage(err)}`,
       ms: 0,
     })

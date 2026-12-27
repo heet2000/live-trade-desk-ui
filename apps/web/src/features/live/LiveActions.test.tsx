@@ -306,7 +306,9 @@ describe('Live page: closing', () => {
     await openGold(user)
     await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' }))
-    await toastText('Close is not available yet: the backend has no API for it.')
+    await toastText(
+      'Close is not available yet. This backend version has no Live Trades API. Update and restart the backend.',
+    )
   })
 
   it("a coded 404 is the backend's answer, not a missing API: its message is shown", async () => {

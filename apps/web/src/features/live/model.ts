@@ -115,7 +115,8 @@ export const EXIT_WORD: Record<string, string> = {
   other: 'Closed',
 }
 
-/** "Today, 09:42" or "24 Dec, 10:30" in the chosen time zone. */
+/** "Today, 09:42", "24 Dec, 10:30", or "9 Dec 2026, 14:00" when not this year (a replay can be old), in the
+ * chosen time zone. */
 export function when(iso: string, tz: string, now = new Date()): string {
   const d = new Date(iso)
   const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
@@ -126,8 +127,22 @@ export function when(iso: string, tz: string, now = new Date()): string {
     hourCycle: 'h23',
   })
   if (day(d) === day(now)) return `Today, ${time}`
-  const date = d.toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short' })
+  const otherYear = day(d).slice(0, 4) !== day(now).slice(0, 4)
+  const date = d.toLocaleDateString('en-GB', {
+    timeZone: tz,
+    day: 'numeric',
+    month: 'short',
+    ...(otherYear ? { year: 'numeric' } : {}),
+  })
   return `${date}, ${time}`
+}
+
+/** When prices stopped: "09:58:07" today, else with its date ("4 Jan, 09:58", "9 Dec 2026, 14:00"). */
+export function stoppedAt(iso: string, tz: string, now = new Date()): string {
+  const w = when(iso, tz, now)
+  return w.startsWith('Today, ')
+    ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hourCycle: 'h23' })
+    : w
 }
 
 /** "11:48" in the chosen time zone. */

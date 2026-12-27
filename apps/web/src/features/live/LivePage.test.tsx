@@ -20,6 +20,9 @@ describe('Live trades', () => {
     mockApi({})
     renderPage(<LivePage />)
     expect(await screen.findByText('Live Trades is not available yet')).toBeInTheDocument()
+    expect(
+      screen.getByText(/^This backend version has no Live Trades API\. Update and restart the backend\./),
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Live paper trades' })).toBeInTheDocument()
   })
 
@@ -98,6 +101,19 @@ describe('Live trades', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
+  it('prices that stopped on an earlier day say which day, so an old replay price does not look current', async () => {
+    mockApi({
+      'GET /api/v1/live': snapshot([instrument()], {
+        feed: { status: 'stale', lastTickAt: '2025-12-09T14:00:00Z' },
+      }),
+    })
+    renderPage(<LivePage />)
+    // New York time by default
+    expect(
+      await screen.findByText(/^Prices stopped at 9 Dec 2025, 09:00, so this P&L is old\./),
+    ).toBeInTheDocument()
+  })
+
   it('says when there are no open trades', async () => {
     mockApi({ 'GET /api/v1/live': snapshot([instrument({ trades: [] })]) })
     renderPage(<LivePage />)
@@ -126,5 +142,30 @@ describe('Kill switch', () => {
     await waitFor(() => {
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ confirm: 'STOP' })
     })
+  })
+
+  it('says so when this backend has no kill switch API, and shows a coded answer as it is', async () => {
+    let coded = false
+    mockApi({
+      'POST /api/v1/live/kill-switch': () =>
+        coded
+          ? reply(503, { detail: { code: 'ENGINE_OFFLINE', message: 'The paper engine is not running.' } })
+          : reply(404, { detail: 'Not Found' }),
+    })
+    useDesk.getState().seedLive(snapshot())
+    const user = userEvent.setup()
+    renderPage(<KillSwitchButton className="rail-kill" />)
+    await user.click(screen.getByRole('button', { name: /Kill switch/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Stop everything?' })
+    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'STOP')
+    await user.click(within(dialog).getByRole('button', { name: 'Stop everything' }))
+    expect(
+      await within(dialog).findByText(
+        'The kill switch is not available yet. This backend version has no Live Trades API. Update and restart the backend.',
+      ),
+    ).toBeInTheDocument()
+    coded = true
+    await user.click(within(dialog).getByRole('button', { name: 'Stop everything' }))
+    expect(await within(dialog).findByText('The paper engine is not running.')).toBeInTheDocument()
   })
 })
