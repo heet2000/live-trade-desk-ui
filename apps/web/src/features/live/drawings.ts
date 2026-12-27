@@ -51,7 +51,7 @@ const isPoint = (input: unknown): input is Point => {
   return Number.isFinite(saved?.time) && Number.isFinite(saved?.price)
 }
 
-function isDrawing(input: unknown): input is Drawing {
+export function isDrawing(input: unknown): input is Drawing {
   const candidate = input as Partial<Drawing> | null
   if (
     !candidate ||
@@ -79,7 +79,7 @@ function parse(raw: string | null): Drawing[] {
   }
 }
 
-/** The drawings of every instrument, as this browser keeps them. */
+/** The drawings of every instrument, as this browser keeps them (drawingSync.ts: the copy in the account). */
 export function savedDrawings(): Record<string, Drawing[]> {
   const out: Record<string, Drawing[]> = {}
   try {

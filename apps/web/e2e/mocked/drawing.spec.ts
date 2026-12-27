@@ -27,14 +27,35 @@ const candles = (timeframe: string) => {
   }
 }
 
-async function open(page: Page, socket: (route: WebSocketRoute) => void = () => undefined) {
+interface AccountDrawings {
+  instrumentId: string
+  version: number
+  items: unknown[]
+}
+
+/** `account`: the drawings the backend keeps; without it the backend is an older one, which cannot. */
+async function open(
+  page: Page,
+  socket: (route: WebSocketRoute) => void = () => undefined,
+  account?: Map<string, AccountDrawings>,
+) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.routeWebSocket(/\/api\/v1\/ws/, socket)
   await page.route(/\/api\//, (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/auth/me')
-      return route.fulfill({ json: { id: 1, email: 'demo@example.test', display_name: 'Demo' } })
+      return route.fulfill({ json: { id: 'user', email: 'demo@example.test', display_name: 'Demo' } })
+    if (account && url.pathname === '/api/v1/drawings') return route.fulfill({ json: [...account.values()] })
+    if (account && url.pathname.startsWith('/api/v1/drawings/')) {
+      const instrumentId = url.pathname.split('/').at(-1) ?? ''
+      const body = route.request().postDataJSON() as Omit<AccountDrawings, 'instrumentId'>
+      if (body.version !== (account.get(instrumentId)?.version ?? 0))
+        return route.fulfill({ status: 409, json: { detail: { code: 'DRAWINGS_CHANGED', message: '' } } })
+      const saved = { instrumentId, version: body.version + 1, items: body.items }
+      account.set(instrumentId, saved)
+      return route.fulfill({ json: saved })
+    }
     if (url.pathname === '/api/v1/charts')
       return route.fulfill({
         json: [listed('MCX-GOLDPETAL', 'Gold Petal', 'MCX'), listed('NSE-NIFTY50-INDEX', 'Nifty 50', 'NSE')],
@@ -355,6 +376,27 @@ test('Zoom out goes back to exactly the same times and prices', async ({ page })
   await tool(page, 'Zoom out')
   expect(await times(page)).toBe(firstTimes)
   expect(await prices(page)).toBe(firstPrices)
+})
+
+test('what is drawn in one browser is on the chart in another one of the same account', async ({
+  browser,
+}) => {
+  const account = new Map<string, AccountDrawings>()
+  const [desk, laptop] = [await browser.newContext(), await browser.newContext()]
+  const [first, second] = [await desk.newPage(), await laptop.newPage()]
+  await open(first, undefined, account)
+  await tool(first, 'Trend line')
+  await pull(first, [200, 100], [400, 200])
+  await count(first, 1)
+  await expect.poll(() => account.get('MCX-GOLDPETAL')?.items.length).toBe(1)
+
+  await open(second, undefined, account)
+  await count(second, 1)
+  await second.getByRole('button', { name: 'Remove all drawings (1)' }).click()
+  await expect.poll(() => account.get('MCX-GOLDPETAL')?.items.length).toBe(0)
+  await first.reload()
+  await count(first, 0)
+  await Promise.all([desk.close(), laptop.close()])
 })
 
 test('phone width: the tools are a row above the chart, and a finger draws', async ({ browser }) => {

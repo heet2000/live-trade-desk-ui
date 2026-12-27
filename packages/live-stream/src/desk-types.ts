@@ -1,7 +1,13 @@
-/** A frame from the desk WebSocket (`/api/v1/ws`). Times are milliseconds since 1970 (UTC). The backend sets the
- * names, also `t`: the time of the ping that a pong answers. */
+import type { components } from '@desk/api-client'
+
+type Schemas = components['schemas']
+
+/* Every message of the desk WebSocket (`/api/v1/ws`), generated from the backend's schema (`make gen-types`). Never
+ * write one by hand: a name that the backend changes must fail the type check here. */
+
+/** From the server. */
 export type DeskFrame =
-  | { ch: string; seq: number; type: 'snapshot' | 'delta'; at: number; data: unknown }
-  | { ch: string | null; type: 'error'; at: number; data: { code: string; message: string } }
-  | { type: 'pong'; t: number; at: number }
-  | { type: 'hb'; at: number }
+  Schemas['DeskDataFrame'] | Schemas['DeskErrorFrame'] | Schemas['DeskPong'] | Schemas['DeskHeartbeat']
+
+/** To the server. */
+export type DeskRequest = Schemas['DeskChannelsRequest'] | Schemas['DeskResyncRequest'] | Schemas['DeskPing']

@@ -63,7 +63,7 @@
 }
 .rail-badge {
   position: absolute;
-  left: 40px;
+  left: calc(50% + 6px); /* beside the icon, however wide the button is */
   top: 4px;
   background: var(--accent);
   color: var(--on-accent);
@@ -134,7 +134,10 @@
   .rail-nav {
     min-height: 56px;
     width: auto;
-    flex: 1;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0 5px;
+    font-size: 10.5px;
   }
   .rail-theme {
     margin-top: 0;
@@ -160,7 +163,7 @@
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
   /* inputs line up even when a label wraps to two lines */
   align-items: end;

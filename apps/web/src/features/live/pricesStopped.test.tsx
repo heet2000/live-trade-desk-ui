@@ -85,6 +85,20 @@ describe('prices stopped', () => {
     expect(screen.getByText(/Prices stopped/)).toBeInTheDocument()
   })
 
+  it('never says that stops are checked while the engine does not run', async () => {
+    const { frame, socket } = await openLive()
+    frame(snapshot([instrument({ trades: [] })], { feed: { status: 'offline', lastTickAt: null } }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The trading engine is not running, so nothing checks your stops and targets now\./,
+    )
+    expect(screen.queryByRole('button', { name: 'Reconnect now' })).toBeNull() // it would not help
+    // without a connection this page cannot know it any more
+    act(() => {
+      socket.drop()
+    })
+    expect(stopped()).toBeInTheDocument()
+  })
+
   it('says prices stopped when the socket closes', async () => {
     const { socket } = await openLive()
     act(() => {

@@ -455,6 +455,7 @@ function Desk({
   const banner = stale ? (
     <StaleBanner
       since={staleSince}
+      engineOff={status === 'live' && snapshot.feed.status === 'offline'}
       reconnecting={status === 'reconnecting'}
       onReconnect={() => {
         stream?.close()

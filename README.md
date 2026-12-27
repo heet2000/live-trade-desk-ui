@@ -1,7 +1,7 @@
 # Live Trade Desk UI
 
 The frontend of a trading desk that runs strategies on paper, at live market prices. Four pages: **Live paper trade** (with
-a live chart and drawing tools; the drawings are kept in the browser, per instrument), **Strategies** (with the
+a live chart and drawing tools; the drawings are kept in the browser and in your account, per instrument), **Strategies** (with the
 rule book as a PDF), **P&L** (a calendar and the trade history)
 and **Settings**. **Paper trading only.**
 
@@ -106,6 +106,9 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 - **"Prices stopped" on Live**: the backend says the feed is stale, the socket is reconnecting, or nothing came over
   the socket for 25 seconds. The WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
   backend's logs with `docker compose logs -f backend` in the backend folder.
+- **"The trading engine is not running" on Live**: the web part of the backend answers, its engine does not. Nothing
+  checks stops and targets until it is back; then it goes through the candles it missed. In the backend folder:
+  `docker compose ps`, then `make up`.
 - **Prices do not move, without that bar**: the market is closed, or today's broker login is missing
   (Settings, step 2).
 

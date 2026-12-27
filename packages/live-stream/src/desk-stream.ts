@@ -1,14 +1,10 @@
 import { decode } from '@msgpack/msgpack'
 
 import { useDesk } from './desk-store'
-import type { DeskFrame } from './desk-types'
+import type { DeskFrame, DeskRequest } from './desk-types'
 
 type Decoded = { ok: true; message: DeskFrame } | { ok: false; error: string }
-interface Applied {
-  ch: string
-  type: 'snapshot' | 'delta'
-  data: unknown
-}
+type Applied = Pick<Extract<DeskFrame, { seq: number }>, 'ch' | 'type' | 'data'>
 
 export interface DeskStreamOptions {
   codec?: 'msgpack' | 'json'
@@ -158,7 +154,7 @@ export class DeskStream {
     useDesk.getState().applyFrames(frames)
   }
 
-  private send(message: object): void {
+  private send(message: DeskRequest): void {
     if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message))
   }
 

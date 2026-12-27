@@ -4,7 +4,6 @@ import type { Bar, Timeframe } from './candles'
 import { DrawLayer, type Scene } from './drawLayer'
 import { indexOf, shapesOf, timeAt, touches, type Pixel, type View } from './drawShapes'
 import {
-  followOtherTabs,
   NEW_SESSION,
   POINTS,
   useDrawings,
@@ -168,7 +167,6 @@ export class DrawControl {
     listen(element, 'mousedown', keep)
     listen(element, 'touchstart', keep)
     listen(window, 'keydown', this.onKey)
-    this.stops.push(followOtherTabs())
     this.stops.push(
       useDrawings.subscribe((state, before) => {
         if (state.mode !== before.mode) {
@@ -179,7 +177,7 @@ export class DrawControl {
           useToast.getState().tell({
             icon: 'warn',
             tone: 'negative',
-            text: 'This browser cannot save your drawings. They will be gone when you close the page.',
+            text: 'This browser cannot save your drawings. They are kept only in your account now.',
           })
         this.layer.refresh()
       }),

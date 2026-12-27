@@ -1,6 +1,6 @@
 # What this app expects from the backend: API contract
 
-Version 3 · 27 December 2026
+Version 4 · 28 December 2026
 
 The backend is the **Live-Trading-Dashboard** repository (github.com/heet2000/Live-Trading-Dashboard). It runs strategies
 on paper at live market prices (today one, **Gold Petal Plan B**). This app has four pages: **Live paper trade** (home), **Strategies**, **P&L** and
@@ -87,7 +87,7 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 |---|---|---|
 | `asOf` | string (UTC) | when the snapshot was built |
 | `currency` | `"INR"` | always rupees |
-| `feed` | `{status: "live" \| "stale", lastTickAt: string \| null}` | `stale` when no price arrived for 5 s while a market of an open trade is open |
+| `feed` | `{status: "live" \| "stale" \| "offline", lastTickAt: string \| null}` | `stale` when no price arrived for 5 s while a market of an open trade is open. `offline` when a trade is open and the engine has been silent for more than 15 s: nothing checks stops and targets, and the page says so |
 | `strategiesRunning` | int | strategies in paper trading, for "waiting for a signal" |
 | `instruments` | `LiveInstrument[]` | instruments with an open trade, a trade closed today, or a running strategy |
 
@@ -223,7 +223,7 @@ The client sends `{"op": "ping", "t": <its time in ms>}` every 10 s. The answer 
   `seq` goes up by one per frame; after a gap the client sends `resync` and expects a `snapshot`.
 - With open trades and a market open, send at least one frame every 2 s (the backend sends every 1.75 s). A closed
   market or a page without open trades may stay quiet. The frontend shows "Prices stopped" only when `feed.status`
-  is `stale`, the socket is reconnecting or offline, or nothing at all, not even a heartbeat (`hb`, sent after 10
+  is `stale` or `offline`, the socket is reconnecting or offline, or nothing at all, not even a heartbeat (`hb`, sent after 10
   quiet seconds), came for 25 s.
 
 ### 4.2 `ticks:<instrumentId>`
@@ -265,6 +265,7 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
   `GET /api/v1/live/trades/{tradeKey}/prices`, `POST /api/v1/live/instruments/{instrumentId}/close-all`,
   `POST /api/v1/live/kill-switch`, WebSocket `/api/v1/ws`.
 - Charts: `GET /api/v1/charts`, `GET /api/v1/charts/{instrumentId}/candles`.
+- Drawings: `GET /api/v1/drawings`, `PUT /api/v1/drawings/{instrumentId}`.
 - Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`,
   `/api/v1/strategies/{id}/pnl`.
 - Settings: `GET` and `PUT /api/settings`.
@@ -303,3 +304,15 @@ before it. `limit` is 1 to 2000. An unknown instrument answers 404 `INSTRUMENT_N
   page says so.
 
 While ticks come, the page asks for the newest candles again once a minute.
+
+### 7.3 `GET /api/v1/drawings` and `PUT /api/v1/drawings/{instrumentId}`
+
+What the user drew, kept in their account. The browser keeps its own copy too, and that one is on the chart; the app
+compares both at sign-in, when its tab is shown again and a second after a drawing (`drawingSync.ts`).
+
+- `GET`: `[{"instrumentId", "version", "items": [{"id", "tool", "points": [{"time", "price"}], "colour", "text"?}]}]`.
+  An instrument whose drawings were all removed keeps its row with `items: []`.
+- `PUT` with `{"version", "items"}` replaces the drawings of one instrument and answers its new row. `version` is the one
+  the list was made from, `0` when there was no row. 409 `DRAWINGS_CHANGED` when another device saved meanwhile: the app
+  reads again, merges by drawing and saves again. 404 `INSTRUMENT_NOT_FOUND`; 422 above 500 drawings or 20,000 points.
+- A backend without these two answers 404: the drawings then stay in the browser.

@@ -51,28 +51,39 @@ export function Fact({
   )
 }
 
-/** Prices stopped: say since when, keep every number grey, offer to reconnect. */
+/** Prices stopped: say since when, keep every number grey, offer to reconnect. Stops are checked by the engine on the
+ * server and by nothing else, so when the backend says that it does not run, the page says that too. */
 export function StaleBanner({
   since,
+  engineOff,
   reconnecting,
   onReconnect,
 }: {
   since: string | null
+  engineOff: boolean
   reconnecting: boolean
   onReconnect: () => void
 }) {
   return (
     <div className="live-banner" role="alert">
       <Ico name="wifi" size={18} />
-      <span>
-        Prices stopped{since ? ` at ${since}` : ''}, so this P&amp;L is old. Your stops keep running on the
-        server.
-      </span>
-      <span className="grow" />
+      {engineOff ? (
+        <span className="live-banner-text">
+          The trading engine is not running, so nothing checks your stops and targets now
+          {since ? ` (last price at ${since})` : ''}. When it is back, it goes through the candles it missed.
+        </span>
+      ) : (
+        <span className="live-banner-text">
+          Prices stopped{since ? ` at ${since}` : ''}, so this P&amp;L is old. Your stops are checked on the
+          server, not by this page.
+        </span>
+      )}
       {reconnecting && <span className="muted">Trying again…</span>}
-      <button type="button" className="button-secondary" onClick={onReconnect}>
-        Reconnect now
-      </button>
+      {!engineOff && (
+        <button type="button" className="button-secondary" onClick={onReconnect}>
+          Reconnect now
+        </button>
+      )}
     </div>
   )
 }

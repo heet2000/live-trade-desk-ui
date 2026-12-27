@@ -26,7 +26,8 @@
 .live .grow {
   flex: 1;
 }
-.live button {
+/* :where() has no weight of its own: a class of a button always wins over this reset */
+:where(.live) button {
   background: none;
   border: 0;
   padding: 0;
@@ -648,7 +649,7 @@
   transition: background 0.12s;
 }
 .live-overview.instrument-row:hover {
-  background: var(--panel) !important;
+  background: var(--panel);
 }
 .live-overview.instrument-row b {
   font-size: 15px;
@@ -1395,14 +1396,18 @@
   font-weight: 500;
   flex: none;
 }
+.live-banner > .live-banner-text {
+  flex: 1 1 220px; /* beside the icon; on a phone the button goes below */
+}
 .live-banner svg {
+  flex: none;
   color: var(--warn);
 }
 .live.stale .live-filters .number {
   color: var(--muted);
 }
 .live.stale .live-rows,
-.live.stale .live-footer,
+.live.stale .live-footer > *, /* not the bar itself: the rows would show through it */
 .live.stale .instrument-row {
   opacity: 0.5;
 }

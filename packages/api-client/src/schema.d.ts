@@ -193,6 +193,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Drawings
+         * @description The drawings of every instrument that has or had some.
+         */
+        get: operations["all_drawings_api_v1_drawings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drawings/{instrument_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Drawings
+         * @description Replace the drawings of one instrument.
+         */
+        put: operations["save_drawings_api_v1_drawings__instrument_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fyers": {
         parameters: {
             query?: never;
@@ -526,7 +566,48 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    "desk-socket-from-browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From Browser
+         * @description What a browser sends to `/api/v1/ws`.
+         */
+        post: operations["from_browserdesk_socket_from_browser_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "desk-socket-to-browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * To Browser
+         * @description What `/api/v1/ws` sends.
+         */
+        post: operations["to_browserdesk_socket_to_browser_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /** AlertSettings */
@@ -589,6 +670,25 @@ export interface components {
              */
             timeframe: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "1h" | "2h" | "4h" | "1d" | "1w" | "1mo";
         };
+        /**
+         * ChartDrawing
+         * @description One drawing. The app knows its tools and colours; here they are only kept.
+         */
+        ChartDrawing: {
+            /** Colour */
+            colour: string;
+            /** Id */
+            id: string;
+            /** Points */
+            points: components["schemas"]["DrawingPoint"][];
+            /**
+             * Text
+             * @description of a text or an emoji
+             */
+            text?: string | null;
+            /** Tool */
+            tool: string;
+        };
         /** ChartInstrument */
         ChartInstrument: {
             /** Description */
@@ -620,6 +720,115 @@ export interface components {
             /** Pricedecimals */
             priceDecimals: number;
         };
+        /** DeskChannelsRequest */
+        DeskChannelsRequest: {
+            /** Channels */
+            channels: string[];
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "subscribe" | "unsubscribe";
+        };
+        /** DeskDataFrame */
+        DeskDataFrame: {
+            /**
+             * At
+             * @description milliseconds since 1970, UTC
+             */
+            at: number;
+            /** Ch */
+            ch: string;
+            /** Data */
+            data: components["schemas"]["LiveSnapshot"] | components["schemas"]["LiveTicksFrame"];
+            /**
+             * Seq
+             * @description the channel's last one + 1
+             */
+            seq: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "snapshot" | "delta";
+        };
+        /** DeskErrorDetail */
+        DeskErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** DeskErrorFrame */
+        DeskErrorFrame: {
+            /**
+             * At
+             * @description milliseconds since 1970, UTC
+             */
+            at: number;
+            /** Ch */
+            ch: string | null;
+            data: components["schemas"]["DeskErrorDetail"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "error";
+        };
+        /** DeskHeartbeat */
+        DeskHeartbeat: {
+            /**
+             * At
+             * @description milliseconds since 1970, UTC
+             */
+            at: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "hb";
+        };
+        /** DeskPing */
+        DeskPing: {
+            /**
+             * Op
+             * @constant
+             */
+            op: "ping";
+            /**
+             * T
+             * @description milliseconds since 1970, UTC
+             */
+            t: number;
+        };
+        /** DeskPong */
+        DeskPong: {
+            /**
+             * At
+             * @description milliseconds since 1970, UTC
+             */
+            at: number;
+            /**
+             * T
+             * @description the `t` of the ping
+             */
+            t: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "pong";
+        };
+        /** DeskResyncRequest */
+        DeskResyncRequest: {
+            /** Channel */
+            channel: string;
+            /**
+             * Op
+             * @constant
+             */
+            op: "resync";
+        };
         /** DisplaySettings */
         DisplaySettings: {
             /**
@@ -634,6 +843,26 @@ export interface components {
              * @enum {string}
              */
             timezone: "America/New_York" | "UTC" | "Asia/Kolkata";
+        };
+        /** DrawingPoint */
+        DrawingPoint: {
+            /** Price */
+            price: number;
+            /**
+             * Time
+             * @description epoch seconds, as the candles
+             */
+            time: number;
+        };
+        /** DrawingsIn */
+        DrawingsIn: {
+            /** Items */
+            items: components["schemas"]["ChartDrawing"][];
+            /**
+             * Version
+             * @description the version this list was made from; 0: there was none
+             */
+            version: number;
         };
         /** ForgotRequest */
         ForgotRequest: {
@@ -836,6 +1065,18 @@ export interface components {
              */
             status: "ok" | "degraded";
         };
+        /** InstrumentDrawings */
+        InstrumentDrawings: {
+            /** Instrumentid */
+            instrumentId: string;
+            /** Items */
+            items: components["schemas"]["ChartDrawing"][];
+            /**
+             * Version
+             * @description goes up by one with every change
+             */
+            version: number;
+        };
         /** LiveAccepted */
         LiveAccepted: {
             /** Accepted */
@@ -912,10 +1153,10 @@ export interface components {
             lastTickAt: string | null;
             /**
              * Status
-             * @description stale: no price for 5 s while the market of an open trade is open
+             * @description while a trade is open. stale: no price for 5 s in an open market; offline: the engine is not running, so nothing checks the stops until it is back
              * @enum {string}
              */
-            status: "live" | "stale";
+            status: "live" | "stale" | "offline";
         };
         /** LiveHistoryItem */
         LiveHistoryItem: {
@@ -1044,6 +1285,50 @@ export interface components {
             instruments: components["schemas"]["LiveInstrument"][];
             /** Strategiesrunning */
             strategiesRunning: number;
+        };
+        /** LiveTick */
+        LiveTick: {
+            /** Ask */
+            ask: number | null;
+            /**
+             * At
+             * @description when it reached the desk, milliseconds since 1970, UTC
+             */
+            at: number;
+            /** Bid */
+            bid: number | null;
+            /**
+             * Id
+             * @description only goes up
+             */
+            id: number;
+            /** Price */
+            price: number;
+            /**
+             * Qty
+             * @description units since the update before; 0: only the bid or the ask changed
+             */
+            qty: number;
+            /**
+             * Time
+             * @description the exchange's time of the last trade, epoch seconds: its candle
+             */
+            time: number;
+            /**
+             * Volume
+             * @description units traded today; null: an index
+             */
+            volume: number | null;
+        };
+        /** LiveTicksFrame */
+        LiveTicksFrame: {
+            /** Instrumentid */
+            instrumentId: string;
+            /**
+             * Ticks
+             * @description oldest first
+             */
+            ticks: components["schemas"]["LiveTick"][];
         };
         /** LiveTrade */
         LiveTrade: {
@@ -1617,6 +1902,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Candles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_drawings_api_v1_drawings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentDrawings"][];
+                };
+            };
+        };
+    };
+    save_drawings_api_v1_drawings__instrument_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentDrawings"];
+                };
+            };
+            /** @description INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description DRAWINGS_CHANGED: read them again, merge, save again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
                 };
             };
             /** @description Validation Error */
@@ -2310,6 +2668,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_browserdesk_socket_from_browser_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskChannelsRequest"] | components["schemas"]["DeskResyncRequest"] | components["schemas"]["DeskPing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_browserdesk_socket_to_browser_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskDataFrame"] | components["schemas"]["DeskErrorFrame"] | components["schemas"]["DeskPong"] | components["schemas"]["DeskHeartbeat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
