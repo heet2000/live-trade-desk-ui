@@ -74,6 +74,7 @@ export class DeskStream {
     useDesk.getState().setStatus(this.retry ? 'reconnecting' : 'connecting')
     ws.onopen = () => {
       this.retry = 0
+      useDesk.getState().heard()
       this.seq.clear()
       this.resyncing.clear()
       useDesk.getState().setStatus('live')
@@ -191,6 +192,7 @@ export class DeskStream {
     }
     const msg = d.msg
     const now = Date.now()
+    useDesk.getState().heard()
     switch (msg.type) {
       case 'snapshot':
       case 'delta': {

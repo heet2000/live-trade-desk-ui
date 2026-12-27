@@ -1,4 +1,4 @@
-import type { LiveClosedTrade, LiveInstrument, LiveTrade } from '@desk/live-stream'
+import type { DeskStatus, LiveClosedTrade, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 
 /** +1 for a buy, -1 for a sell. */
 export const dir = (t: Pick<LiveTrade, 'side'>) => (t.side === 'buy' ? 1 : -1)
@@ -175,3 +175,20 @@ export const closedRows = (inst: LiveInstrument, withName: boolean): ClosedRow[]
     const what = `${c.side === 'buy' ? 'Buy' : 'Sell'} ${qty(inst, c.qty)}`
     return { key: c.tradeKey, what: withName ? `${inst.name}, ${what.toLowerCase()}` : what, closed: c }
   })
+
+/** The socket counts as dead after this long without any message: the server sends a heartbeat every 10 s
+ * when it has nothing else to say, and answers this page's ping every 10 s. */
+export const SILENT_MS = 25_000
+
+/** Whether the P&L on screen may be old. Not because no frame came: the backend sends live:summary only
+ * when something changed, so with no open trade or a closed market it can be quiet for hours. */
+export function pricesStopped(
+  feed: LiveSnapshot['feed'],
+  status: DeskStatus,
+  heardAt: number,
+  now: number,
+): boolean {
+  if (feed.status === 'stale') return true // the backend: an open market had no price for 5 s
+  if (status === 'reconnecting' || status === 'offline') return true
+  return status === 'live' && heardAt > 0 && now - heardAt > SILENT_MS
+}

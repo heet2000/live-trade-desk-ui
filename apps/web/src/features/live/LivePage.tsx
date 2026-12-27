@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 
 import { errorMessage } from '@desk/api-client'
 import { LIVE_CHANNEL, useDesk } from '@desk/live-stream'
-import type { LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
+import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 import { useUi } from '../../lib/ui'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
 import { AllView } from './AllView'
@@ -19,6 +19,7 @@ import {
   EXIT_WORD,
   inr,
   price,
+  pricesStopped,
   qty,
   tone,
   total,
@@ -34,7 +35,6 @@ import { useToast } from './toastStore'
 import './live.css'
 
 /** No price for this long and the page says prices stopped (design: "After 5 s without a price"). */
-export const STALE_MS = 5_000
 
 type MenuState =
   | { type: 'tab'; id: string; at: MenuAt }
@@ -51,7 +51,7 @@ const SORTS: SortOrder[] = ['oldest', 'best', 'worst']
 export function LivePage() {
   return (
     <>
-      <h1 className="sr-only">Live trades</h1>
+      <h1 className="sr-only">Live paper trades</h1>
       <LiveBody />
     </>
   )
@@ -62,6 +62,7 @@ function LiveBody() {
   const query = useLiveSnapshot()
   const live = useDesk((s) => s.live)
   const liveAt = useDesk((s) => s.liveAt)
+  const heardAt = useDesk((s) => s.heardAt)
   const status = useDesk((s) => s.status)
   const snap = live ?? query.data ?? null
   if (!snap) {
@@ -96,7 +97,7 @@ function LiveBody() {
       </div>
     )
   }
-  return <Desk snap={snap} liveAt={liveAt} streamLive={status === 'live'} />
+  return <Desk snap={snap} liveAt={liveAt} heardAt={heardAt} status={status} />
 }
 
 function useNow(ms: number): number {
@@ -112,7 +113,17 @@ function useNow(ms: number): number {
   return now
 }
 
-function Desk({ snap, liveAt, streamLive }: { snap: LiveSnapshot; liveAt: number; streamLive: boolean }) {
+function Desk({
+  snap,
+  liveAt,
+  heardAt,
+  status,
+}: {
+  snap: LiveSnapshot
+  liveAt: number
+  heardAt: number
+  status: DeskStatus
+}) {
   const navigate = useNavigate()
   const tz = useUi((s) => s.tz)
   const stream = useContext(DeskStreamContext)
@@ -135,7 +146,7 @@ function Desk({ snap, liveAt, streamLive }: { snap: LiveSnapshot; liveAt: number
   const [query, setQuery] = useState('')
 
   const byId = useMemo(() => new Map(snap.instruments.map((i) => [i.instrumentId, i])), [snap])
-  const stale = snap.feed.status === 'stale' || !streamLive || (liveAt > 0 && now - liveAt > STALE_MS)
+  const stale = pricesStopped(snap.feed, status, heardAt, now)
   const staleSince = snap.feed.lastTickAt
     ? new Date(snap.feed.lastTickAt).toLocaleTimeString('en-GB', { timeZone: tz, hourCycle: 'h23' })
     : null
@@ -394,7 +405,7 @@ function Desk({ snap, liveAt, streamLive }: { snap: LiveSnapshot; liveAt: number
   const banner = stale ? (
     <StaleBanner
       since={staleSince}
-      reconnecting={!streamLive}
+      reconnecting={status === 'reconnecting'}
       onReconnect={() => {
         stream?.close()
         stream?.connect()
