@@ -1,6 +1,6 @@
 # Live Trade Desk UI
 
-The frontend of the Gold Petal Plan B paper trading desk. Four pages: **Live paper trade** (with
+The frontend of a trading desk that runs strategies on paper, at live market prices. Four pages: **Live paper trade** (with
 a live chart and drawing tools; the drawings are kept in the browser, per instrument), **Strategies** (with the
 rule book as a PDF), **P&L** (a calendar and the trade history)
 and **Settings**. **Paper trading only.**
@@ -93,10 +93,10 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 
 ## When something does not work
 
-- **The page says "Live Trades is not available yet"**: the backend is older than this app and has no Live Trades
+- **The page says "Live trades need a newer backend"**: the backend is older than this app and has no Live Trades
   API (`GET /api/v1/live` answers 404). Update the backend repository, then restart it (`make up` in the backend
   folder).
-- **The strategy says "The rules PDF is not available yet"**: the backend is older than this app. Update it the same
+- **The strategy says "The rules PDF needs a newer backend"**: the backend is older than this app. Update it the same
   way.
 - **Sign-in fails or every page shows an error**: the backend is not running. Run `make up` in the backend folder,
   then check http://localhost:8000/docs.
@@ -106,7 +106,7 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 - **"Prices stopped" on Live**: the backend says the feed is stale, the socket is reconnecting, or nothing came over
   the socket for 25 seconds. The WebSocket is proxied by Vite (`make dev`) and by nginx (`make up`); check the
   backend's logs with `docker compose logs -f backend` in the backend folder.
-- **Prices do not move, without that bar**: the market is closed, or the FYERS login of the day is missing
+- **Prices do not move, without that bar**: the market is closed, or today's broker login is missing
   (Settings, step 2).
 
 What this app expects from the backend: [docs/api/backend-contract.md](docs/api/backend-contract.md).

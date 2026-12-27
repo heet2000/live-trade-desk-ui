@@ -48,11 +48,11 @@ export function PnlPage() {
       />
       <ErrorBanner error={registry.error} />
       {missing ? (
-        <p className="notice">P&L is not available yet: the backend needs its newest version.</p>
+        <p className="notice">P&L needs a newer backend. Update the backend and restart it.</p>
       ) : (
         <ErrorBanner error={pnl.error} />
       )}
-      {registry.isSuccess && !rows.length && <p className="muted">The backend has no strategy.</p>}
+      {registry.isSuccess && !rows.length && <p className="muted">There are no strategies yet.</p>}
       {pnl.data ? (
         <Results key={pnl.data.strategyId} data={pnl.data} />
       ) : (

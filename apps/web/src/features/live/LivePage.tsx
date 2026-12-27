@@ -5,10 +5,11 @@ import { errorMessage } from '@desk/api-client'
 import { LIVE_CHANNEL, ticksChannel, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 import { useUi } from '../../lib/ui'
+import { tradedInstruments, useRegistry } from '../../shared/registry'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
 import { AllView } from './AllView'
 import { Chart } from './Chart'
-import { asInstrument, HOME_INSTRUMENT, useChartInstruments } from './chartApi'
+import { asInstrument, useChartInstruments } from './chartApi'
 import { CloseAllDialog, CloseTradeDialog } from './Dialogs'
 import { diff, openCounts } from './events'
 import { checkEdit, editFor, type Edit } from './edit'
@@ -72,11 +73,8 @@ function LiveBody() {
     if (query.isError && notBuilt(query.error)) {
       return (
         <div className="live">
-          <Empty title="Live Trades is not available yet">
-            <p>
-              This backend version has no Live Trades API. Update and restart the backend. Every other page
-              works.
-            </p>
+          <Empty title="Live trades need a newer backend">
+            <p>Update the backend and restart it. Every other page works.</p>
           </Empty>
         </div>
       )
@@ -169,8 +167,12 @@ function Desk({
       ]),
     [shown, charts.data, ticks],
   )
-  // the one in the page without a trade: the engine's, also while the engine has no price yet
-  const home = shown.instruments[0] ?? byId.get(HOME_INSTRUMENT)
+  const strategies = useRegistry()
+  const traded = useMemo(() => tradedInstruments(strategies.data), [strategies.data])
+  // The chart of the page without a trade: what a strategy trades, also while the engine has no price yet.
+  const homeId =
+    traded.find((id) => byId.has(id)) ?? (strategies.isPending ? '' : charts.data?.[0]?.instrumentId)
+  const home = shown.instruments[0] ?? byId.get(homeId ?? '')
   const chartIds = useRef<string[] | null>(null)
   useEffect(() => {
     chartIds.current = charts.data?.map((listed) => listed.instrumentId) ?? null // not known: no tab goes
@@ -371,7 +373,7 @@ function Desk({
       icon: 'warn',
       tone: 'negative',
       text: notBuilt(error)
-        ? `${what} is not available yet. This backend version has no Live Trades API. Update and restart the backend.`
+        ? `${what} needs a newer backend. Update the backend and restart it.`
         : `${what} failed. ${errorMessage(error)}`,
       durationMs: 0,
     })
@@ -548,7 +550,7 @@ function Desk({
           fresh={freshRows}
           banner={banner}
           chartOnly={
-            instrument.instrumentId !== HOME_INSTRUMENT &&
+            !traded.includes(instrument.instrumentId) &&
             !shown.instruments.some(
               (listedInstrument) => listedInstrument.instrumentId === instrument.instrumentId,
             )

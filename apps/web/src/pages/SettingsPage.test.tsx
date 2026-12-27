@@ -22,14 +22,14 @@ const pick = async (group: string, button: string) =>
   within(await screen.findByRole('group', { name: group })).getByRole('button', { name: button })
 
 describe('Settings', () => {
-  it('has the display, the alerts and FYERS, and nothing else', async () => {
+  it('has the display, the alerts and the broker, and nothing else', async () => {
     mockApi(routes())
     renderPage(<SettingsPage />)
     await screen.findByRole('group', { name: 'Time zone' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Display',
       'Alerts',
-      'Market data · FYERS',
+      'Broker and market data',
     ])
   })
 

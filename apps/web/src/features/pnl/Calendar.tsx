@@ -111,7 +111,9 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
           ))}{' '}
           big profit
         </span>
-        <span>Compared with the biggest day of the month. Days are MCX trading days (India).</span>
+        <span>
+          The darker the colour, the closer to the biggest day of the month. Days are trading days in India.
+        </span>
       </div>
     </section>
   )

@@ -20,7 +20,7 @@ export function StrategiesHub() {
     <div className="stack strategy-list" style={{ gap: 16 }}>
       <PageHeader
         title="Strategies"
-        subtitle={`${String(paper)} of ${String(rows.length)} in paper trading · open one to read its rules`}
+        subtitle={`${String(paper)} of ${String(rows.length)} in paper trading. Open one to read its rules.`}
       />
       <ErrorBanner error={registry.error} />
       {registry.isPending ? (
@@ -62,7 +62,7 @@ export function StrategiesHub() {
           })}
         </ul>
       ) : (
-        !registry.isError && <p className="muted">The backend has no strategy.</p>
+        !registry.isError && <p className="muted">There are no strategies yet.</p>
       )}
     </div>
   )

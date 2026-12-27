@@ -1,10 +1,11 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ticksChannel, useDesk, type LiveTick } from '@desk/live-stream'
 import { FakeChart } from '../../test/fakeChart'
 import { instrument, snapshot } from '../../test/liveData'
+import { PLAN_B } from '../../test/strategyData'
 import { mockApi, renderPage, reply } from '../../test/utils'
 import type { ChartInstrument } from './chartApi'
 import { savedView, useChartView } from './chartView'
@@ -76,6 +77,32 @@ beforeEach(() => {
 })
 
 describe('the live chart', () => {
+  it('shows what a strategy trades while the engine has no price yet, else the first instrument', async () => {
+    const strategies = [{ ...PLAN_B, instruments: ['NSE:NIFTY50-INDEX'] }]
+    mockApi(routes({ 'GET /api/v1/live': snapshot([]), 'GET /api/v1/strategies': strategies }))
+    const { unmount } = renderPage(<LivePage />)
+    await ready('Nifty 50, 1m candles')
+    unmount()
+    mockApi(routes({ 'GET /api/v1/live': snapshot([]), 'GET /api/v1/strategies': [] }))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+  })
+
+  it('a double click on the price scale fits the prices again, one on the candles does not', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    const canvas = document.querySelector('.canvas')
+    const series = FakeChart.last?.series.candles
+    if (!canvas || !series) throw new Error('no chart')
+    const own = { from: 90, to: 200 }
+    series.range = own
+    fireEvent.doubleClick(canvas, { clientX: 400 })
+    expect(series.range).toBe(own)
+    fireEvent.doubleClick(canvas, { clientX: 820 }) // the candles are 800 wide
+    expect(series.range).toBe('auto')
+  })
+
   it('shows candles without an open trade, and every tick moves them', async () => {
     mockApi(routes())
     renderPage(<LivePage />)
@@ -104,7 +131,7 @@ describe('the live chart', () => {
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
-    expect(screen.getByText(/No strategy trades it/)).toBeInTheDocument()
+    expect(screen.getByText(/No strategy trades this one/)).toBeInTheDocument()
     // the next day: the change counts from the last close; an index has no volume
     send(NIFTY, { id: 1, time: START + 86_400, price: 24150.5, qty: 0, volume: null })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
@@ -244,7 +271,7 @@ describe('the live chart', () => {
     )
     renderPage(<LivePage />)
     expect(
-      await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01. Log in to FYERS/),
+      await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01. Log in to your broker/),
     ).toBeInTheDocument()
     expect(drawn()).toHaveLength(2)
     // ticks alone do not make up for the candles that are missing

@@ -6,9 +6,6 @@ import type { CandlePage, Timeframe } from './candles'
 
 export type ChartInstrument = components['schemas']['ChartInstrument']
 
-/** The engine's own instrument: its chart shows when nothing else is chosen. */
-export const HOME_INSTRUMENT = 'MCX-GOLDPETAL'
-
 /** Every instrument with candles on the backend (contract: docs/api/backend-contract.md, section 7). */
 export function useChartInstruments() {
   return useQuery({
@@ -37,7 +34,7 @@ export function asInstrument(listed: ChartInstrument, ticks: LiveTicks | undefin
     name: listed.name,
     description: listed.name,
     exchange: listed.exchange,
-    unit: listed.instrumentId === HOME_INSTRUMENT ? 'g' : 'lot',
+    unit: 'lot',
     priceDecimals: listed.priceDecimals,
     tickSize: 1,
     pointValue: 1,

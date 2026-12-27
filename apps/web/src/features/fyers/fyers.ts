@@ -35,7 +35,7 @@ export function useSaveFyers() {
   })
 }
 
-/** Opens the FYERS login page; FYERS sends the browser back to the callback, which returns to Settings. */
+/** Opens the broker's login page, which sends the browser back to the callback, which returns to Settings. */
 export function useFyersLogin() {
   return useMutation({
     mutationFn: () => api<{ url: string }>('/api/v1/fyers/login', { method: 'POST' }),
@@ -61,7 +61,7 @@ export function useFyersLogout() {
   })
 }
 
-/** The redirect address to register in the FYERS app: this desk's callback. */
+/** The redirect address to register in the broker's app: this desk's callback. */
 export function defaultRedirect(origin: string): string {
   return `${origin}/api/v1/fyers/callback`
 }

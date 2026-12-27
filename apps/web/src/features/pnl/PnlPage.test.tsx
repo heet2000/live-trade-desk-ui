@@ -142,7 +142,7 @@ describe('P&L', () => {
   it('says what is missing: an older backend, an error, no strategy', async () => {
     mockApi({ 'GET /api/v1/strategies': [PLAN_B] })
     const first = renderPage(<PnlPage />, '/pnl')
-    expect(await screen.findByText(/^P&L is not available yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/^P&L needs a newer backend/)).toBeInTheDocument()
     first.unmount()
     mockApi({ 'GET /api/v1/strategies': [PLAN_B], [URL_B]: reply(500, { detail: 'database is down' }) })
     const second = renderPage(<PnlPage />, '/pnl')
@@ -150,6 +150,6 @@ describe('P&L', () => {
     second.unmount()
     mockApi({ 'GET /api/v1/strategies': [] })
     renderPage(<PnlPage />, '/pnl')
-    expect(await screen.findByText('The backend has no strategy.')).toBeInTheDocument()
+    expect(await screen.findByText('There are no strategies yet.')).toBeInTheDocument()
   })
 })

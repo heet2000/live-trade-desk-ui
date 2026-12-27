@@ -292,7 +292,7 @@ test('the kill switch needs STOP typed exactly', async ({ page }) => {
 
 test('until the backend has the API, Live says so and every other page works', async ({ page }) => {
   await signedIn(page, null, 404)
-  await expect(page.getByText('Live Trades is not available yet')).toBeVisible()
+  await expect(page.getByText('Live trades need a newer backend')).toBeVisible()
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Strategies' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Strategies' })).toBeVisible()
 })
@@ -526,7 +526,7 @@ test("every error code of the Live API shows the backend's own message", async (
     [
       503,
       'ENGINE_OFFLINE',
-      'The Gold Petal engine is not running. The trade is still open; try again when it is back.',
+      'The trading engine is not running. Your trade is still open; try again when the engine is back.',
     ],
   ]
   let now = 0

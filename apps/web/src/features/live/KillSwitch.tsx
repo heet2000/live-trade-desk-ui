@@ -40,7 +40,7 @@ export function KillSwitchButton({ className }: { className: string }) {
           error={
             stop.error
               ? notBuilt(stop.error)
-                ? 'The kill switch is not available yet. This backend version has no Live Trades API. Update and restart the backend.'
+                ? 'The kill switch needs a newer backend. Update the backend and restart it.'
                 : errorMessage(stop.error)
               : null
           }

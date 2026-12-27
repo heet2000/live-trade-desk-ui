@@ -127,8 +127,8 @@ export function LiveTape({
         </ol>
       ) : (
         <p>
-          No ticks yet. Each one shows here the moment it comes, while {instrument.exchange} is open and FYERS
-          is logged in.
+          No ticks yet. They show up here as they happen while {instrument.exchange} is open and you are
+          logged in to your broker.
         </p>
       )}
     </section>

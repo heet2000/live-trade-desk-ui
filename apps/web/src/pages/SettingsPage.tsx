@@ -56,7 +56,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Display, alerts and the FYERS login"
+        subtitle="Display, alerts and your broker login"
         actions={
           <>
             <span className="muted">{account.data?.display_name}</span>
@@ -110,14 +110,14 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
             />
           </div>
           <span className="muted">
-            All times are stored in UTC; this only changes how they are shown. System follows your
-            computer&apos;s light or dark appearance.
+            The time zone only changes how times are shown. System follows your computer&apos;s light or dark
+            setting.
           </span>
         </Panel>
         <Panel title="Alerts">
           <Switch
             label="Telegram alerts"
-            description="Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the server .env"
+            description="Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the server’s .env file"
             checked={alerts.telegram}
             onChange={(value) => {
               patch('alerts', { telegram: value })

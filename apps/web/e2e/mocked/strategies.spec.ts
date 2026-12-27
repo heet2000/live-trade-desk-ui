@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText(/GOLDM · 1m$/)).toBeVisible()
     expect(await cutOff(page)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await expect(page.getByText('The rules PDF is not available yet.')).toBeVisible()
+    await expect(page.getByText('The rules PDF needs a newer backend.')).toBeVisible()
   })
 }
 

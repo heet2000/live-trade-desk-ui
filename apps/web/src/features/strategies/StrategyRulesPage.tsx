@@ -23,7 +23,7 @@ export function StrategyRulesPage() {
         <Back />
         <h1 className="page-title">{missing ? 'No such strategy' : 'Could not load the strategy'}</h1>
         {missing ? (
-          <p className="muted">The backend has no registered strategy “{strategyId}”.</p>
+          <p className="muted">There is no strategy with the id “{strategyId}”.</p>
         ) : (
           <ErrorBanner error={detail.error} />
         )}
@@ -69,8 +69,7 @@ function RulesPdf({ detail: strategy }: { detail: Strategy }) {
       <div className="notice" role="status">
         {noPdfApi(pdf.error) ? (
           <>
-            <strong>The rules PDF is not available yet.</strong> This backend version has no rules PDF API
-            (GET {rulesPdfPath(strategy.strategyId)}). Update and restart the backend.
+            <strong>The rules PDF needs a newer backend.</strong> Update the backend and restart it.
           </>
         ) : (
           <>

@@ -102,9 +102,9 @@ export function InstrumentView(props: Props) {
                   ? `You booked ${inr(instrument.bookedToday)} here today. `
                   : ''}
                 {props.chartOnly
-                  ? 'No strategy trades it: this tab is for its live chart.'
-                  : 'This tab fills again when a strategy opens a trade.'}{' '}
-                Hide it if you are done.
+                  ? 'No strategy trades this one, so the tab only shows its live chart.'
+                  : 'New trades show up here when a strategy opens one.'}{' '}
+                You can hide the tab when you are done.
               </p>
               <span style={{ display: 'flex', gap: 12 }}>
                 <button type="button" className="button-secondary" onClick={props.onHide}>
