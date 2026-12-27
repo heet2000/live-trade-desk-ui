@@ -15,6 +15,7 @@ import {
   type Tool,
 } from './drawings'
 import { price } from './model'
+import type { PriceRange } from './priceZoom'
 import { useToast } from './toastStore'
 
 /** Pulling the mouse further than this is a drag, not a click. */
@@ -40,6 +41,15 @@ interface Drag {
   /** The point that moves; null: the whole drawing. */
   handle: number | null
   from: Pixel
+}
+
+/** A view of the chart. The places count from a candle, because older ones can load in front meanwhile. */
+interface Before {
+  first: number
+  from: number
+  to: number
+  /** null: the prices fitted by themselves. */
+  prices: PriceRange | null
 }
 
 export interface Shown {
@@ -110,8 +120,8 @@ export class DrawControl {
   private down: Pixel | null = null
   /** The press belongs to a drawing: the chart must not scroll with it. */
   private mine = false
-  /** The visible candles before the first zoom in. */
-  private wide = 0
+  /** What was shown before the first zoom in. */
+  private before: Before | null = null
   private readonly stops: (() => void)[] = []
   private readonly element: HTMLElement
   private readonly chart: IChartApi
@@ -498,28 +508,40 @@ export class DrawControl {
     ]
     const range = this.chart.timeScale().getVisibleLogicalRange()
     if (Math.abs(startIndex - endIndex) < 2 || start.price === end.price || !range) return
-    if (!useDrawings.getState().zoomed) this.wide = range.to - range.from
+    const scale = this.series.priceScale()
+    this.before ??= {
+      first: view.bars[0]?.time ?? 0,
+      from: range.from,
+      to: range.to,
+      prices: scale.options().autoScale ? null : scale.getVisibleRange(),
+    }
     this.chart.timeScale().setVisibleLogicalRange({
       from: Math.min(startIndex, endIndex) - 0.5,
       to: Math.max(startIndex, endIndex) + 0.5,
     })
-    this.series
-      .priceScale()
-      .setVisibleRange({ from: Math.min(start.price, end.price), to: Math.max(start.price, end.price) })
+    scale.setVisibleRange({
+      from: Math.min(start.price, end.price),
+      to: Math.max(start.price, end.price),
+    })
     useDrawings.setState({ zoomed: true })
   }
 
-  /** As wide as before the first zoom, around what is shown now; the prices fit by themselves again. */
+  /** Exactly the times and prices from before the first zoom in. */
   zoomOut() {
-    if (!useDrawings.getState().zoomed) return
-    const range = this.chart.timeScale().getVisibleLogicalRange()
-    if (range) {
-      const middle = (range.from + range.to) / 2
-      this.chart
-        .timeScale()
-        .setVisibleLogicalRange({ from: middle - this.wide / 2, to: middle + this.wide / 2 })
+    const { before } = this
+    const now = this.shown()
+    if (before && now) {
+      const added = indexOf(now.bars, now.timeframe, before.first)
+      this.chart.timeScale().setVisibleLogicalRange({ from: before.from + added, to: before.to + added })
+      if (before.prices) this.series.priceScale().setVisibleRange(before.prices)
+      else this.series.priceScale().setAutoScale(true)
     }
-    this.series.priceScale().setAutoScale(true)
+    this.forgetZoom()
+  }
+
+  /** The chart goes somewhere else: there is nothing to zoom out to. */
+  forgetZoom() {
+    this.before = null
     useDrawings.setState({ zoomed: false })
   }
 

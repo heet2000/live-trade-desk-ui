@@ -285,9 +285,25 @@ describe('drawing on the chart', () => {
     expect(FakeChart.last?.range).toEqual({ from: 1.5, to: 10.5 })
     expect(FakeChart.last?.series.candles?.range).toEqual({ from: 100, to: 160 })
     await tool('Zoom out')
-    expect(FakeChart.last?.range).toEqual({ from: -44, to: 56 }) // 100 wide, as before
+    expect(FakeChart.last?.range).toEqual({ from: 500, to: 600 }) // exactly as before
     expect(FakeChart.last?.series.candles?.range).toBe('auto')
     expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+
+    // prices that were set by hand come back too, and two zooms in are one zoom out
+    const series = FakeChart.last?.series.candles
+    if (series) series.range = { from: 50, to: 170 }
+    for (let zooms = 0; zooms < 2; zooms++) {
+      await tool('Zoom in')
+      pull([20, 100], [100, 40])
+    }
+    await tool('Zoom out')
+    expect(FakeChart.last?.range).toEqual({ from: 500, to: 600 })
+    expect(series?.range).toEqual({ from: 50, to: 170 })
+    await tool('Zoom in')
+    pull([20, 100], [100, 40])
+    await userEvent.click(screen.getByRole('button', { name: 'Reset view' }))
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    expect(series?.range).toBe('auto')
     expect(kept()).toEqual([])
   })
 

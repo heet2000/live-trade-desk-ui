@@ -16,6 +16,7 @@ import { errorMessage } from '@desk/api-client'
 import { useDesk, type LiveInstrument } from '@desk/live-stream'
 import { useUi } from '../../lib/ui'
 import { price, signed } from './model'
+import { wheelOnPrices } from './priceZoom'
 import { fetchCandles } from './chartApi'
 import { CandleBook, isDaily, TIMEFRAMES, type Bar, type Timeframe } from './candles'
 import { useChartView, type ChartStyle } from './chartView'
@@ -29,6 +30,11 @@ const RIGHT_GAP = 6
 /** While ticks come, the backend's own candles replace ours this often. */
 const REFRESH_MS = 60_000
 const FADE_MS = 280
+/** Room for 10,000: a wider label would push the candles sideways while the prices zoom. */
+const PRICES_WIDTH = 64
+/** The wheel on the price axis shows at least this many price steps, and at most this many times the highest price. */
+const LEAST_STEPS = 5
+const MOST_HEIGHTS = 2
 /** At most this many pages back to reach the start of an old drawing. */
 const PAGES_BACK = 10
 
@@ -205,7 +211,7 @@ export default function PriceChart({
     if (!element) return
     const chart = createChart(element, {
       autoSize: true,
-      rightPriceScale: { borderVisible: false },
+      rightPriceScale: { borderVisible: false, minimumWidth: PRICES_WIDTH },
       timeScale: { borderVisible: false, rightOffset: RIGHT_GAP, barSpacing: 8, minBarSpacing: 1 },
     })
     const chartParts: Parts = {
@@ -252,7 +258,15 @@ export default function PriceChart({
         chartParts.candles.priceScale().setAutoScale(true)
     }
     element.addEventListener('dblclick', fitPrices)
+    const stopWheel = wheelOnPrices(element, chart, chartParts.candles, () => {
+      const bars = shown.current ? (book.get(shown.current)?.bars ?? []) : []
+      return {
+        least: LEAST_STEPS * 10 ** -control.decimals,
+        most: MOST_HEIGHTS * bars.reduce((highest, bar) => Math.max(highest, bar.high), 0),
+      }
+    })
     return () => {
+      stopWheel()
       element.removeEventListener('dblclick', fitPrices)
       control.stop()
       draw.current = null
@@ -324,11 +338,15 @@ export default function PriceChart({
       const element = box.current
       if (!chartParts || !element || wanted.current !== timeframe) return
       const scale = chartParts.chart.timeScale()
+      const same = shown.current === timeframe // only the time zone is new: the view stays as it is
       // keep the place: at the newest candle, or around the same moment
       const middle =
         shown.current && scale.scrollPosition() < -1 ? scale.coordinateToTime(scale.width() / 2) : null
       if (shown.current) fadeFrom(chartParts.chart, element)
-      draw.current?.zoomOut()
+      if (!same) {
+        draw.current?.zoomOut()
+        chartParts.candles.priceScale().setAutoScale(true) // the old prices can cut the new candles off
+      }
       shown.current = timeframe
       const format = formats(timeframe, timeZone)
       chartParts.chart.applyOptions({
@@ -338,10 +356,11 @@ export default function PriceChart({
       fill(timeframe)
       const bars = book.get(timeframe)?.bars ?? []
       const index = middle === null ? -1 : bars.findIndex((bar) => bar.time >= Number(middle))
-      scale.scrollToPosition(
-        index > 0 ? index - bars.length + scale.width() / scale.options().barSpacing / 2 : RIGHT_GAP,
-        false,
-      )
+      if (!same)
+        scale.scrollToPosition(
+          index > 0 ? index - bars.length + scale.width() / scale.options().barSpacing / 2 : RIGHT_GAP,
+          false,
+        )
       setHover(null)
       setReady(timeframe)
       setFailed(null)
@@ -425,6 +444,13 @@ export default function PriceChart({
     }
   }, [id, book, fill, trades])
 
+  /** The newest candles at their first width, and the prices fit by themselves. */
+  const resetView = () => {
+    draw.current?.forgetZoom()
+    parts.current?.candles.priceScale().setAutoScale(true)
+    parts.current?.chart.timeScale().resetTimeScale()
+  }
+
   const bar = hover && hover.time !== last?.time ? hover : last // the running candle: always as it is now
   const shownPrice = (value: number) => price(value, decimals)
   return (
@@ -445,6 +471,15 @@ export default function PriceChart({
           ))}
         </div>
         <span className="grow" />
+        <div className="button-group">
+          <button
+            type="button"
+            title="Back to the newest candles. A double click on the prices resets only the prices."
+            onClick={resetView}
+          >
+            Reset view
+          </button>
+        </div>
         <div role="group" aria-label="Chart style" className="button-group">
           {(['candles', 'line'] as const).map((chartStyle) => (
             <button
