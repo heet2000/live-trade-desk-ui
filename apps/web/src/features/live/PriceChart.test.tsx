@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useUi } from '../../lib/ui'
 import { ticksChannel, useDesk, type LiveTick } from '@desk/live-stream'
 import { FakeChart } from '../../test/fakeChart'
 import { instrument, snapshot } from '../../test/liveData'
@@ -74,6 +75,7 @@ beforeEach(() => {
   useDesk.getState().reset()
   useTabs.setState({ ...EMPTY_TABS })
   useChartView.setState({ timeframe: '1m', style: 'candles' })
+  useUi.getState().setTimeZone('America/New_York')
 })
 
 describe('the live chart', () => {
@@ -101,6 +103,79 @@ describe('the live chart', () => {
     expect(series.range).toBe(own)
     fireEvent.doubleClick(canvas, { clientX: 820 }) // the candles are 800 wide
     expect(series.range).toBe('auto')
+  })
+
+  /** The page with its chart; the candles are 800 wide and 400 high, the prices 60 wide. */
+  const openChart = async () => {
+    mockApi(routes())
+    const { unmount } = renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    await waitFor(() => {
+      expect(drawn()).toHaveLength(2)
+    })
+    const canvas = document.querySelector('.canvas')
+    const chart = FakeChart.last
+    const series = chart?.series.candles
+    if (!canvas || !chart || !series) throw new Error('no chart')
+    /** True: the chart library gets it. */
+    const wheel = (x: number, y: number, more: WheelEventInit = {}) =>
+      fireEvent.wheel(canvas, { clientX: x, clientY: y, deltaY: -100, ...more })
+    return { chart, series, canvas, wheel, unmount }
+  }
+
+  it('the wheel on the prices zooms them and nothing else; elsewhere it stays with the library', async () => {
+    const { chart, series, canvas, wheel, unmount } = await openChart()
+    const time = chart.range
+    for (const [x, y] of [
+      [400, 100], // the candles
+      [830, 420], // the corner under the prices
+      [865, 100], // right of the prices
+    ] as const)
+      expect(wheel(x, y)).toBe(true)
+    expect(series.range).toBe('auto')
+
+    expect(wheel(830, 100)).toBe(false) // price 100 is at 100: the middle of 0 to 200
+    const zoomed = series.priceScale().getVisibleRange()
+    expect(zoomed.to - zoomed.from).toBeCloseTo(181, 0)
+    expect(zoomed.to + zoomed.from).toBeCloseTo(200)
+    expect(chart.range).toBe(time)
+    wheel(830, 100, { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE }) // Firefox counts lines
+    const lines = series.priceScale().getVisibleRange()
+    expect(lines.to - lines.from).toBeCloseTo(199.2, 0)
+    expect(wheel(830, 100, { deltaY: 0, deltaX: 50 })).toBe(false) // sideways: the time stays too
+    expect(series.range).toEqual(lines)
+
+    // a tick, and what the page draws again with it, leave it as it is
+    send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 190 })
+    expect(series.range).toEqual(lines)
+
+    unmount()
+    expect(fireEvent.wheel(canvas, { clientX: 830, clientY: 100, deltaY: -100 })).toBe(true)
+  })
+
+  it('Reset view: the newest candles, and the prices fit again', async () => {
+    const { chart, series, wheel } = await openChart()
+    const newest = chart.range
+    wheel(830, 100)
+    chart.range = { from: 20, to: 40 }
+    await userEvent.click(screen.getByRole('button', { name: 'Reset view' }))
+    expect(series.range).toBe('auto')
+    expect(chart.range).toBe(newest)
+  })
+
+  it('another time frame fits the prices again, another time zone changes nothing', async () => {
+    const { series, wheel } = await openChart()
+    wheel(830, 100)
+    const zoomed = series.range
+    act(() => {
+      useUi.getState().setTimeZone('Asia/Kolkata')
+    })
+    expect(series.range).toBe(zoomed)
+    await userEvent.click(screen.getByRole('button', { name: '2m' }))
+    await ready('Gold Petal, 2m candles')
+    await waitFor(() => {
+      expect(series.range).toBe('auto')
+    })
   })
 
   it('shows candles without an open trade, and every tick moves them', async () => {

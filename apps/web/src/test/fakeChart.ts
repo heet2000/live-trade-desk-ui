@@ -33,7 +33,10 @@ export class FakeSeries {
     return {
       applyOptions: () => undefined,
       setVisibleRange: (range: Range) => (this.range = range),
+      getVisibleRange: () => (this.range === 'auto' ? { from: 0, to: 200 } : this.range),
       setAutoScale: () => (this.range = 'auto'),
+      options: () => ({ autoScale: this.range === 'auto' }),
+      width: () => 60,
     }
   }
   priceToCoordinate = (price: number) => 200 - price
@@ -50,13 +53,15 @@ interface Range {
   to: number
 }
 
+const NEWEST: Range = { from: 500, to: 600 }
+
 export class FakeChart {
   static last: FakeChart | null = null
   series: Record<string, FakeSeries> = {}
   options: Record<string, unknown> = {}
   screenshots = 0
   removed = false
-  range: Range = { from: 500, to: 600 }
+  range = NEWEST
   crosshair: (move: { time?: number }) => void = () => undefined
   scroll: (range: Range) => void = () => undefined
   constructor() {
@@ -76,6 +81,7 @@ export class FakeChart {
       subscribeVisibleLogicalRangeChange: (handler: (range: Range) => void) => (this.scroll = handler),
       getVisibleLogicalRange: () => this.range,
       setVisibleLogicalRange: (range: Range) => (this.range = range),
+      resetTimeScale: () => (this.range = NEWEST),
       scrollPosition: () => 0,
       scrollToPosition: () => undefined,
       coordinateToTime: () => null,

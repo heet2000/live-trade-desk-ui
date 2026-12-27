@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
 /** Drawing on the real chart, with the API answered here: needs only this frontend. */
 
@@ -27,10 +27,10 @@ const candles = (timeframe: string) => {
   }
 }
 
-async function open(page: Page) {
+async function open(page: Page, socket: (route: WebSocketRoute) => void = () => undefined) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.routeWebSocket(/\/api\/v1\/ws/, () => undefined)
+  await page.routeWebSocket(/\/api\/v1\/ws/, socket)
   await page.route(/\/api\//, (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/auth/me')
@@ -259,6 +259,102 @@ test('a double click on the price scale fits the prices again', async ({ page })
   expect(await span()).toBeLessThan(fitted * 0.8)
   await tool(page, 'Zoom out') // other candles than at first: about the same height
   await expect.poll(async () => Math.abs((await span()) / fitted - 1)).toBeLessThan(0.2)
+})
+
+/** The labels under the candles as a picture: equal pictures are the same times in the same places. */
+const times = async (page: Page) => {
+  const bounds = await box(page)
+  await page.mouse.move(bounds.x + bounds.width - 20, bounds.y + 200) // no cross on the candles
+  await page.waitForTimeout(400) // the old picture has faded out
+  const clip = { x: bounds.x, y: bounds.y + bounds.height - 24, width: bounds.width - 80, height: 24 }
+  return (await page.screenshot({ clip })).toString('base64')
+}
+/** The labels of the prices, without the times below them. */
+const prices = async (page: Page) => {
+  const bounds = await box(page)
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(400)
+  const clip = { x: bounds.x + bounds.width - 50, y: bounds.y, width: 50, height: bounds.height - 30 }
+  return (await page.screenshot({ clip })).toString('base64')
+}
+const wheel = async (page: Page, fromRight: number, deltaY: number) => {
+  const bounds = await box(page)
+  await page.mouse.move(bounds.x + bounds.width - fromRight, bounds.y + 200)
+  for (let notch = 0; notch < 5; notch++) await page.mouse.wheel(0, deltaY)
+}
+
+test('the wheel on the prices zooms only the prices; Reset view brings both back', async ({ page }) => {
+  const errors = await open(page)
+  const span = async () => (await priceAt(page, 60)) - (await priceAt(page, 360))
+  const [firstTimes, firstPrices, fitted] = [await times(page), await prices(page), await span()]
+
+  await wheel(page, 20, -100)
+  expect(await times(page)).toBe(firstTimes)
+  expect(await prices(page)).not.toBe(firstPrices)
+  const zoomed = await span()
+  expect(Math.log(zoomed / fitted)).toBeCloseTo(-0.5, 1)
+  for (let round = 0; round < 4; round++) await wheel(page, 20, 100) // past 10,000: a longer label
+  expect(await times(page)).toBe(firstTimes)
+  expect(await priceAt(page, 60)).toBeGreaterThan(10_000)
+  expect(Math.log((await span()) / fitted)).toBeCloseTo(1.5, 1)
+
+  // on the candles the wheel zooms the time, and the prices keep their zoom, also after a pull
+  await wheel(page, 500, -100)
+  expect(await times(page)).not.toBe(firstTimes)
+  await pull(page, [500, 100], [620, 100])
+  expect(Math.log((await span()) / fitted)).toBeCloseTo(1.5, 1)
+
+  await page.getByRole('button', { name: 'Reset view' }).click()
+  await expect.poll(() => times(page)).toBe(firstTimes)
+  await expect.poll(span).toBeCloseTo(fitted, -1)
+  expect(errors).toEqual([])
+})
+
+test('new ticks keep a zoom of the prices, and another time frame shows every candle', async ({ page }) => {
+  let tick: (price: number) => void = () => undefined
+  let seq = 0
+  await open(page, (socket) => {
+    const send = (type: 'snapshot' | 'delta', ticks: unknown[]) => {
+      const data = { instrumentId: 'MCX-GOLDPETAL', ticks }
+      socket.send(JSON.stringify({ ch: 'ticks:MCX-GOLDPETAL', seq: ++seq, type, at: Date.now(), data }))
+    }
+    socket.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as { op: string; channels?: string[] }
+      if (message.op === 'subscribe' && message.channels?.includes('ticks:MCX-GOLDPETAL'))
+        send('snapshot', [])
+    })
+    tick = (price) => {
+      const now = { id: seq, at: Date.now(), time: END + 60 + seq, price, qty: 1, volume: seq }
+      send('delta', [{ ...now, bid: null, ask: null }])
+    }
+  })
+  const span = async () => (await priceAt(page, 60)) - (await priceAt(page, 360))
+  const fitted = await span()
+  await wheel(page, 20, -100)
+  const [top, zoomed] = [await priceAt(page, 60), await span()]
+  await page.mouse.move(5, 5) // the legend shows the newest candle again
+  for (const price of [9700, 9990, 9850]) tick(price)
+  await expect(page.locator('.ohlc')).toContainText('C 9,850')
+  await expect(page.locator('.ohlc')).toContainText('H 9,990')
+  expect(await priceAt(page, 60)).toBe(top)
+  expect(await span()).toBe(zoomed)
+  await page.getByRole('button', { name: '1h', exact: true }).click()
+  await expect(page.locator('.plot')).toHaveAttribute('aria-busy', 'false')
+  await expect.poll(span).toBeGreaterThan(fitted * 0.8) // about the same prices as at first
+})
+
+test('Zoom out goes back to exactly the same times and prices', async ({ page }) => {
+  await open(page)
+  await pull(page, [400, 100], [560, 100]) // some candles back
+  await wheel(page, 20, 100) // and prices set by hand
+  const [firstTimes, firstPrices] = [await times(page), await prices(page)]
+  await tool(page, 'Zoom in')
+  await pull(page, [200, 100], [400, 250])
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible()
+  expect(await times(page)).not.toBe(firstTimes)
+  await tool(page, 'Zoom out')
+  expect(await times(page)).toBe(firstTimes)
+  expect(await prices(page)).toBe(firstPrices)
 })
 
 test('phone width: the tools are a row above the chart, and a finger draws', async ({ browser }) => {
