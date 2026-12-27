@@ -10,6 +10,7 @@ import { useUi, type ThemePreference } from '../lib/ui'
 import { DeskStreamContext, useChannels } from '../shared/stream'
 import { KillSwitchButton } from '../features/live/KillSwitch'
 import { useOpenTradeCount } from '../features/live/live'
+import { syncDrawings } from '../features/live/drawingSync'
 import { Menu } from '../features/live/Menu'
 import { menuAt, type MenuAt } from '../features/live/menuPlace'
 import { ToastView } from '../features/live/toast'
@@ -67,6 +68,9 @@ export function AppLayout() {
       desk.close()
     }
   }, [account.data, desk])
+
+  const user = account.data?.id
+  useEffect(() => (user === undefined ? undefined : syncDrawings(user)), [user])
 
   if (account.isPending) {
     return (

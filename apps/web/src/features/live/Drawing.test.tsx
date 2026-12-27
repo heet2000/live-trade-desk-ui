@@ -9,7 +9,14 @@ import { mockApi, renderPage } from '../../test/utils'
 import { useChartView } from './chartView'
 import { movePoint } from './drawControl'
 import type { DrawLayer, Scene } from './drawLayer'
-import { NEW_SESSION, savedDrawings, savedOptions, useDrawings, type Drawing } from './drawings'
+import {
+  followOtherTabs,
+  NEW_SESSION,
+  savedDrawings,
+  savedOptions,
+  useDrawings,
+  type Drawing,
+} from './drawings'
 import PriceChart from './PriceChart'
 import { ToastView } from './toast'
 import { useToast } from './toastStore'
@@ -323,6 +330,7 @@ describe('drawing on the chart', () => {
 
   it('shows what another tab drew, and says when the browser cannot save', async () => {
     await show()
+    const unfollow = followOtherTabs() // the app does this while somebody is signed in (drawingSync.ts)
     const key = `desk.live.drawings.${NIFTY}`
     act(() => {
       window.dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify([level(120)]) }))
@@ -333,6 +341,7 @@ describe('drawing on the chart', () => {
     })
     start([level(130)])
     full.mockRestore()
+    unfollow()
     expect(
       screen.getByText(/^This browser cannot save your drawings/, { selector: '.live-toast *' }),
     ).toBeInTheDocument()
