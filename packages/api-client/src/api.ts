@@ -30,16 +30,14 @@ function isCoded(data: unknown): data is { code: string; message: string } {
 /** Human-readable message for any thrown value (FastAPI validation errors included). */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (Array.isArray(error.detail)) {
-      return error.detail
-        .map((data: unknown) => {
-          const item = data as { location?: unknown[]; message?: string }
-          const field = Array.isArray(item.location) ? String(item.location[item.location.length - 1]) : ''
-          return field ? `${field}: ${item.message ?? ''}` : (item.message ?? '')
-        })
-        .join('; ')
-    }
-    return error.message
+    if (!Array.isArray(error.detail)) return error.message
+    // FastAPI's own names (`loc`, `msg`): the type is generated from the backend, so a wrong name does not compile
+    const problems = (error.detail as Partial<Schemas['ValidationError']>[]).flatMap((problem) => {
+      if (!problem.msg) return []
+      const field = problem.loc?.at(-1)
+      return field === undefined ? problem.msg : `${String(field)}: ${problem.msg}`
+    })
+    return problems.join('; ') || error.message
   }
   return error instanceof Error ? error.message : String(error)
 }

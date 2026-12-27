@@ -106,6 +106,7 @@ async function signedIn(
   live: unknown,
   status = 200,
   answer: (method: string, path: string) => Answer | undefined = () => undefined,
+  onConnection: (webSocket: WebSocketRoute) => (operation: string) => void = () => () => undefined,
 ) {
   const posts: { method: string; url: string; body: unknown; key: string | null }[] = []
   let socket: WebSocketRoute | null = null
@@ -121,8 +122,10 @@ async function signedIn(
   }
   await page.routeWebSocket(/\/api\/v1\/ws/, (webSocket) => {
     socket = webSocket
+    const onOperation = onConnection(webSocket)
     webSocket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as { op: string; channels?: string[] }
+      onOperation(message.op)
       if (message.op === 'subscribe' && message.channels?.includes('live:summary') && status === 200)
         webSocket.send(
           JSON.stringify({ ch: 'live:summary', seq: ++seq, type: 'snapshot', at: Date.now(), data: live }),
@@ -166,6 +169,29 @@ async function signedIn(
   }
   return { posts, push, sendTicks }
 }
+
+test('Reconnect now keeps one connection and never asks for the data again and again', async ({ page }) => {
+  const connections: { open: boolean; sent: string[] }[] = []
+  const stopped = { ...snapshot([gold(9820, [trade])]), feed: { status: 'stale', lastTickAt: null } }
+  await signedIn(page, stopped, 200, undefined, (webSocket) => {
+    const connection = { open: true, sent: [] as string[] }
+    connections.push(connection)
+    webSocket.onClose(() => {
+      connection.open = false
+      void webSocket.close() // the page hears of the close, as from a real server
+    })
+    return (operation) => {
+      connection.sent.push(operation)
+    }
+  })
+  for (let clicks = 1; clicks <= 2; clicks++) {
+    await page.getByRole('button', { name: 'Reconnect now' }).click()
+    await expect.poll(() => connections.length).toBe(clicks + 1)
+  }
+  await page.waitForTimeout(2_500) // longer than the first waits before a new try
+  expect(connections.map((connection) => connection.open)).toEqual([false, false, true])
+  expect(connections.flatMap((connection) => connection.sent)).not.toContain('resync')
+})
 
 test('live P&L follows the stream, and a trade closes after asking', async ({ page }) => {
   const { posts, push } = await signedIn(page, snapshot([gold(9820, [trade])]))
