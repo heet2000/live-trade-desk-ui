@@ -2,23 +2,17 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 
 import { api } from '@desk/api-client'
-import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
+import type { LiveInstrument, LivePrices, LiveTrade } from '@desk/live-stream'
 import { Ico } from '@desk/ui-kit'
 import { checkEdit, editFor, type Edit } from './edit'
 import { Side } from './InstrumentView'
 import { historyText, inr, pnl, pnlAt, price, qty, rMultiple, tone, when } from './model'
 
-interface PricePoint {
-  t: string
-  p: number
-}
-
-/** Price of the instrument since the trade opened (contract section 3.7); optional: without it no line. */
+/** Price of the instrument since the trade opened (GET /api/v1/live/trades/{key}/prices); optional: without it no line. */
 function usePrices(tradeKey: string, tick: number) {
   return useQuery({
     queryKey: ['live', 'prices', tradeKey, Math.floor(tick / 60_000)],
-    queryFn: () =>
-      api<{ points: PricePoint[] }>(`/api/v1/live/trades/${encodeURIComponent(tradeKey)}/prices?points=60`),
+    queryFn: () => api<LivePrices>(`/api/v1/live/trades/${encodeURIComponent(tradeKey)}/prices?points=60`),
     retry: false,
     staleTime: 60_000,
     placeholderData: (prev) => prev,

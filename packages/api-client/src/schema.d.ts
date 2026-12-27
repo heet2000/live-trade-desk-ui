@@ -1131,6 +1131,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Snapshot
+         * @description Everything the page shows at once. The WebSocket channel `live:summary` sends the same.
+         */
+        get: operations["snapshot_api_v1_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/instruments/{instrument_id}/close-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close All
+         * @description Close every trade of one instrument; optionally pause their strategies for today.
+         */
+        post: operations["close_all_api_v1_live_instruments__instrument_id__close_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/kill-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kill Switch
+         * @description Close every trade of every engine and pause every strategy for today.
+         */
+        post: operations["kill_switch_api_v1_live_kill_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/trades/{trade_key}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close
+         * @description Close a trade, or `qty` units of it, at market.
+         */
+        post: operations["close_api_v1_live_trades__trade_key__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/trades/{trade_key}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Levels
+         * @description Set the stop and the target (both are always sent).
+         */
+        patch: operations["levels_api_v1_live_trades__trade_key__levels_patch"];
+        trace?: never;
+    };
+    "/api/v1/live/trades/{trade_key}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prices
+         * @description The price since the trade opened, oldest first, for the small chart.
+         */
+        get: operations["prices_api_v1_live_trades__trade_key__prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/layout": {
         parameters: {
             query?: never;
@@ -4022,7 +4142,10 @@ export interface components {
             instruments: string[];
             /** Name */
             name: string;
-            /** Params */
+            /**
+             * Params
+             * @description empty when the lab cannot backtest this strategy
+             */
             params: components["schemas"]["LabParam"][];
             /** @description a suggested grid around the current values */
             sensitivity: components["schemas"]["LabSensitivityIn"] | null;
@@ -4032,7 +4155,10 @@ export interface components {
             timeframeScan: boolean;
             /** Timeframes */
             timeframes: string[];
-            /** Version */
+            /**
+             * Version
+             * @description 0 = no confirmed version yet
+             */
             version: number;
         };
         /** LabParam */
@@ -4133,6 +4259,279 @@ export interface components {
             maxOpenPositions: number;
             /** Maxtradesperday */
             maxTradesPerDay: number;
+        };
+        /** LiveAccepted */
+        LiveAccepted: {
+            /** Accepted */
+            accepted: string[];
+        };
+        /** LiveCan */
+        LiveCan: {
+            /** Close */
+            close: boolean;
+            /** Closepart */
+            closePart: boolean;
+            /** Editlevels */
+            editLevels: boolean;
+        };
+        /** LiveCloseAllIn */
+        LiveCloseAllIn: {
+            /**
+             * Pausestrategies
+             * @default false
+             */
+            pauseStrategies: boolean;
+        };
+        /** LiveCloseIn */
+        LiveCloseIn: {
+            /**
+             * Qty
+             * @description null: the whole trade
+             */
+            qty?: number | null;
+        };
+        /** LiveClosedTrade */
+        LiveClosedTrade: {
+            /**
+             * Closedat
+             * Format: date-time
+             */
+            closedAt: string;
+            /**
+             * Pnl
+             * @description rupees booked by this exit, after costs
+             */
+            pnl: number;
+            /** Qty */
+            qty: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "target" | "stop" | "trailing_stop" | "manual" | "kill_switch" | "time" | "other";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** Strategyname */
+            strategyName: string;
+            /** Tradekey */
+            tradeKey: string;
+        };
+        /** LiveErrorDetail */
+        LiveErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** LiveErrorOut */
+        LiveErrorOut: {
+            detail: components["schemas"]["LiveErrorDetail"];
+        };
+        /** LiveFeed */
+        LiveFeed: {
+            /** Lasttickat */
+            lastTickAt: string | null;
+            /**
+             * Status
+             * @description stale: no price for 5 s while the market of an open trade is open
+             * @enum {string}
+             */
+            status: "live" | "stale";
+        };
+        /** LiveHistoryItem */
+        LiveHistoryItem: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opened" | "stop_moved" | "target_set" | "partly_closed";
+            /**
+             * Price
+             * @description the fill, or the new level; null: trailing
+             */
+            price: number | null;
+            /**
+             * Qty
+             * @description units bought or sold (opened, partly_closed)
+             */
+            qty: number | null;
+        };
+        /** LiveInstrument */
+        LiveInstrument: {
+            /**
+             * Bookedtoday
+             * @description rupees booked today, after costs
+             */
+            bookedToday: number;
+            /**
+             * Changetoday
+             * @description price change since the previous session's close
+             */
+            changeToday: number;
+            /**
+             * Closedtoday
+             * @description newest first; the day is an India day
+             */
+            closedToday: components["schemas"]["LiveClosedTrade"][];
+            /** Description */
+            description: string;
+            /** Exchange */
+            exchange: string;
+            /**
+             * Instrumentid
+             * @description URL-safe id, e.g. MCX-GOLDPETAL
+             */
+            instrumentId: string;
+            /** Last */
+            last: number;
+            /** Lastpriceat */
+            lastPriceAt: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Pointvalue
+             * @description rupees per 1.0 price move per 1 unit of qty
+             */
+            pointValue: number;
+            /** Pricedecimals */
+            priceDecimals: number;
+            /** Ticksize */
+            tickSize: number;
+            /**
+             * Trades
+             * @description open trades, oldest first
+             */
+            trades: components["schemas"]["LiveTrade"][];
+            /**
+             * Unit
+             * @description unit of `qty`: g, lot or oz
+             */
+            unit: string;
+        };
+        /** LiveKillIn */
+        LiveKillIn: {
+            /**
+             * Confirm
+             * @description must be exactly "STOP"
+             * @default
+             */
+            confirm: string;
+        };
+        /** LiveLevelsIn */
+        LiveLevelsIn: {
+            /** Stop */
+            stop: number;
+            /**
+             * Target
+             * @description null: no target
+             */
+            target: number | null;
+        };
+        /** LivePricePoint */
+        LivePricePoint: {
+            /** P */
+            p: number;
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+        };
+        /** LivePrices */
+        LivePrices: {
+            /** Points */
+            points: components["schemas"]["LivePricePoint"][];
+        };
+        /** LiveSnapshot */
+        LiveSnapshot: {
+            /**
+             * Asof
+             * Format: date-time
+             */
+            asOf: string;
+            /**
+             * Currency
+             * @default INR
+             * @constant
+             */
+            currency: "INR";
+            feed: components["schemas"]["LiveFeed"];
+            /** Instruments */
+            instruments: components["schemas"]["LiveInstrument"][];
+            /** Strategiesrunning */
+            strategiesRunning: number;
+        };
+        /** LiveTrade */
+        LiveTrade: {
+            can: components["schemas"]["LiveCan"];
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "runtime" | "gold-petal" | "xau-replay";
+            /** Entry */
+            entry: number;
+            /**
+             * History
+             * @description oldest first, starting with `opened`
+             */
+            history: components["schemas"]["LiveHistoryItem"][];
+            /**
+             * Initialrisk
+             * @description price distance from the entry to the first stop (1 R)
+             */
+            initialRisk: number;
+            /**
+             * Openedat
+             * Format: date-time
+             */
+            openedAt: string;
+            /**
+             * Qty
+             * @description units still open, in the instrument's unit
+             */
+            qty: number;
+            /** Qtyopened */
+            qtyOpened: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closing" | "close_failed";
+            /** Statusmessage */
+            statusMessage: string | null;
+            /** Stop */
+            stop: number;
+            /** Strategyid */
+            strategyId: string;
+            /**
+             * Strategyname
+             * @description short label of the rule, e.g. HAB
+             */
+            strategyName: string;
+            /**
+             * Target
+             * @description null: the trade exits on its stop or its rules only
+             */
+            target: number | null;
+            /**
+             * Tradekey
+             * @description stable id across all engines; the prefix names the engine
+             */
+            tradeKey: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -4300,6 +4699,12 @@ export interface components {
             codeModule: string | null;
             /** Description */
             description: string;
+            /**
+             * Engine
+             * @description the paper engine that trades it
+             * @enum {string}
+             */
+            engine: "runtime" | "gold-petal" | "xau-replay";
             /** Instruments */
             instruments: string[];
             lastBacktest: components["schemas"]["LastBacktest"] | null;
@@ -4326,6 +4731,12 @@ export interface components {
         RegistryRow: {
             /** Codemodule */
             codeModule: string | null;
+            /**
+             * Engine
+             * @description the paper engine that trades it
+             * @enum {string}
+             */
+            engine: "runtime" | "gold-petal" | "xau-replay";
             /** Instruments */
             instruments: string[];
             lastBacktest: components["schemas"]["LastBacktest"] | null;
@@ -7298,6 +7709,362 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalStatsOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snapshot_api_v1_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSnapshot"];
+                };
+            };
+        };
+    };
+    close_all_api_v1_live_instruments__instrument_id__close_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description required: a new UUID for every action of the user */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveCloseAllIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAccepted"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_CLOSING, NOT_ALLOWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description BAD_QTY, STOP_WRONG_SIDE, TARGET_WRONG_SIDE, CONFIRM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description ENGINE_OFFLINE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+        };
+    };
+    kill_switch_api_v1_live_kill_switch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description required: a new UUID for every action of the user */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveKillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAccepted"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_CLOSING, NOT_ALLOWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description BAD_QTY, STOP_WRONG_SIDE, TARGET_WRONG_SIDE, CONFIRM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description ENGINE_OFFLINE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+        };
+    };
+    close_api_v1_live_trades__trade_key__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description required: a new UUID for every action of the user */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                trade_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAccepted"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_CLOSING, NOT_ALLOWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description BAD_QTY, STOP_WRONG_SIDE, TARGET_WRONG_SIDE, CONFIRM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description ENGINE_OFFLINE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+        };
+    };
+    levels_api_v1_live_trades__trade_key__levels_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description required: a new UUID for every action of the user */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                trade_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveLevelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTrade"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description TRADE_CLOSING, NOT_ALLOWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description BAD_QTY, STOP_WRONG_SIDE, TARGET_WRONG_SIDE, CONFIRM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description ENGINE_OFFLINE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+        };
+    };
+    prices_api_v1_live_trades__trade_key__prices_get: {
+        parameters: {
+            query?: {
+                points?: number;
+            };
+            header?: never;
+            path: {
+                trade_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivePrices"];
+                };
+            };
+            /** @description TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
                 };
             };
             /** @description Validation Error */

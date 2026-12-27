@@ -222,7 +222,7 @@ export const strategySpecJsonSchema = {
           type: 'string',
         },
         module: {
-          pattern: '^app\\.strategies\\.[a-z0-9_.]+$',
+          pattern: '^app\\.(strategies\\.[a-z0-9_.]+|gold_petal)$',
           title: 'Module',
           type: 'string',
         },
