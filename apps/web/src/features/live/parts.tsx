@@ -17,10 +17,10 @@ export function Head({
   action?: ReactNode
 }) {
   return (
-    <div className="lv-head">
-      <div className="t">
+    <div className="live-head">
+      <div className="head-total">
         <span>{label}</span>
-        <div className={`m ${stale ? 'mut' : tone(value)}`} data-testid="head-total">
+        <div className={`number ${stale ? 'dimmed' : tone(value)}`} data-testid="head-total">
           {inr(value)}
         </div>
       </div>
@@ -43,9 +43,9 @@ export function Fact({
   extra?: ReactNode
 }) {
   return (
-    <div className="lv-fact">
+    <div className="live-fact">
       <span>{label}</span>
-      <b className={`m ${className}`}>{value}</b>
+      <b className={`number ${className}`}>{value}</b>
       {extra}
     </div>
   )
@@ -62,7 +62,7 @@ export function StaleBanner({
   onReconnect: () => void
 }) {
   return (
-    <div className="lv-ban" role="alert">
+    <div className="live-banner" role="alert">
       <Ico name="wifi" size={18} />
       <span>
         Prices stopped{since ? ` at ${since}` : ''}, so this P&amp;L is old. Your stops keep running on the
@@ -70,7 +70,7 @@ export function StaleBanner({
       </span>
       <span className="grow" />
       {reconnecting && <span className="muted">Trying again…</span>}
-      <button type="button" className="btn2" onClick={onReconnect}>
+      <button type="button" className="button-secondary" onClick={onReconnect}>
         Reconnect now
       </button>
     </div>
@@ -79,18 +79,18 @@ export function StaleBanner({
 
 export function ClosedToday({ rows, timeZone }: { rows: ClosedRow[]; timeZone: string }) {
   return (
-    <section className="lv-cl" aria-label="Closed today">
+    <section className="live-closed" aria-label="Closed today">
       <h2>Closed today</h2>
       {rows.length ? (
         rows.map((row) => (
-          <div className="c" key={row.key}>
+          <div className="closed-row" key={row.key}>
             <span>{row.what}</span>
-            <span className="mut h">{row.closed.strategyName}</span>
-            <span className="m mut h" style={{ fontSize: 12 }}>
+            <span className="dimmed phone-hidden">{row.closed.strategyName}</span>
+            <span className="number dimmed phone-hidden" style={{ fontSize: 12 }}>
               {clock(row.closed.closedAt, timeZone)}
             </span>
-            <span className="mut h">{EXIT_WORD[row.closed.reason] ?? 'Closed'}</span>
-            <span className={`m e ${tone(row.closed.pnl)}`}>{inr(row.closed.pnl)}</span>
+            <span className="dimmed phone-hidden">{EXIT_WORD[row.closed.reason] ?? 'Closed'}</span>
+            <span className={`number align-end ${tone(row.closed.pnl)}`}>{inr(row.closed.pnl)}</span>
           </div>
         ))
       ) : (
@@ -111,7 +111,7 @@ export function Empty({
   children: ReactNode
 }) {
   return (
-    <div className={`lv-nil${slim ? ' slim' : ''}`}>
+    <div className={`live-empty${slim ? ' slim' : ''}`}>
       <h2>{title}</h2>
       {children}
     </div>
@@ -122,11 +122,11 @@ export function Empty({
 export function LoadingShapes() {
   return (
     <div aria-busy="true" aria-label="Loading live trades">
-      <div className="lv-head">
+      <div className="live-head">
         {[190, 120, 120].map((width, index) => (
           <i
             key={width + index}
-            className="lv-sk"
+            className="live-skeleton"
             style={{
               width,
               height: index ? 18 : 34,
@@ -148,9 +148,9 @@ export function LoadingShapes() {
               padding: '0 24px',
             }}
           >
-            <i className="lv-sk" style={{ width: 150 }} />
-            <i className="lv-sk" style={{ width, marginLeft: 300, height: 6 }} />
-            <i className="lv-sk" style={{ width: 70, marginLeft: 'auto' }} />
+            <i className="live-skeleton" style={{ width: 150 }} />
+            <i className="live-skeleton" style={{ width, marginLeft: 300, height: 6 }} />
+            <i className="live-skeleton" style={{ width: 70, marginLeft: 'auto' }} />
           </div>
         ))}
       </div>

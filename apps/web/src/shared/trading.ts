@@ -10,8 +10,9 @@ export function inr(value: number, sign = true): string {
   return `${prefix}₹${rupeeFormat.format(Math.abs(rounded))}`
 }
 
-/** "pos", "neg" or "" for a rupee amount (the sign is shown as well, so colour is never the only cue). */
-export const tone = (value: number) => (Math.round(value) > 0 ? 'pos' : Math.round(value) < 0 ? 'neg' : '')
+/** "positive", "negative" or "" for a rupee amount (the sign is shown as well, so colour is never the only cue). */
+export const tone = (value: number) =>
+  Math.round(value) > 0 ? 'positive' : Math.round(value) < 0 ? 'negative' : ''
 
 export function price(value: number, decimals: number): string {
   let format = priceFormat.get(decimals)

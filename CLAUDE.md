@@ -32,11 +32,13 @@ After any code change, use the regression-tests skill before you commit. A commi
 - **Remove what is no longer used.** When a change replaces or drops code, delete the dead code, files,
   fixtures, tests, config, types and docs that belonged only to it, in the same change. Check with
   `grep` that nothing still refers to it.
-- **Names say what they hold.** Variables, arguments, loop and callback names, fields, props, functions, types and
-  files, in tests too: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`. No one- or two-letter names
+- **Names say what they hold.** Variables, arguments, loop and callback names, fields, props, functions, types,
+  files, CSS classes and keyframes, in tests and scripts too: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`. No one- or two-letter names
   and no cryptic short forms (`cfg`, `msg`, `res`, `idx`). Style: `camelCase`, components and types `PascalCase`,
   constants `UPPER_CASE`. The few short names that are allowed (`id`, `ok`, `at`, `x`, `y`, ...) are listed in
-  `packages/config/eslint.js`, and ESLint checks the rule. Keys of the API and the WebSocket keep their names.
+  `packages/config/eslint.js`, and ESLint checks the rule. CSS classes and
+  keyframes are `kebab-case` in full words (`live-trade-name`, not `lv-who`); `src/test/cssNames.test.ts` checks them.
+  The colour variables (`--pos`, `--neg`, `--act`) keep the names of the Figma file. Keys of the API and the WebSocket keep their names.
 
 ## Where things are
 

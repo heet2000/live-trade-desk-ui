@@ -97,7 +97,7 @@ export function LoginPage() {
             <span className="muted">Use your desk account to continue.</span>
           </div>
           <div className="field">
-            <label className="lbl" htmlFor="email">
+            <label className="field-label" htmlFor="email">
               Email
             </label>
             <input
@@ -114,7 +114,7 @@ export function LoginPage() {
           </div>
           <div className="field">
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <label className="lbl" htmlFor="password">
+              <label className="field-label" htmlFor="password">
                 Password
               </label>
               <button
@@ -145,13 +145,13 @@ export function LoginPage() {
           </div>
           <ErrorBanner error={error} />
           {notice && <div className="notice">{notice}</div>}
-          <button className="btn" type="submit" disabled={busy}>
+          <button className="button" type="submit" disabled={busy}>
             Sign in
           </button>
           <div className="row" style={{ justifyContent: 'center' }}>
             <span className="muted">or</span>
           </div>
-          <button className="btn2" type="button" onClick={() => void demo()} disabled={busy}>
+          <button className="button-secondary" type="button" onClick={() => void demo()} disabled={busy}>
             Open demo workspace
           </button>
           <span className="muted" style={{ textAlign: 'center' }}>

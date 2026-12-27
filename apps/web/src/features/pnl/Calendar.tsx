@@ -5,7 +5,7 @@ import { inr, tone, trades } from '../../shared/trading'
 import { addMonths, dayName, inrShort, level, monthName, weeks, type PnlDay, type StrategyPnl } from './pnl'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const word = (pnl: number) => ({ pos: 'profit', neg: 'loss', '': 'no profit or loss' })[tone(pnl)]
+const word = (pnl: number) => ({ positive: 'profit', negative: 'loss', '': 'no profit or loss' })[tone(pnl)]
 
 interface Props {
   data: StrategyPnl
@@ -32,10 +32,10 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
   return (
     <section className="panel" aria-label="Profit and loss by day">
       <div className="panel-head">
-        <div className="pl-month">
+        <div className="pnl-month">
           <button
             type="button"
-            className="btn2"
+            className="button-secondary"
             aria-label="Month before"
             disabled={month <= first}
             onClick={() => {
@@ -44,12 +44,12 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
           >
             <Ico name="left" />
           </button>
-          <h2 className="h2" aria-live="polite">
+          <h2 className="section-title" aria-live="polite">
             {monthName(month)}
           </h2>
           <button
             type="button"
-            className="btn2"
+            className="button-secondary"
             aria-label="Month after"
             disabled={month >= thisMonth}
             onClick={() => {
@@ -59,12 +59,12 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
             <Ico name="right" />
           </button>
         </div>
-        <span className="pl-sum">
-          <b className={`num ${tone(sum?.pnl ?? 0)}`}>{inr(sum?.pnl ?? 0)}</b>
+        <span className="pnl-month-total">
+          <b className={`numeric ${tone(sum?.pnl ?? 0)}`}>{inr(sum?.pnl ?? 0)}</b>
           <span className="muted">{trades(sum?.trades ?? 0)} this month</span>
         </span>
       </div>
-      <table className="pl-cal">
+      <table className="pnl-calendar">
         <thead>
           <tr>
             {WEEKDAYS.map((weekday) => (
@@ -96,18 +96,18 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
           ))}
         </tbody>
       </table>
-      <div className="pl-legend muted">
+      <div className="pnl-legend muted">
         <span>
           Big loss{' '}
           {[4, 3, 2, 1].map((level) => (
-            <i key={level} data-tone="neg" data-level={level} />
+            <i key={level} data-tone="negative" data-level={level} />
           ))}{' '}
           small loss
         </span>
         <span>
           Small profit{' '}
           {[1, 2, 3, 4].map((level) => (
-            <i key={level} data-tone="pos" data-level={level} />
+            <i key={level} data-tone="positive" data-level={level} />
           ))}{' '}
           big profit
         </span>
@@ -131,11 +131,11 @@ function Day({
   onPick: () => void
 }) {
   const dayOfMonth = Number(date.slice(8))
-  if (!result) return <span className="pl-day">{dayOfMonth}</span>
+  if (!result) return <span className="pnl-day">{dayOfMonth}</span>
   return (
     <button
       type="button"
-      className="pl-day"
+      className="pnl-day"
       data-tone={tone(result.pnl) || undefined}
       data-level={level(result.pnl, biggest)}
       aria-pressed={picked}
@@ -143,8 +143,8 @@ function Day({
       onClick={onPick}
     >
       <span>{dayOfMonth}</span>
-      <b className="num wide">{inr(result.pnl)}</b>
-      <b className="num narrow">{inrShort(result.pnl)}</b>
+      <b className="numeric wide">{inr(result.pnl)}</b>
+      <b className="numeric narrow">{inrShort(result.pnl)}</b>
       <small className="wide">{trades(result.trades)}</small>
     </button>
   )

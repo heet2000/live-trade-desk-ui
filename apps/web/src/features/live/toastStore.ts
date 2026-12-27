@@ -5,7 +5,7 @@ import type { IconName } from '@desk/ui-kit'
 export interface Toast {
   id: number
   icon: IconName
-  tone: 'pos' | 'neg' | 'mut'
+  tone: 'positive' | 'negative' | 'dimmed'
   text: string
   action?: { label: string; run: () => void }
   /** 0: stays until dismissed. */

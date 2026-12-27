@@ -44,9 +44,9 @@ describe('live ticks', () => {
 
     send(tick(1, 9823))
     expect(price()).toHaveTextContent('9,823+18 today')
-    expect(screen.getByText('9,823', { selector: '.lv-px' })).toHaveClass('up1')
+    expect(screen.getByText('9,823', { selector: '.live-price' })).toHaveClass('rise-odd')
     send(tick(2, 9822))
-    expect(screen.getByText('9,822', { selector: '.lv-px' })).toHaveClass('dn0')
+    expect(screen.getByText('9,822', { selector: '.live-price' })).toHaveClass('fall-even')
   })
 
   it('lists every trade, newest first, also at the same price', async () => {
@@ -81,7 +81,7 @@ describe('live ticks', () => {
     expect(rows()).toHaveLength(1)
     send(tick(2, 9810))
     expect(screen.getByRole('button', { name: 'Buy 3 g, HAB, +₹30' })).toBeInTheDocument()
-    expect(screen.getByText('+₹30', { selector: '.lv-pv' }).className).toMatch(/dn[01]/)
+    expect(screen.getByText('+₹30', { selector: '.live-profit' }).className).toMatch(/fall-(even|odd)/)
   })
 })
 

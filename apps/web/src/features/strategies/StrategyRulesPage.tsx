@@ -21,7 +21,7 @@ export function StrategyRulesPage() {
     return (
       <div className="stack" style={{ gap: 16 }}>
         <Back />
-        <h1 className="h1">{missing ? 'No such strategy' : 'Could not load the strategy'}</h1>
+        <h1 className="page-title">{missing ? 'No such strategy' : 'Could not load the strategy'}</h1>
         {missing ? (
           <p className="muted">The backend has no registered strategy “{strategyId}”.</p>
         ) : (
@@ -33,12 +33,12 @@ export function StrategyRulesPage() {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <Back />
-      <header className="st-head">
-        <div className="st-title">
-          <h1 className="h1">{strategy.name}</h1>
+      <header className="strategy-head">
+        <div className="strategy-title">
+          <h1 className="page-title">{strategy.name}</h1>
           <StateChip state={strategy.state} />
         </div>
-        <span className="st-meta muted num">
+        <span className="strategy-meta muted numeric">
           {strategy.strategyId} · v{strategy.version} · {strategy.instruments.join(', ')} ·{' '}
           {strategy.timeframe}
         </span>
@@ -50,7 +50,7 @@ export function StrategyRulesPage() {
 
 function Back() {
   return (
-    <Link className="st-back" to="/strategies">
+    <Link className="strategy-back" to="/strategies">
       <Ico name="left" /> All strategies
     </Link>
   )
@@ -75,7 +75,7 @@ function RulesPdf({ detail: strategy }: { detail: Strategy }) {
         ) : (
           <>
             <strong>Could not load the rules PDF.</strong> {errorMessage(pdf.error)}{' '}
-            <button type="button" className="btn2" onClick={() => void pdf.refetch()}>
+            <button type="button" className="button-secondary" onClick={() => void pdf.refetch()}>
               Try again
             </button>
           </>
@@ -110,14 +110,14 @@ function PdfFrame({ blob, name, file }: { blob: Blob; name: string; file: string
   return (
     <>
       <div className="row" style={{ gap: 8 }}>
-        <a className="btn2" href={url} target="_blank" rel="noreferrer">
+        <a className="button-secondary" href={url} target="_blank" rel="noreferrer">
           Open the PDF
         </a>
-        <a className="btn2" href={url} download={file}>
+        <a className="button-secondary" href={url} download={file}>
           Save the PDF
         </a>
       </div>
-      <iframe className="st-pdf" src={url} title={`Rules of ${name} (PDF)`} />
+      <iframe className="strategy-pdf" src={url} title={`Rules of ${name} (PDF)`} />
     </>
   )
 }

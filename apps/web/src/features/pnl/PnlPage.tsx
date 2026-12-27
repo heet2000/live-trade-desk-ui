@@ -21,14 +21,14 @@ export function PnlPage() {
   const missing = pnl.error instanceof ApiError && [404, 501].includes(pnl.error.status)
 
   return (
-    <div className="stack pl">
+    <div className="stack pnl">
       <PageHeader
         title="P&L"
         subtitle="Closed paper trades, after costs"
         actions={
           rows.length > 0 && (
-            <label className="field pl-pick">
-              <span className="lbl">Strategy</span>
+            <label className="field pnl-pick">
+              <span className="field-label">Strategy</span>
               <select
                 className="input"
                 value={picked?.strategyId}
@@ -71,22 +71,22 @@ function Results({ data }: { data: StrategyPnl }) {
   const { total } = data
   return (
     <>
-      <dl className="pl-total">
+      <dl className="pnl-total">
         <div>
           <dt>Total P&L</dt>
-          <dd className={`num ${tone(total.pnl)}`}>{inr(total.pnl)}</dd>
+          <dd className={`numeric ${tone(total.pnl)}`}>{inr(total.pnl)}</dd>
         </div>
         <div>
           <dt>Closed trades</dt>
-          <dd className="num">{total.trades}</dd>
+          <dd className="numeric">{total.trades}</dd>
         </div>
         <div>
           <dt>Won</dt>
-          <dd className="num">{total.won}</dd>
+          <dd className="numeric">{total.won}</dd>
         </div>
         <div>
           <dt>Lost</dt>
-          <dd className="num">{total.lost}</dd>
+          <dd className="numeric">{total.lost}</dd>
         </div>
       </dl>
       <Calendar

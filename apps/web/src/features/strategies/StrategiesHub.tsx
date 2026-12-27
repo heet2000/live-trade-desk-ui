@@ -17,7 +17,7 @@ export function StrategiesHub() {
   const paper = rows.filter((strategy) => strategy.state === 'PAPER_TRADING').length
 
   return (
-    <div className="stack st-list" style={{ gap: 16 }}>
+    <div className="stack strategy-list" style={{ gap: 16 }}>
       <PageHeader
         title="Strategies"
         subtitle={`${String(paper)} of ${String(rows.length)} in paper trading · open one to read its rules`}
@@ -26,34 +26,34 @@ export function StrategiesHub() {
       {registry.isPending ? (
         <Loading />
       ) : rows.length ? (
-        <ul className="st-grid" aria-label="Strategies">
+        <ul className="strategy-grid" aria-label="Strategies">
           {rows.map((strategy) => {
             const trades = open ? (open.get(strategy.strategyId) ?? 0) : null
             return (
               <li key={strategy.strategyId}>
                 <Link
-                  className="st-card"
+                  className="strategy-card"
                   data-state={strategy.state}
                   to={`/strategies/${encodeURIComponent(strategy.strategyId)}`}
                   aria-label={`${strategy.name}, ${STATE_LABEL[strategy.state]}: read its rules`}
                 >
-                  <div className="st-top">
-                    <h2 className="st-name">{strategy.name}</h2>
+                  <div className="strategy-top">
+                    <h2 className="strategy-name">{strategy.name}</h2>
                     <StateChip state={strategy.state} />
                   </div>
-                  <dl className="st-facts">
+                  <dl className="strategy-facts">
                     <dt>Trades</dt>
-                    <dd className="num">
+                    <dd className="numeric">
                       {strategy.instruments.join(', ')} · {strategy.timeframe}
                     </dd>
                     <dt>Open trades</dt>
-                    <dd className="num">{trades ?? '–'}</dd>
+                    <dd className="numeric">{trades ?? '–'}</dd>
                     <dt>Id</dt>
-                    <dd className="num muted">
+                    <dd className="numeric muted">
                       {strategy.strategyId} · v{strategy.version}
                     </dd>
                   </dl>
-                  <span className="st-open">
+                  <span className="strategy-open">
                     Read the rules (PDF) <Ico name="right" />
                   </span>
                 </Link>

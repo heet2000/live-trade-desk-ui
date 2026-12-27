@@ -60,7 +60,7 @@ export function KillSwitchButton({ className }: { className: string }) {
                 setOpen(false)
                 tell({
                   icon: 'power',
-                  tone: 'neg',
+                  tone: 'negative',
                   text: `Stopped. ${String(count)} trades are closing, booking about ${inr(booked)}. All strategies are paused.`,
                 })
               },

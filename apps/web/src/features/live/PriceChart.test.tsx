@@ -109,7 +109,7 @@ describe('the live chart', () => {
     send(NIFTY, { id: 1, time: START + 86_400, price: 24150.5, qty: 0, volume: null })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
     expect(screen.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeInTheDocument()
-    expect(screen.getByText('24,150.50', { selector: '.lv-px' }).parentElement).toHaveTextContent(
+    expect(screen.getByText('24,150.50', { selector: '.live-price' }).parentElement).toHaveTextContent(
       '+50.00 today',
     )
     const tape = screen.getByRole('region', { name: 'Live ticks' })
@@ -157,7 +157,7 @@ describe('the live chart', () => {
     await waitFor(() => {
       expect(FakeChart.last?.screenshots).toBe(1)
     })
-    expect(document.querySelectorAll('.lv-fade')).toHaveLength(1)
+    expect(document.querySelectorAll('.live-fade')).toHaveLength(1)
     expect(savedView()).toEqual({ timeframe: '1h', style: 'candles' }) // for the next visit
   })
 

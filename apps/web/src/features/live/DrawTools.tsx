@@ -101,7 +101,7 @@ export function DrawTools({
   )
 
   return (
-    <div className="lv-draw" role="toolbar" aria-label="Drawing tools">
+    <div className="live-drawing-tools" role="toolbar" aria-label="Drawing tools">
       {tool('cursor', 'Cross', 'cross')}
       <span className="pair">
         {tool(state.line, LINE[state.line].name, LINE[state.line].icon)}
@@ -211,7 +211,7 @@ export function DrawOver({
   return (
     <>
       {drawing && !typing && (
-        <div className="lv-dsel" role="toolbar" aria-label="Chosen drawing">
+        <div className="live-drawing-options" role="toolbar" aria-label="Chosen drawing">
           {drawing.tool !== 'long' &&
             drawing.tool !== 'short' &&
             drawing.tool !== 'emoji' &&
@@ -258,7 +258,7 @@ export function DrawOver({
       {typing && (
         <input
           key={`${typing.anchor.time} ${typing.anchor.price}`}
-          className="lv-dtext"
+          className="live-drawing-text"
           aria-label="Text on the chart"
           placeholder="Type, then Enter"
           autoFocus

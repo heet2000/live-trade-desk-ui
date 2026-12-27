@@ -30,7 +30,7 @@ const page = () =>
 
 const toastText = async (text: string | RegExp) => {
   await waitFor(() => {
-    expect(document.querySelector('.lv-toast')?.textContent).toMatch(text)
+    expect(document.querySelector('.live-toast')?.textContent).toMatch(text)
   })
 }
 const posts = (calls: ReturnType<typeof mockApi>, method = 'POST') =>
@@ -460,7 +460,7 @@ describe('Live page: tab strip by keyboard and pointer', () => {
       name,
       trades: [trade({ tradeKey: `${id}-1`, strategyName: 'ORB', qty: 1 })],
     })
-  const order = () => screen.getAllByRole('tab').map((tab) => tab.querySelector('.nm')?.textContent)
+  const order = () => screen.getAllByRole('tab').map((tab) => tab.querySelector('.tab-name')?.textContent)
 
   afterEach(() => {
     vi.restoreAllMocks()
@@ -543,7 +543,7 @@ describe('Live page: tab strip by keyboard and pointer', () => {
 
   it('on a narrow desk the tabs that do not fit go under "N more"', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('lv-strip') ? 1000 : 0
+      return this.classList.contains('live-strip') ? 1000 : 0
     })
     const names = ['Gold Petal', 'Silver Mini', 'Zinc', 'Crude', 'Copper']
     mockApi({

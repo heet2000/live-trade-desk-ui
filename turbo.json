@@ -8,7 +8,10 @@
     "check-types": {
       "dependsOn": ["^check-types"]
     },
-    "lint": {},
+    "lint": {
+      "dependsOn": ["//#lint:scripts"]
+    },
+    "//#lint:scripts": {},
     "test": {
       "dependsOn": ["^check-types"]
     },

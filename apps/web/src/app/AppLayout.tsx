@@ -105,7 +105,7 @@ function Rail() {
           <Ico name={link.icon} size={20} />
           {link.label}
           {link.to === '/' && open > 0 && (
-            <span className="rail-badge num" aria-label={`${String(open)} open trades`}>
+            <span className="rail-badge numeric" aria-label={`${String(open)} open trades`}>
               {open}
             </span>
           )}

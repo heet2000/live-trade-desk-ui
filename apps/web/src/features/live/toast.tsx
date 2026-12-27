@@ -15,11 +15,11 @@ export function ToastView() {
   }, [toast, dismiss])
   return (
     <>
-      <div className="sr-only" role="status" aria-live="polite">
+      <div className="screen-reader-only" role="status" aria-live="polite">
         {toast?.text ?? ''}
       </div>
       {toast && (
-        <div className="lv-toast" key={toast.id}>
+        <div className="live-toast" key={toast.id}>
           <span className={toast.tone}>
             <Ico name={toast.icon} size={18} />
           </span>
@@ -27,7 +27,7 @@ export function ToastView() {
           {toast.action && (
             <button
               type="button"
-              className="btn2"
+              className="button-secondary"
               onClick={() => {
                 const run = toast.action?.run
                 dismiss()
@@ -39,7 +39,7 @@ export function ToastView() {
           )}
           <button
             type="button"
-            className="lv-ib"
+            className="live-icon-button"
             aria-label="Dismiss"
             onClick={dismiss}
             style={{ border: 0, background: 'none' }}

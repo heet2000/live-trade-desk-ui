@@ -85,7 +85,7 @@ export function remove(instrumentId: string, name: string, gone: Drawing[]) {
   const what = gone.length === 1 ? 'Drawing' : `${gone.length} drawings`
   useToast.getState().tell({
     icon: 'trash',
-    tone: 'mut',
+    tone: 'dimmed',
     text: `${what} removed from ${name}.`,
     durationMs: 8000,
     action: {
@@ -168,7 +168,7 @@ export class DrawControl {
         if (before.kept && !state.kept)
           useToast.getState().tell({
             icon: 'warn',
-            tone: 'neg',
+            tone: 'negative',
             text: 'This browser cannot save your drawings. They will be gone when you close the page.',
           })
         this.layer.refresh()

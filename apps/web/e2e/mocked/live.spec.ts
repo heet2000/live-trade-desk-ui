@@ -226,7 +226,7 @@ test('every tick shows at once, also without an open trade', async ({ page }) =>
   await expect(tape.getByRole('listitem')).toHaveCount(100)
   await expect(tape.getByRole('listitem').first()).toContainText('9,821')
   await expect(tape).toContainText('Traded today 5099 g')
-  await expect(page.locator('.lv-px')).toHaveText('9,821')
+  await expect(page.locator('.live-price')).toHaveText('9,821')
 })
 
 test('the live chart: ticks move it, every time frame and the line work, Nifty has its own', async ({
@@ -260,7 +260,7 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
     await chart.getByRole('button', { name: timeframe, exact: true }).click()
     await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
   }
-  await expect(page.locator('.lv-fade')).toHaveCount(0) // the old picture is gone after the change
+  await expect(page.locator('.live-fade')).toHaveCount(0) // the old picture is gone after the change
   await chart.getByRole('button', { name: 'Line', exact: true }).click()
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
 
@@ -314,7 +314,7 @@ const coded = (status: number, code: string, message: string): Answer => ({
   status,
   json: { detail: { code, message } },
 })
-const toast = (page: Page) => page.locator('.lv-toast')
+const toast = (page: Page) => page.locator('.live-toast')
 
 async function openGold(page: Page) {
   await page

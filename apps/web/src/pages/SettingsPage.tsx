@@ -60,10 +60,10 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
         actions={
           <>
             <span className="muted">{account.data?.display_name}</span>
-            <button type="button" className="btn2" onClick={() => void signOut()}>
+            <button type="button" className="button-secondary" onClick={() => void signOut()}>
               <Ico name="signout" /> Sign out
             </button>
-            <button type="button" className="btn" onClick={() => void save()}>
+            <button type="button" className="button" onClick={() => void save()}>
               Save changes
             </button>
           </>
@@ -75,10 +75,10 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
           {saved}
         </div>
       )}
-      <div className="two-col" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
+      <div className="two-columns" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
         <Panel title="Display">
           <div className="field">
-            <span className="lbl">Time zone</span>
+            <span className="field-label">Time zone</span>
             <Segmented
               label="Time zone"
               value={display.timezone}
@@ -94,7 +94,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
             />
           </div>
           <div className="field">
-            <span className="lbl">Theme</span>
+            <span className="field-label">Theme</span>
             <Segmented
               label="Theme"
               value={display.theme}

@@ -23,7 +23,7 @@ export function History({
     <section className="panel" aria-label="Trade history">
       <div className="panel-head">
         <div className="stack" style={{ gap: 2 }}>
-          <h2 className="h2">Trade history</h2>
+          <h2 className="section-title">Trade history</h2>
           <span className="muted">
             {day
               ? `${trades(list.length)} closed on ${dayName(day)}`
@@ -31,7 +31,7 @@ export function History({
           </span>
         </div>
         {day && (
-          <button type="button" className="btn2" onClick={onAll}>
+          <button type="button" className="button-secondary" onClick={onAll}>
             Show all days
           </button>
         )}
@@ -63,17 +63,17 @@ export function History({
             <tbody>
               {list.slice(0, shown).map((trade) => (
                 <tr key={trade.tradeKey}>
-                  <td className="num">{when(trade.closedAt, timeZone)}</td>
+                  <td className="numeric">{when(trade.closedAt, timeZone)}</td>
                   <td>
                     {trade.side === 'buy' ? 'Buy' : 'Sell'} {trade.qty} {trade.unit}, {trade.instrument}
                   </td>
                   <td>{trade.strategyName}</td>
-                  <td className="num">{when(trade.openedAt, timeZone)}</td>
-                  <td className="num right">{price(trade.entry, 2)}</td>
-                  <td className="num right">{price(trade.exit, 2)}</td>
+                  <td className="numeric">{when(trade.openedAt, timeZone)}</td>
+                  <td className="numeric right">{price(trade.entry, 2)}</td>
+                  <td className="numeric right">{price(trade.exit, 2)}</td>
                   <td>{EXIT_WORD[trade.reason] ?? 'Closed'}</td>
-                  <td className="num right">{inr(trade.costs, false)}</td>
-                  <td className={`num right ${tone(trade.pnl)}`}>{inr(trade.pnl)}</td>
+                  <td className="numeric right">{inr(trade.costs, false)}</td>
+                  <td className={`numeric right ${tone(trade.pnl)}`}>{inr(trade.pnl)}</td>
                 </tr>
               ))}
             </tbody>
@@ -87,7 +87,7 @@ export function History({
       {list.length > shown && (
         <button
           type="button"
-          className="btn2"
+          className="button-secondary"
           style={{ alignSelf: 'center' }}
           onClick={() => {
             setShown((count) => count + PAGE)

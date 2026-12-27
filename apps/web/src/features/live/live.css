@@ -1,6 +1,6 @@
 /* Live Trades (docs/design/Prototype/Live trades desk.html). Sizes, colours and timings follow the design.
  * Phone layout below 760 px of page width (container query), not of the window. */
-.lv {
+.live {
   container: live / size;
   height: 100%;
   display: flex;
@@ -9,24 +9,24 @@
   position: relative;
   background: var(--bg);
 }
-.lv .m {
+.live .number {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.lv .pos {
+.live .positive {
   color: var(--pos);
 }
-.lv .neg {
+.live .negative {
   color: var(--neg);
 }
-.lv .mut {
+.live .dimmed {
   color: var(--muted);
 }
-.lv .grow {
+.live .grow {
   flex: 1;
 }
-.lv button {
+.live button {
   background: none;
   border: 0;
   padding: 0;
@@ -37,7 +37,7 @@
 }
 
 /* ---------------------------------------------------------------- tab strip */
-.lv-strip {
+.live-strip {
   background: var(--strip);
   height: 52px;
   flex: none;
@@ -46,7 +46,7 @@
   padding: 0 12px 0 14px;
   position: relative;
 }
-.lv-tab {
+.live-tab {
   height: 42px;
   border-radius: 10px 10px 0 0;
   display: flex;
@@ -61,50 +61,50 @@
   user-select: none;
   -webkit-user-select: none;
   transition: background 0.15s;
-  animation: lv-tabin 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: live-tab-enter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes lv-tabin {
+@keyframes live-tab-enter {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
 }
-.lv-tab:hover {
+.live-tab:hover {
   background: var(--panel);
 }
-.lv-tab[aria-selected='true'] {
+.live-tab[aria-selected='true'] {
   background: var(--panel-2);
   color: var(--text);
   font-weight: 600;
   z-index: 2;
 }
-.lv-tab.fresh {
+.live-tab.fresh {
   background: var(--info-bg);
 }
-.lv-tab.pinned {
+.live-tab.pinned {
   padding-right: 14px;
 }
-.lv-tab .nm {
+.live-tab .tab-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.lv-tab .tot {
+.live-tab .tab-total {
   font-size: 12px;
   font-weight: 500;
   margin-left: auto;
 }
-.lv-tab .cnt {
+.live-tab .trade-count {
   font-size: 11px;
   background: var(--panel-2);
   border-radius: 9px;
   padding: 1px 6px;
   color: var(--text-2);
 }
-.lv-tab[aria-selected='true'] .cnt {
+.live-tab[aria-selected='true'] .trade-count {
   background: var(--border-strong);
 }
-.lv-tab .x {
+.live-tab .tab-close {
   width: 20px;
   height: 20px;
   border-radius: 12px;
@@ -113,11 +113,11 @@
   color: var(--muted);
   flex: none;
 }
-.lv-tab .x:hover {
+.live-tab .tab-close:hover {
   background: var(--border-strong);
   color: var(--text);
 }
-.lv-tab .sep {
+.live-tab .separator {
   position: absolute;
   right: 0;
   top: 13px;
@@ -125,11 +125,11 @@
   height: 16px;
   background: var(--border);
 }
-.lv-tab[aria-selected='true'] .sep,
-.lv-tab:hover .sep {
+.live-tab[aria-selected='true'] .separator,
+.live-tab:hover .separator {
   display: none;
 }
-.lv-tab .cv {
+.live-tab .tab-corner {
   position: absolute;
   bottom: 0;
   width: 10px;
@@ -137,29 +137,29 @@
   display: none;
   fill: var(--panel-2);
 }
-.lv-tab[aria-selected='true'] .cv {
+.live-tab[aria-selected='true'] .tab-corner {
   display: block;
 }
-.lv-tab .cv.a {
+.live-tab .tab-corner.left-corner {
   left: -10px;
 }
-.lv-tab .cv.b {
+.live-tab .tab-corner.right-corner {
   right: -10px;
 }
-.lv-tab.drag {
+.live-tab.drag {
   background: var(--panel-2);
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.55);
   z-index: 5;
   transition: none;
   border-radius: 10px;
 }
-.lv-tab.tight .cnt {
+.live-tab.tight .trade-count {
   display: none;
 }
-.lv-tab.tight:not([aria-selected='true']):not(:hover) .x {
+.live-tab.tight:not([aria-selected='true']):not(:hover) .tab-close {
   display: none;
 }
-.lv-plus {
+.live-plus {
   width: 36px;
   height: 42px;
   display: grid;
@@ -170,10 +170,10 @@
   flex: none;
   margin-left: 4px;
 }
-.lv-plus:hover {
+.live-plus:hover {
   background: var(--panel);
 }
-.lv-plus b {
+.live-plus b {
   position: absolute;
   right: -3px;
   top: 3px;
@@ -184,7 +184,7 @@
   padding: 0 5px;
   line-height: 16px;
 }
-.lv-more {
+.live-more {
   height: 32px;
   margin: 0 0 5px 8px;
   padding: 0 10px 0 12px;
@@ -200,7 +200,7 @@
 }
 
 /* ---------------------------------------------------------------- header */
-.lv-head {
+.live-head {
   background: var(--panel-2);
   min-height: 100px;
   flex: none;
@@ -209,48 +209,48 @@
   gap: 44px;
   padding: 0 24px;
 }
-.lv-head .t {
+.live-head .head-total {
   width: 252px;
   flex: none;
 }
-.lv-head .t .m {
+.live-head .head-total .number {
   font-size: 34px;
   font-weight: 700;
   line-height: 42px;
 }
-.lv-head .t > span {
+.live-head .head-total > span {
   color: var(--text-2);
   font-weight: 500;
   font-size: 12px;
 }
-.lv-fact > span {
+.live-fact > span {
   font-size: 12px;
   color: var(--muted);
   display: block;
   margin-bottom: 4px;
   white-space: nowrap;
 }
-.lv-fact b {
+.live-fact b {
   font-size: 17px;
   font-weight: 500;
 }
-.lv-fact i {
+.live-fact i {
   font-style: normal;
   font-size: 12px;
   margin-left: 8px;
 }
 /* the flash gets some air around the number without moving it */
-.lv-fact .lv-px {
+.live-fact .live-price {
   border-radius: 4px;
   padding: 3px 6px;
   margin: 0 -6px;
 }
-.lv-prog {
+.live-progress {
   height: 3px;
   background: var(--border);
   flex: none;
 }
-.lv-prog i {
+.live-progress i {
   display: block;
   height: 3px;
   background: var(--accent);
@@ -258,24 +258,24 @@
 }
 
 /* ---------------------------------------------------------------- body and filters */
-.lv-body {
+.live-body {
   flex: 1;
   display: flex;
   min-height: 0;
 }
-.lv-scr {
+.live-scroll {
   flex: 1;
   overflow: auto;
   container: list / inline-size;
 }
-.lv-fl {
+.live-filters {
   display: flex;
   align-items: center;
   gap: 8px;
   height: 56px;
   padding: 0 24px;
 }
-.lv-chip {
+.live-chip {
   flex: none;
   height: 32px;
   border-radius: 16px;
@@ -288,19 +288,19 @@
   color: var(--text-2);
   white-space: nowrap;
 }
-.lv-chip:hover {
+.live-chip:hover {
   border-color: var(--border-strong) !important;
 }
-.lv-chip[aria-pressed='true'] {
+.live-chip[aria-pressed='true'] {
   background: var(--panel-2) !important;
   border-color: var(--border-strong) !important;
   color: var(--text);
 }
-.lv-chip .m {
+.live-chip .number {
   font-size: 12px;
   font-weight: 400;
 }
-.lv-feed {
+.live-feed {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -309,17 +309,17 @@
   margin-right: 12px;
   white-space: nowrap;
 }
-.lv-dot {
+.live-dot {
   width: 8px;
   height: 8px;
   border-radius: 4px;
   background: var(--pos);
   flex: none;
 }
-.lv.stale .lv-dot {
+.live.stale .live-dot {
   background: var(--warn);
 }
-.lv-sel {
+.live-select {
   height: 32px;
   border: 1px solid var(--border) !important;
   border-radius: 6px;
@@ -332,16 +332,16 @@
 }
 
 /* ---------------------------------------------------------------- trade grid */
-.lv-g {
+.live-grid {
   display: grid;
   grid-template-columns: 208px 88px 88px 88px 28px minmax(0, 1fr) 28px 112px 60px 108px;
   align-items: center;
   padding: 0 24px;
 }
-.lv-g > .e {
+.live-grid > .align-end {
   text-align: right;
 }
-.lv-th {
+.live-column-heads {
   height: 40px;
   border-block: 1px solid var(--border-soft);
   font-size: 12px;
@@ -351,17 +351,17 @@
   background: var(--bg);
   z-index: 3;
 }
-.lv-ax {
+.live-axis {
   position: relative;
   height: 40px;
 }
-.lv-ax span {
+.live-axis span {
   position: absolute;
   top: 12px;
   transform: translateX(-50%);
   font-size: 11px;
 }
-.lv-ax .now {
+.live-axis .now {
   top: 9px;
   background: var(--accent);
   color: var(--on-accent);
@@ -371,10 +371,10 @@
   padding: 2px 7px;
   transition: left 0.3s linear;
 }
-.lv-rows {
+.live-rows {
   position: relative;
 }
-.lv-row {
+.live-row {
   height: 52px;
   border-bottom: 1px solid var(--border-soft);
   cursor: pointer;
@@ -382,43 +382,43 @@
     background 0.12s,
     opacity 0.3s;
 }
-.lv-row:hover {
+.live-row:hover {
   background: var(--panel);
 }
-.lv-row[aria-current='true'] {
+.live-row[aria-current='true'] {
   background: var(--panel-2);
 }
-.lv-row.done {
+.live-row.done {
   opacity: 0.35;
 }
-.lv-row.bad {
+.live-row.bad {
   background: var(--neg-bg);
 }
-.lv-row.fresh {
-  animation: lv-fresh 2.4s;
+.live-row.fresh {
+  animation: live-fresh 2.4s;
 }
-@keyframes lv-fresh {
+@keyframes live-fresh {
   from {
     background: var(--info-bg);
   }
 }
-.lv-who {
+.live-trade-name {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.lv-who b {
+.live-trade-name b {
   font-weight: 500;
   display: block;
   white-space: nowrap;
 }
-.lv-who div span {
+.live-trade-name div span {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   display: block;
 }
-.lv-sd {
+.live-side-badge {
   width: 58px;
   height: 24px;
   border-radius: 4px;
@@ -432,26 +432,26 @@
   background: var(--info-bg);
   color: var(--info);
 }
-.lv-sd.s {
+.live-side-badge.sell-side {
   background: var(--panel-2);
   color: var(--text-2);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.lv-tr {
+.live-track {
   position: relative;
   height: 50px;
 }
-.lv-tr > * {
+.live-track > * {
   position: absolute;
   top: 50%;
 }
-.lv-tr .ln {
+.live-track .track-line {
   height: 2px;
   margin-top: -1px;
   background: var(--border-strong);
   border-radius: 1px;
 }
-.lv-tr .pl {
+.live-track .profit-bar {
   height: 8px;
   margin-top: -4px;
   border-radius: 4px;
@@ -460,32 +460,32 @@
     left 0.3s linear,
     width 0.3s linear;
 }
-.lv .bpos {
+.live .gain-fill {
   background: var(--pos);
 }
-.lv .bneg {
+.live .loss-fill {
   background: var(--neg);
 }
-.lv-tr .tp,
-.lv-tr .sl,
-.lv-tr .old {
+.live-track .target-mark,
+.live-track .stop-mark,
+.live-track .first-stop-mark {
   width: 3px;
   height: 16px;
   margin: -8px 0 0 -1.5px;
   border-radius: 1px;
   background: var(--pos);
 }
-.lv-tr .sl,
-.lv-tr .old {
+.live-track .stop-mark,
+.live-track .first-stop-mark {
   background: var(--neg);
 }
-.lv-tr .old {
+.live-track .first-stop-mark {
   opacity: 0.35;
 }
-.lv-tr i {
+.live-track i {
   pointer-events: none;
 }
-.lv-tr .hit {
+.live-track .hit {
   width: 24px;
   height: 44px;
   margin: -22px 0 0 -12px;
@@ -493,11 +493,11 @@
   touch-action: none;
   pointer-events: auto;
 }
-.lv-tr .hit:hover + .sl {
+.live-track .hit:hover + .stop-mark {
   height: 26px;
   margin-top: -13px;
 }
-.lv-tr .en {
+.live-track .entry-mark {
   width: 10px;
   height: 10px;
   margin: -5px 0 0 -5px;
@@ -505,7 +505,7 @@
   border-radius: 5px;
   background: var(--bg);
 }
-.lv-tr .tag {
+.live-track .tag {
   z-index: 1;
   margin: 9px 0 0 4px;
   font-size: 11px;
@@ -516,17 +516,17 @@
   padding: 0 5px;
   line-height: 16px;
 }
-.lv-lay {
+.live-price-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   align-items: stretch;
 }
-.lv-lay div {
+.live-price-layer div {
   position: relative;
   grid-column: 6;
 }
-.lv-lay i {
+.live-price-layer i {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -536,55 +536,55 @@
   opacity: 0.9;
   transition: left 0.3s linear;
 }
-.lv-pv {
+.live-profit {
   font-size: 14px;
   font-weight: 700;
   border-radius: 4px;
   padding: 3px 6px;
 }
-.lv-pv.up0,
-.lv-px.up0 {
-  animation: lv-up0 0.7s;
+.live-profit.rise-even,
+.live-price.rise-even {
+  animation: live-rise-even 0.7s;
 }
-.lv-pv.up1,
-.lv-px.up1 {
-  animation: lv-up1 0.7s;
+.live-profit.rise-odd,
+.live-price.rise-odd {
+  animation: live-rise-odd 0.7s;
 }
-.lv-pv.dn0,
-.lv-px.dn0 {
-  animation: lv-dn0 0.7s;
+.live-profit.fall-even,
+.live-price.fall-even {
+  animation: live-fall-even 0.7s;
 }
-.lv-pv.dn1,
-.lv-px.dn1 {
-  animation: lv-dn1 0.7s;
+.live-profit.fall-odd,
+.live-price.fall-odd {
+  animation: live-fall-odd 0.7s;
 }
-@keyframes lv-up0 {
+@keyframes live-rise-even {
   from {
     background: var(--pos-bg);
   }
 }
-@keyframes lv-up1 {
+@keyframes live-rise-odd {
   from {
     background: var(--pos-bg);
   }
 }
-@keyframes lv-dn0 {
+@keyframes live-fall-even {
   from {
     background: var(--neg-bg);
   }
 }
-@keyframes lv-dn1 {
+@keyframes live-fall-odd {
   from {
     background: var(--neg-bg);
   }
 }
-.lv-act {
+.live-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   align-items: center;
 }
-.lv-ib {
+.live-icon-button {
   width: 28px;
   height: 32px;
   border-radius: 6px;
@@ -592,11 +592,11 @@
   place-items: center;
   color: var(--muted);
 }
-.lv-ib:hover {
+.live-icon-button:hover {
   background: var(--panel-2) !important;
   color: var(--text);
 }
-.lv-ft {
+.live-footer {
   height: 52px;
   background: var(--panel);
   border-top: 1px solid var(--border-strong);
@@ -604,34 +604,34 @@
   bottom: 0;
   z-index: 3;
 }
-.lv-ft > div {
+.live-footer > div {
   grid-column: 1 / 7;
   display: flex;
   gap: 20px;
   align-items: center;
 }
-.lv-ft b {
+.live-footer b {
   font-weight: 600;
   white-space: nowrap;
 }
-.lv-ft .e {
+.live-footer .align-end {
   grid-column: 8;
   font-size: 16px;
   font-weight: 700;
   padding-right: 6px;
 }
 @container list (max-width: 1100px) {
-  .lv-g {
+  .live-grid {
     grid-template-columns: 208px 0 0 0 24px minmax(0, 1fr) 24px 112px 60px 0;
   }
-  .lv-g > .o {
+  .live-grid > .wide-only {
     visibility: hidden;
     overflow: hidden;
   }
 }
 
 /* ---------------------------------------------------------------- All live */
-.lv-ov {
+.live-overview {
   display: grid;
   grid-template-columns: 220px 130px 56px minmax(0, 1fr) 180px 130px 180px 44px;
   align-items: center;
@@ -639,54 +639,54 @@
   width: 100%;
   text-align: left;
 }
-.lv-ov .e {
+.live-overview .align-end {
   text-align: right;
 }
-.lv-ov.r2 {
+.live-overview.instrument-row {
   height: 76px;
   border-bottom: 1px solid var(--border-soft);
   transition: background 0.12s;
 }
-.lv-ov.r2:hover {
+.live-overview.instrument-row:hover {
   background: var(--panel) !important;
 }
-.lv-ov.r2 b {
+.live-overview.instrument-row b {
   font-size: 15px;
   font-weight: 600;
   display: block;
 }
-.lv-ov .big {
+.live-overview .big {
   font-size: 20px;
   font-weight: 700;
 }
-.lv-bars {
+.live-bars {
   display: flex;
   gap: 8px;
   height: 60px;
   position: relative;
 }
-.lv-bars::before {
+.live-bars::before {
   content: '';
   position: absolute;
   left: 0;
   top: 30px;
   height: 1px;
-  width: calc(var(--n) * 22px + 4px);
+  width: calc(var(--instrument-bars) * 22px + 4px);
   background: var(--border-strong);
 }
-.lv-bars div {
+.live-bars div {
   width: 14px;
   height: 60px;
   position: relative;
   left: 6px;
 }
-.lv-bars i {
+.live-bars i {
   position: absolute;
   width: 14px;
   border-radius: 2px;
   min-height: 3px;
 }
-.lv-bw {
+.live-best-worst {
   display: grid;
   grid-template-columns: 44px auto;
   font-size: 12px;
@@ -694,14 +694,14 @@
   justify-content: start;
   row-gap: 2px;
 }
-.lv-cl h2 {
+.live-closed h2 {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
   margin: 0;
   padding: 22px 24px 11px;
 }
-.lv-cl .c {
+.live-closed .closed-row {
   display: grid;
   grid-template-columns: 240px 160px 90px 1fr 140px 168px;
   height: 36px;
@@ -710,32 +710,32 @@
   border-top: 1px solid var(--border-soft);
   color: var(--text-2);
 }
-.lv-cl .c .e {
+.live-closed .closed-row .align-end {
   text-align: right;
   padding-right: 6px;
 }
-.lv-cl p {
+.live-closed p {
   margin: 0;
   padding: 0 24px 20px;
   color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- chart */
-.lv-chart {
+.live-chart {
   min-height: 440px;
   border-bottom: 1px solid var(--border);
 }
-.lv-chart .tools {
+.live-chart .tools {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 8px 24px;
 }
-.lv-chart .tfs {
+.live-chart .button-group {
   display: flex;
   gap: 2px;
 }
-.lv-chart .tfs button {
+.live-chart .button-group button {
   height: 28px;
   min-width: 34px;
   padding: 0 8px;
@@ -745,34 +745,34 @@
   color: var(--text-2);
   transition: background 0.15s;
 }
-.lv-chart .tfs button:hover {
+.live-chart .button-group button:hover {
   background: var(--panel);
 }
-.lv-chart .tfs button[aria-pressed='true'] {
+.live-chart .button-group button[aria-pressed='true'] {
   background: var(--panel-2);
   color: var(--text);
   font-weight: 700;
 }
-.lv-chart .plot {
+.live-chart .plot {
   position: relative;
   flex: 1;
   min-width: 0;
 }
-.lv-chart .stage {
+.live-chart .stage {
   display: flex;
   height: clamp(520px, 58vh, 680px); /* every tool fits without scrolling */
 }
-.lv-chart .canvas {
+.live-chart .canvas {
   position: absolute;
   inset: 0 8px 0 0;
 }
-.lv-chart .canvas[data-draw='tool'] * {
+.live-chart .canvas[data-draw='tool'] * {
   cursor: crosshair;
 }
-.lv-chart .canvas[data-draw='hit'] * {
+.live-chart .canvas[data-draw='hit'] * {
   cursor: pointer;
 }
-.lv-draw {
+.live-drawing-tools {
   flex: none;
   width: 56px;
   padding: 2px 0 2px 12px;
@@ -782,17 +782,17 @@
   scrollbar-width: none;
   border-right: 1px solid var(--border-soft);
 }
-.lv-draw hr {
+.live-drawing-tools hr {
   flex: none;
   width: 28px;
   margin: 3px 0;
   border: 0;
   border-top: 1px solid var(--border);
 }
-.lv-draw .pair {
+.live-drawing-tools .pair {
   display: flex;
 }
-.lv-draw button {
+.live-drawing-tools button {
   flex: none;
   width: 30px;
   height: 29px;
@@ -802,47 +802,47 @@
   color: var(--text-2);
   transition: background 0.15s;
 }
-.lv-draw button.more {
+.live-drawing-tools button.more {
   width: 13px;
   color: var(--muted);
 }
-.lv-draw button:hover:enabled {
+.live-drawing-tools button:hover:enabled {
   background: var(--panel);
   color: var(--text);
 }
-.lv-draw button[aria-pressed='true'] {
+.live-drawing-tools button[aria-pressed='true'] {
   background: var(--panel-2);
   color: var(--act);
 }
-.lv-draw button:disabled {
+.live-drawing-tools button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.lv-draw button:focus-visible {
+.live-drawing-tools button:focus-visible {
   outline-offset: -2px;
 }
-.lv-draw .lv-menu {
+.live-drawing-tools .live-menu {
   width: 208px;
 }
-.lv-draw .lv-menu button {
+.live-drawing-tools .live-menu button {
   display: flex;
   width: 100%;
   height: 36px;
 }
-.lv-draw .lv-menu button[aria-checked='true'] {
+.live-drawing-tools .live-menu button[aria-checked='true'] {
   background: var(--panel-2);
   color: var(--act);
 }
-.lv-draw .emoji {
+.live-drawing-tools .emoji {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
 }
-.lv-draw .lv-menu .emoji button {
+.live-drawing-tools .live-menu .emoji button {
   justify-content: center;
   padding: 0;
   font-size: 20px;
 }
-.lv-dsel {
+.live-drawing-options {
   position: absolute;
   top: 28px;
   left: 50%;
@@ -857,7 +857,7 @@
   background: var(--panel);
   box-shadow: var(--shadow);
 }
-.lv-dsel button {
+.live-drawing-options button {
   height: 30px;
   min-width: 28px;
   padding: 0 6px;
@@ -867,36 +867,36 @@
   font-size: 12px;
   color: var(--text-2);
 }
-.lv-dsel button:hover {
+.live-drawing-options button:hover {
   background: var(--panel-2);
 }
-.lv-dsel .dot::before {
+.live-drawing-options .dot::before {
   content: '';
   width: 14px;
   height: 14px;
   border-radius: 50%;
   background: var(--dot);
 }
-.lv-dsel .dot[aria-pressed='true']::before {
+.live-drawing-options .dot[aria-pressed='true']::before {
   outline: 2px solid var(--dot);
   outline-offset: 2px;
 }
-.lv-dsel [data-colour='info'] {
+.live-drawing-options [data-colour='info'] {
   --dot: var(--info);
 }
-.lv-dsel [data-colour='pos'] {
+.live-drawing-options [data-colour='pos'] {
   --dot: var(--pos);
 }
-.lv-dsel [data-colour='neg'] {
+.live-drawing-options [data-colour='neg'] {
   --dot: var(--neg);
 }
-.lv-dsel [data-colour='act'] {
+.live-drawing-options [data-colour='act'] {
   --dot: var(--act);
 }
-.lv-dsel [data-colour='text'] {
+.live-drawing-options [data-colour='text'] {
   --dot: var(--text);
 }
-.lv-dtext {
+.live-drawing-text {
   position: absolute;
   z-index: 5;
   width: 180px;
@@ -909,7 +909,7 @@
   color: var(--text);
   font: 500 14px var(--font);
 }
-.lv-fade {
+.live-fade {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -917,7 +917,7 @@
   z-index: 4;
   pointer-events: none;
 }
-.lv-chart .ohlc {
+.live-chart .ohlc {
   position: absolute;
   top: 6px;
   left: 8px;
@@ -926,12 +926,12 @@
   color: var(--muted);
   pointer-events: none;
 }
-.lv-chart .ohlc b {
+.live-chart .ohlc b {
   font-weight: 500;
   color: var(--text);
   margin-right: 6px;
 }
-.lv-chart .load {
+.live-chart .loading-line {
   position: absolute;
   top: 0;
   left: 0;
@@ -939,14 +939,14 @@
   height: 2px;
   z-index: 5;
   background: var(--accent);
-  animation: lv-load 1s ease-in-out infinite alternate;
+  animation: live-loading 1s ease-in-out infinite alternate;
 }
-@keyframes lv-load {
+@keyframes live-loading {
   to {
     left: 70%;
   }
 }
-.lv-chart .err {
+.live-chart .chart-error {
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -956,7 +956,7 @@
   background: var(--bg);
   color: var(--text-2);
 }
-.lv-chart .note {
+.live-chart .note {
   margin: 0;
   padding: 8px 24px;
   font-size: 12px;
@@ -964,11 +964,11 @@
 }
 
 /* ---------------------------------------------------------------- live ticks */
-.lv-tape {
+.live-tape {
   flex: none;
   border-top: 1px solid var(--border);
 }
-.lv-tape .hd {
+.live-tape .tape-head {
   display: flex;
   align-items: center;
   gap: 4px 16px;
@@ -977,38 +977,38 @@
   font-size: 12px;
   color: var(--text-2);
 }
-.lv-tape h2 {
+.live-tape h2 {
   font-size: 13px;
   font-weight: 600;
   margin: 0;
 }
-.lv-now {
+.live-status {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.lv-now i {
+.live-status i {
   width: 8px;
   height: 8px;
   border-radius: 4px;
   background: var(--muted);
 }
-.lv-now i.on {
+.live-status i.receiving {
   background: var(--pos);
 }
-.lv-tape .ba b {
+.live-tape .bid-ask b {
   font-weight: 500;
   color: var(--text);
   margin: 0 12px 0 4px;
 }
-.lv-tape ol {
+.live-tape ol {
   list-style: none;
   margin: 0;
   padding: 0;
   height: 224px;
   overflow: auto;
 }
-.lv-tape li {
+.live-tape li {
   display: grid;
   grid-template-columns: minmax(110px, 200px) 90px 90px 70px;
   gap: 12px;
@@ -1018,23 +1018,23 @@
   border-top: 1px solid var(--border-soft);
   font-size: 13px;
 }
-.lv-tape li .e {
+.live-tape li .align-end {
   text-align: right;
 }
-.lv-tape .mv {
+.live-tape .price-move {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
 }
-.lv-tape p {
+.live-tape p {
   margin: 0;
   padding: 0 24px 20px;
   color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- side panel */
-.lv-side {
+.live-side {
   width: 384px;
   flex: none;
   background: var(--panel);
@@ -1044,51 +1044,51 @@
   flex-direction: column;
   gap: 20px;
   overflow: auto;
-  animation: lv-sd 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: live-panel-enter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes lv-sd {
+@keyframes live-panel-enter {
   from {
     transform: translateX(24px);
     opacity: 0;
   }
 }
-.lv-side header {
+.live-side header {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.lv-side h2 {
+.live-side h2 {
   font-size: 16px;
   font-weight: 600;
   margin: 0;
 }
-.lv-pl0 {
+.live-panel-total {
   display: flex;
   gap: 12px;
   align-items: baseline;
 }
-.lv-pl0 .m {
+.live-panel-total .number {
   font-size: 30px;
   font-weight: 700;
 }
-.lv-ch {
+.live-sparkline {
   position: relative;
   height: 150px;
 }
-.lv-ch svg {
+.live-sparkline svg {
   position: absolute;
   inset: 0;
   width: calc(100% - 62px);
   height: 150px;
   overflow: visible;
 }
-.lv-ch div {
+.live-sparkline div {
   position: absolute;
   left: 0;
   right: 0;
   height: 1px;
 }
-.lv-ch div i {
+.live-sparkline div i {
   position: absolute;
   left: 0;
   right: 62px;
@@ -1096,7 +1096,7 @@
   background: currentColor;
   opacity: 0.6;
 }
-.lv-ch div span {
+.live-sparkline div span {
   position: absolute;
   right: 0;
   width: 54px;
@@ -1104,19 +1104,19 @@
   font-size: 12px;
   font-weight: 500;
 }
-.lv-two {
+.live-two-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.lv-fd label {
+.live-field label {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
   display: block;
   margin-bottom: 6px;
 }
-.lv-fd input {
+.live-field input {
   width: 100%;
   height: 40px;
   border-radius: 6px;
@@ -1126,45 +1126,45 @@
   padding: 0 12px;
   font-size: 15px;
 }
-.lv-fd input:focus {
+.live-field input:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
-.lv-fd input[aria-invalid='true'] {
+.live-field input[aria-invalid='true'] {
   border-color: var(--neg);
 }
-.lv-fd p {
+.live-field p {
   margin: 6px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
-.lv-hist h3 {
+.live-history h3 {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
   margin: 0 0 10px;
 }
-.lv-hist div {
+.live-history div {
   display: grid;
   grid-template-columns: 104px 1fr;
   font-size: 12px;
   color: var(--text-2);
   margin-bottom: 10px;
 }
-.lv-hist span {
+.live-history span {
   color: var(--muted);
 }
-.lv-side .btn,
-.lv-side .btn2,
-.lv-side .btn-danger,
-.lv-dlg .btn,
-.lv-dlg .btn2,
-.lv-dlg .btn-danger {
+.live-side .button,
+.live-side .button-secondary,
+.live-side .button-danger,
+.live-dialog .button,
+.live-dialog .button-secondary,
+.live-dialog .button-danger {
   min-height: 40px;
 }
 
 /* ---------------------------------------------------------------- layers: dialog, menu, toast */
-.lv-scrim {
+.live-scrim {
   position: fixed;
   inset: 0;
   background: var(--scrim);
@@ -1173,14 +1173,14 @@
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 16px;
-  animation: lv-fi 0.15s;
+  animation: live-appear 0.15s;
 }
-@keyframes lv-fi {
+@keyframes live-appear {
   from {
     opacity: 0;
   }
 }
-.lv-dlg {
+.live-dialog {
   width: 428px;
   max-width: 100%;
   background: var(--panel);
@@ -1192,24 +1192,24 @@
   gap: 16px;
   color: var(--text);
   font-size: 13px;
-  animation: lv-di 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: live-dialog-enter 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes lv-di {
+@keyframes live-dialog-enter {
   from {
     transform: translateY(8px);
   }
 }
-.lv-dlg h2 {
+.live-dialog h2 {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 6px;
 }
-.lv-dlg p {
+.live-dialog p {
   margin: 0;
   color: var(--text-2);
   line-height: 20px;
 }
-.lv-dr {
+.live-dialog-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1217,37 +1217,37 @@
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-2);
 }
-.lv-dr .m {
+.live-dialog-row .number {
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 500;
 }
-.lv-dr.t {
+.live-dialog-row.total-row {
   color: var(--text);
   font-weight: 600;
 }
-.lv-dr.t .m {
+.live-dialog-row.total-row .number {
   font-weight: 700;
 }
-.lv-ck {
+.live-checkbox {
   display: flex;
   gap: 10px;
   align-items: center;
   color: var(--text-2);
   cursor: pointer;
 }
-.lv-ck input {
+.live-checkbox input {
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
   margin: 0;
 }
-.lv-step {
+.live-step {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.lv-step button {
+.live-step button {
   width: 40px;
   height: 40px;
   border: 1px solid var(--border-strong);
@@ -1257,12 +1257,12 @@
   color: var(--text);
   cursor: pointer;
 }
-.lv-step .m {
+.live-step .number {
   width: 70px;
   text-align: center;
   font-size: 15px;
 }
-.lv-menu {
+.live-menu {
   position: fixed;
   z-index: 35;
   background: var(--panel);
@@ -1273,9 +1273,9 @@
   width: 260px;
   color: var(--text-2);
   font-size: 13px;
-  animation: lv-fi 0.12s;
+  animation: live-appear 0.12s;
 }
-.lv-menu button {
+.live-menu button {
   width: 100%;
   min-height: 36px;
   border-radius: 6px;
@@ -1290,42 +1290,42 @@
   cursor: pointer;
   font: inherit;
 }
-.lv-menu button:hover,
-.lv-menu button:focus-visible {
+.live-menu button:hover,
+.live-menu button:focus-visible {
   background: var(--panel-2);
   color: var(--text);
   outline-offset: -2px;
 }
-.lv-menu kbd {
+.live-menu kbd {
   margin-left: auto;
   font:
     11px 'JetBrains Mono',
     monospace;
   color: var(--muted);
 }
-.lv-menu hr {
+.live-menu hr {
   border: 0;
   border-top: 1px solid var(--border);
   margin: 4px 0;
 }
-.lv-menu .lb {
+.live-menu .menu-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
   padding: 10px 12px 4px;
 }
-.lv-menu .neg {
+.live-menu .negative {
   color: var(--neg);
 }
-.lv-menu .m {
+.live-menu .number {
   margin-left: auto;
   font-family: var(--mono);
 }
-.lv-menu.op {
+.live-menu.wide-menu {
   width: 324px;
   padding: 8px;
 }
-.lv-menu.op input {
+.live-menu.wide-menu input {
   width: 100%;
   height: 40px;
   border-radius: 6px;
@@ -1334,19 +1334,19 @@
   color: var(--text);
   padding: 0 12px;
 }
-.lv-menu.op button {
+.live-menu.wide-menu button {
   min-height: 44px;
 }
-.lv-menu.op b {
+.live-menu.wide-menu b {
   font-weight: 500;
   color: var(--text);
   display: block;
 }
-.lv-menu.op small {
+.live-menu.wide-menu small {
   font-size: 12px;
   color: var(--muted);
 }
-.lv-toast {
+.live-toast {
   position: fixed;
   z-index: 45;
   left: calc(50% + 38px);
@@ -1365,26 +1365,26 @@
   color: var(--text);
   max-width: calc(100% - 24px);
   width: max-content;
-  animation: lv-to 0.2s;
+  animation: live-toast-enter 0.2s;
 }
-@keyframes lv-to {
+@keyframes live-toast-enter {
   from {
     opacity: 0;
     transform: translate(-50%, 10px);
   }
 }
-.lv-toast .pos {
+.live-toast .positive {
   color: var(--pos);
 }
-.lv-toast .neg {
+.live-toast .negative {
   color: var(--neg);
 }
-.lv-toast .mut {
+.live-toast .dimmed {
   color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- states */
-.lv-ban {
+.live-banner {
   background: var(--warn-bg);
   border-block: 1px solid var(--warn-border);
   min-height: 52px;
@@ -1395,18 +1395,18 @@
   font-weight: 500;
   flex: none;
 }
-.lv-ban svg {
+.live-banner svg {
   color: var(--warn);
 }
-.lv.stale .lv-fl .m {
+.live.stale .live-filters .number {
   color: var(--muted);
 }
-.lv.stale .lv-rows,
-.lv.stale .lv-ft,
-.lv.stale .r2 {
+.live.stale .live-rows,
+.live.stale .live-footer,
+.live.stale .instrument-row {
   opacity: 0.5;
 }
-.lv-nil {
+.live-empty {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1416,29 +1416,29 @@
   text-align: center;
   padding: 0 24px 60px;
 }
-.lv-nil.slim {
+.live-empty.slim {
   padding: 20px 24px 24px;
   gap: 6px;
 }
-.lv-nil.slim h2 {
+.live-empty.slim h2 {
   font-size: 15px;
 }
-.lv-nil.slim p {
+.live-empty.slim p {
   margin-bottom: 4px;
 }
-.lv-nil h2 {
+.live-empty h2 {
   font-size: 20px;
   font-weight: 600;
   margin: 0;
 }
-.lv-nil p {
+.live-empty p {
   font-size: 14px;
   color: var(--muted);
   max-width: 460px;
   margin: 0 0 12px;
   line-height: 22px;
 }
-.lv-sk {
+.live-skeleton {
   background: var(--panel-2);
   border-radius: 6px;
   height: 12px;
@@ -1447,126 +1447,126 @@
 
 /* ---------------------------------------------------------------- phone */
 @container live (max-width: 760px) {
-  .lv-strip {
+  .live-strip {
     overflow-x: auto;
     padding: 0 10px;
     scrollbar-width: none;
   }
-  .lv-tab {
+  .live-tab {
     padding-left: 12px;
   }
-  .lv-tab .cv {
+  .live-tab .tab-corner {
     display: none !important;
   }
-  .lv-head {
+  .live-head {
     padding: 14px 16px;
     gap: 10px 24px;
     flex-wrap: wrap;
     align-items: flex-end;
   }
-  .lv-head .t {
+  .live-head .head-total {
     width: 100%;
   }
-  .lv-head .btn-danger {
+  .live-head .button-danger {
     width: 100%;
     min-height: 44px;
   }
-  .lv-fact b {
+  .live-fact b {
     font-size: 14px;
   }
-  .lv-fact > span {
+  .live-fact > span {
     margin: 0;
   }
-  .lv-fact i {
+  .live-fact i {
     display: none;
   }
-  .lv-fl {
+  .live-filters {
     padding: 0 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .lv-feed,
-  .lv-sel,
-  .lv-fl .grow {
+  .live-feed,
+  .live-select,
+  .live-filters .grow {
     display: none !important;
   }
-  .lv-th {
+  .live-column-heads {
     display: none !important;
   }
-  .lv-g.lv-row {
+  .live-grid.live-row {
     grid-template-columns: minmax(0, 1fr) auto;
     height: auto;
     padding: 10px 16px 0;
     row-gap: 0;
   }
-  .lv-g.lv-row .o,
-  .lv-g.lv-row .gp,
-  .lv-g.lv-row .rr {
+  .live-grid.live-row .wide-only,
+  .live-grid.live-row .grid-gap,
+  .live-grid.live-row .risk-multiple {
     display: none;
   }
-  .lv-g.lv-row .trw {
+  .live-grid.live-row .track-cell {
     grid-column: 1 / 3;
     grid-row: 2;
   }
-  .lv-g.lv-row .lv-tr {
+  .live-grid.live-row .live-track {
     height: 36px;
   }
-  .lv-lay {
+  .live-price-layer {
     display: block;
     padding: 0 16px;
   }
-  .lv-lay div {
+  .live-price-layer div {
     height: 100%;
   }
-  .lv-ft.lv-g {
+  .live-footer.live-grid {
     display: flex;
     justify-content: space-between;
     padding: 0 16px;
   }
-  .lv-ft .q0 {
+  .live-footer .footer-note {
     display: none;
   }
-  .lv-ov.th {
+  .live-overview.overview-head {
     display: none;
   }
-  .lv-ov.r2 {
+  .live-overview.instrument-row {
     grid-template-columns: minmax(0, 1fr) auto 24px;
     padding: 0 16px;
   }
-  .lv-ov.r2 .h {
+  .live-overview.instrument-row .phone-hidden {
     display: none;
   }
-  .lv-cl .c {
+  .live-closed .closed-row {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 0 16px;
     height: 40px;
   }
-  .lv-cl .c .h {
+  .live-closed .closed-row .phone-hidden {
     display: none;
   }
-  .lv-cl h2,
-  .lv-cl p {
+  .live-closed h2,
+  .live-closed p {
     padding-inline: 16px;
   }
-  .lv-chart {
+  .live-chart {
     min-height: 360px;
   }
-  .lv-chart .tools {
+  .live-chart .tools {
     padding: 6px 12px;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .lv-chart .tfs button {
+  .live-chart .button-group button {
     min-height: 36px;
   }
-  .lv-chart .stage {
+  .live-chart .stage {
     flex-direction: column;
     height: 352px;
   }
-  .lv-chart .canvas {
+  .live-chart .canvas {
     inset: 0 0 0 8px;
   }
-  .lv-draw {
+  .live-drawing-tools {
     width: auto;
     height: 48px;
     padding: 4px 12px;
@@ -1575,40 +1575,40 @@
     overflow: auto hidden;
     border-right: 0;
   }
-  .lv-draw > button,
-  .lv-draw .pair > button {
+  .live-drawing-tools > button,
+  .live-drawing-tools .pair > button {
     width: 40px;
     height: 40px;
   }
-  .lv-draw .pair > button.more {
+  .live-drawing-tools .pair > button.more {
     width: 24px;
   }
-  .lv-draw hr {
+  .live-drawing-tools hr {
     width: 0;
     height: 24px;
     margin: 0 4px;
     border: 0;
     border-left: 1px solid var(--border);
   }
-  .lv-chart .ohlc {
+  .live-chart .ohlc {
     left: 16px;
     right: 84px; /* never over the price scale */
     font-size: 11px;
   }
-  .lv-tape .hd {
+  .live-tape .tape-head {
     padding-inline: 16px;
   }
-  .lv-tape p {
+  .live-tape p {
     padding-inline: 16px;
   }
-  .lv-tape .ba .h {
+  .live-tape .bid-ask .phone-hidden {
     display: none;
   }
-  .lv-tape li {
+  .live-tape li {
     grid-template-columns: minmax(0, 1fr) 60px 52px 44px;
     padding: 0 16px;
   }
-  .lv-side {
+  .live-side {
     position: absolute;
     inset: auto 0 0;
     width: auto;
@@ -1619,35 +1619,35 @@
     border-radius: 16px 16px 0 0;
     box-shadow: var(--shadow);
   }
-  .lv-side .btn,
-  .lv-side .btn2,
-  .lv-side .btn-danger {
+  .live-side .button,
+  .live-side .button-secondary,
+  .live-side .button-danger {
     min-height: 44px;
   }
-  .lv-ban {
+  .live-banner {
     padding: 8px 16px;
     flex-wrap: wrap;
   }
 }
 @media (max-width: 760px) {
-  .lv-menu {
+  .live-menu {
     left: 12px !important;
     right: 12px;
     width: auto !important;
     top: auto !important;
     bottom: 72px;
   }
-  .lv-menu button {
+  .live-menu button {
     min-height: 44px;
   }
-  .lv-toast {
+  .live-toast {
     left: 50%;
     bottom: 72px;
     width: calc(100% - 24px);
   }
-  .lv-dlg .btn,
-  .lv-dlg .btn2,
-  .lv-dlg .btn-danger {
+  .live-dialog .button,
+  .live-dialog .button-secondary,
+  .live-dialog .button-danger {
     min-height: 44px;
   }
 }

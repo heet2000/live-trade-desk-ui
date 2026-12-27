@@ -36,7 +36,7 @@ export function Menu({
   return (
     <div
       ref={ref}
-      className={`lv-menu${wide ? ' op' : ''}`}
+      className={`live-menu${wide ? ' wide-menu' : ''}`}
       role="menu"
       aria-label={label}
       style={{ left: position.x, top: position.y }}
