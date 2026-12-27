@@ -22,9 +22,10 @@ export function useLiveSnapshot() {
   })
 }
 
-/** The backend has no Live Trades API yet (404 or 501): show "not available yet", not an error. */
+/** The backend has no Live Trades API (404 or 501 without a code): show "not available yet", not an error.
+ * A 404 with a code (TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND) is the API's own answer: show its message. */
 export const notBuilt = (err: unknown) =>
-  err instanceof ApiError && (err.status === 404 || err.status === 501)
+  err instanceof ApiError && err.code === null && (err.status === 404 || err.status === 501)
 
 /** A new key per user action, so a double click or a retry after a timeout does nothing twice. */
 const once = () => ({ 'Idempotency-Key': crypto.randomUUID() })

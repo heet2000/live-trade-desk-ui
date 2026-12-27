@@ -309,6 +309,21 @@ describe('Live page: closing', () => {
     await toastText('Close is not available yet: the backend has no API for it.')
   })
 
+  it("a coded 404 is the backend's answer, not a missing API: its message is shown", async () => {
+    mockApi({
+      'GET /api/v1/live': snapshot(),
+      'POST /api/v1/live/trades/gp-1/close': reply(404, {
+        detail: { code: 'TRADE_NOT_FOUND', message: 'This trade is no longer open.' },
+      }),
+    })
+    const user = userEvent.setup()
+    page()
+    await openGold(user)
+    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' }))
+    await toastText('Close failed. This trade is no longer open.')
+  })
+
   it('a rejected close keeps the trade open and offers Try again', async () => {
     mockApi({ 'GET /api/v1/live': snapshot() })
     const user = userEvent.setup()
