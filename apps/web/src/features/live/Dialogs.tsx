@@ -16,10 +16,10 @@ export function Dialog({
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
-    const el = ref.current
+    const element = ref.current
     const first = focusField
-      ? el?.querySelector<HTMLElement>('input')
-      : el?.querySelector<HTMLElement>('[data-cancel]')
+      ? element?.querySelector<HTMLElement>('input')
+      : element?.querySelector<HTMLElement>('[data-cancel]')
     first?.focus()
     return () => {
       if (back?.isConnected) back.focus()
@@ -28,8 +28,8 @@ export function Dialog({
   return (
     <div
       className="lv-scrim"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onCancel()
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onCancel()
       }}
     >
       <div
@@ -38,19 +38,19 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="lv-dlg-title"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation()
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
             onCancel()
             return
           }
-          if (e.key !== 'Tab') return
+          if (event.key !== 'Tab') return
           const items = [
             ...(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? []),
           ]
-          const i = items.indexOf(document.activeElement as HTMLElement)
-          e.preventDefault()
-          items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
+          const index = items.indexOf(document.activeElement as HTMLElement)
+          event.preventDefault()
+          items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
         }}
       >
         {children}
@@ -62,17 +62,17 @@ export function Dialog({
 const Row = ({
   label,
   value,
-  cls = '',
+  className = '',
   last = false,
 }: {
   label: string
   value: string
-  cls?: string
+  className?: string
   last?: boolean
 }) => (
   <div className={`lv-dr${last ? ' t' : ''}`}>
     <span>{label}</span>
-    <span className={`m ${cls}`}>{value}</span>
+    <span className={`m ${className}`}>{value}</span>
   </div>
 )
 
@@ -103,14 +103,14 @@ function Buttons({
 
 /** Close one trade, or part of it (stepper), at the market price. The numbers follow the live price. */
 export function CloseTradeDialog({
-  inst,
+  instrument,
   trade,
   part,
   busy,
   onCancel,
   onConfirm,
 }: {
-  inst: LiveInstrument
+  instrument: LiveInstrument
   trade: LiveTrade
   part: boolean
   busy: boolean
@@ -120,21 +120,23 @@ export function CloseTradeDialog({
   const range = partRange(trade.qty)
   const [chosen, setQ] = useState(() => Math.floor(trade.qty / 2))
   // the open quantity can shrink while the dialog is open: what is shown and sent stays in range
-  const q = range ? clampQty(chosen, range) : 0
-  const n = part ? q : trade.qty
-  const booked = pnlAt(inst, trade, inst.last, n)
+  const quantity = range ? clampQty(chosen, range) : 0
+  const closing = part ? quantity : trade.qty
+  const booked = pnlAt(instrument, trade, instrument.last, closing)
   const title = part ? 'Close part of this trade' : 'Close this trade?'
   return (
     <Dialog onCancel={onCancel}>
       <div>
         <h2 id="lv-dlg-title">{title}</h2>
         <p>
-          {tradeName(inst, trade)}. This {trade.side === 'buy' ? 'sells' : 'buys back'} {qty(inst, n)} of{' '}
-          {inst.name} at the market price.
+          {tradeName(instrument, trade)}. This {trade.side === 'buy' ? 'sells' : 'buys back'}{' '}
+          {qty(instrument, closing)} of {instrument.name} at the market price.
         </p>
       </div>
       {part && !range && (
-        <p role="status">Only {qty(inst, trade.qty)} is open now, so only the whole trade can be closed.</p>
+        <p role="status">
+          Only {qty(instrument, trade.qty)} is open now, so only the whole trade can be closed.
+        </p>
       )}
       {part && range && (
         <div className="lv-dr" style={{ border: 0, height: 44 }}>
@@ -144,19 +146,19 @@ export function CloseTradeDialog({
               type="button"
               aria-label="Less"
               onClick={() => {
-                setQ(clampQty(q - 1, range))
+                setQ(clampQty(quantity - 1, range))
               }}
             >
               −
             </button>
             <span className="m" aria-live="polite">
-              {qty(inst, q)}
+              {qty(instrument, quantity)}
             </span>
             <button
               type="button"
               aria-label="More"
               onClick={() => {
-                setQ(clampQty(q + 1, range))
+                setQ(clampQty(quantity + 1, range))
               }}
             >
               +
@@ -165,20 +167,20 @@ export function CloseTradeDialog({
         </div>
       )}
       <div>
-        <Row label="Live price" value={price(inst.last, inst.priceDecimals)} />
+        <Row label="Live price" value={price(instrument.last, instrument.priceDecimals)} />
         <Row
           label={part ? 'Stays open' : 'Trades left open'}
-          value={part ? qty(inst, trade.qty - q) : String(inst.trades.length - 1)}
+          value={part ? qty(instrument, trade.qty - quantity) : String(instrument.trades.length - 1)}
         />
-        <Row label="You book about" value={inr(booked)} cls={tone(booked)} last />
+        <Row label="You book about" value={inr(booked)} className={tone(booked)} last />
       </div>
       <Buttons
-        ok={part ? `Close ${qty(inst, q)}` : 'Close trade'}
+        ok={part ? `Close ${qty(instrument, quantity)}` : 'Close trade'}
         disabled={part && !range}
         busy={busy}
         onCancel={onCancel}
         onOk={() => {
-          onConfirm(part ? q : null)
+          onConfirm(part ? quantity : null)
         }}
       />
     </Dialog>
@@ -190,49 +192,59 @@ const names = (list: string[]) =>
 
 /** Close every trade of one tab; other tabs are not touched. Can pause those strategies for today. */
 export function CloseAllDialog({
-  inst,
+  instrument,
   busy,
   onCancel,
   onConfirm,
 }: {
-  inst: LiveInstrument
+  instrument: LiveInstrument
   busy: boolean
   onCancel: () => void
   onConfirm: (pause: boolean) => void
 }) {
   const [pause, setPause] = useState(false)
-  const n = inst.trades.length
-  const gs = groups(inst.trades)
-  const title = n > 1 ? `Close all ${String(n)} ${inst.name} trades?` : `Close the ${inst.name} trade?`
-  const sum = total(inst)
+  const tradeCount = instrument.trades.length
+  const tradeGroups = groups(instrument.trades)
+  const title =
+    tradeCount > 1
+      ? `Close all ${String(tradeCount)} ${instrument.name} trades?`
+      : `Close the ${instrument.name} trade?`
+  const sum = total(instrument)
   return (
     <Dialog onCancel={onCancel}>
       <div>
         <h2 id="lv-dlg-title">{title}</h2>
         <p>
-          {n > 1 ? `All ${String(n)} go` : 'It goes'} out as market orders{n > 1 ? ' together' : ''}. Trades
-          in your other tabs are not touched.
+          {tradeCount > 1 ? `All ${String(tradeCount)} go` : 'It goes'} out as market orders
+          {tradeCount > 1 ? ' together' : ''}. Trades in your other tabs are not touched.
         </p>
       </div>
       <div>
-        {gs.map(([g, list]) => {
-          const v = total(inst, list)
-          return <Row key={g} label={`${g}, ${trades(list.length)}`} value={inr(v)} cls={tone(v)} />
+        {tradeGroups.map(([strategyName, list]) => {
+          const groupTotal = total(instrument, list)
+          return (
+            <Row
+              key={strategyName}
+              label={`${strategyName}, ${trades(list.length)}`}
+              value={inr(groupTotal)}
+              className={tone(groupTotal)}
+            />
+          )
         })}
-        <Row label="You book about" value={inr(sum)} cls={tone(sum)} last />
+        <Row label="You book about" value={inr(sum)} className={tone(sum)} last />
       </div>
       <label className="lv-ck">
         <input
           type="checkbox"
           checked={pause}
-          onChange={(e) => {
-            setPause(e.target.checked)
+          onChange={(event) => {
+            setPause(event.target.checked)
           }}
         />
-        Also pause {names(gs.map(([g]) => g))} for today
+        Also pause {names(tradeGroups.map(([strategyName]) => strategyName))} for today
       </label>
       <Buttons
-        ok={`Close ${trades(n)}`}
+        ok={`Close ${trades(tradeCount)}`}
         busy={busy}
         onCancel={onCancel}
         onOk={() => {
@@ -268,7 +280,7 @@ export function StopEverythingDialog({
         <p>Closes all {trades(count)} in every tab at market price and pauses every strategy for today.</p>
       </div>
       <div>
-        <Row label="You book about" value={inr(booked)} cls={tone(booked)} last />
+        <Row label="You book about" value={inr(booked)} className={tone(booked)} last />
       </div>
       <div className="lv-fd">
         <label htmlFor="lv-kill">Type STOP to confirm</label>
@@ -277,11 +289,11 @@ export function StopEverythingDialog({
           autoComplete="off"
           autoCapitalize="characters"
           value={text}
-          onChange={(e) => {
-            setText(e.target.value)
+          onChange={(event) => {
+            setText(event.target.value)
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && ok && !busy) onConfirm()
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && ok && !busy) onConfirm()
           }}
         />
       </div>

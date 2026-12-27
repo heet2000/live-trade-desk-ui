@@ -27,17 +27,17 @@ import type { Edit } from './edit'
 import { PriceFact } from './LivePrice'
 import { ClosedToday, Empty, Fact, Head } from './parts'
 
-export const Side = ({ t }: { t: Pick<LiveTrade, 'side'> }) => (
-  <span className={`lv-sd${t.side === 'sell' ? ' s' : ''}`}>
-    <Ico name={t.side === 'buy' ? 'up' : 'dn'} size={12} />
-    {t.side === 'buy' ? 'Buy' : 'Sell'}
+export const Side = ({ trade }: { trade: Pick<LiveTrade, 'side'> }) => (
+  <span className={`lv-sd${trade.side === 'sell' ? ' s' : ''}`}>
+    <Ico name={trade.side === 'buy' ? 'arrowUp' : 'arrowDown'} size={12} />
+    {trade.side === 'buy' ? 'Buy' : 'Sell'}
   </span>
 )
 
 interface Props {
-  inst: LiveInstrument
+  instrument: LiveInstrument
   stale: boolean
-  tz: string
+  timeZone: string
   filter: string | null
   sort: SortOrder
   selected: string | null
@@ -55,115 +55,131 @@ interface Props {
   /** The live ticks. */
   tape: ReactNode
   side: ReactNode
-  onFilter: (g: string | null) => void
+  onFilter: (strategyName: string | null) => void
   onSort: () => void
   onSelect: (tradeKey: string) => void
-  onClose: (t: LiveTrade) => void
-  onRowMenu: (t: LiveTrade, el: Element) => void
+  onClose: (trade: LiveTrade) => void
+  onRowMenu: (trade: LiveTrade, element: Element) => void
   onCloseAll: () => void
   onHide: () => void
-  onDragStop: (t: LiveTrade, stop: number) => void
-  onDragEnd: (t: LiveTrade) => void
+  onDragStop: (trade: LiveTrade, stop: number) => void
+  onDragEnd: (trade: LiveTrade) => void
 }
 
-export function InstrumentView(p: Props) {
-  const { inst, stale } = p
+export function InstrumentView(props: Props) {
+  const { instrument, stale } = props
   // P&L of each trade in the previous snapshot: a change since then flashes the cell once.
-  const [seen, setSeen] = useState({ inst, before: new Map<string, number>(), n: 0 })
-  if (seen.inst !== inst)
+  const [seen, setSeen] = useState({ instrument, before: new Map<string, number>(), flashes: 0 })
+  if (seen.instrument !== instrument)
     setSeen({
-      inst,
-      before: new Map(seen.inst.trades.map((t) => [t.tradeKey, pnl(seen.inst, t)])),
-      n: seen.n + 1,
+      instrument,
+      before: new Map(seen.instrument.trades.map((trade) => [trade.tradeKey, pnl(seen.instrument, trade)])),
+      flashes: seen.flashes + 1,
     })
-  const prev = seen.before
-  const n = inst.trades.length
-  const v = total(inst)
-  const risk = ifStopsHit(inst)
+  const previous = seen.before
+  const tradeCount = instrument.trades.length
+  const openPnl = total(instrument)
+  const risk = ifStopsHit(instrument)
 
-  if (!n) {
+  if (!tradeCount) {
     return (
       <>
         <Head label="Open P&L, no trades" value={0} stale={stale}>
-          <PriceFact inst={inst} />
-          <Fact label="Booked today" value={inr(inst.bookedToday)} cls={tone(inst.bookedToday)} />
+          <PriceFact instrument={instrument} />
+          <Fact
+            label="Booked today"
+            value={inr(instrument.bookedToday)}
+            className={tone(instrument.bookedToday)}
+          />
         </Head>
-        {p.banner}
+        {props.banner}
         <div className="lv-body">
           <div className="lv-scr">
-            {p.chart}
-            <Empty title={`No open trades in ${inst.name}`} slim>
+            {props.chart}
+            <Empty title={`No open trades in ${instrument.name}`} slim>
               <p>
-                {inst.closedToday.length ? `You booked ${inr(inst.bookedToday)} here today. ` : ''}
-                {p.chartOnly
+                {instrument.closedToday.length
+                  ? `You booked ${inr(instrument.bookedToday)} here today. `
+                  : ''}
+                {props.chartOnly
                   ? 'No strategy trades it: this tab is for its live chart.'
                   : 'This tab fills again when a strategy opens a trade.'}{' '}
                 Hide it if you are done.
               </p>
               <span style={{ display: 'flex', gap: 12 }}>
-                <button type="button" className="btn2" onClick={p.onHide}>
+                <button type="button" className="btn2" onClick={props.onHide}>
                   Hide tab
                 </button>
               </span>
             </Empty>
-            {p.tape}
-            {inst.closedToday.length > 0 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+            {props.tape}
+            {instrument.closedToday.length > 0 && (
+              <ClosedToday rows={closedRows(instrument, false)} timeZone={props.timeZone} />
+            )}
           </div>
         </div>
       </>
     )
   }
 
-  const gs = groups(inst.trades)
+  const tradeGroups = groups(instrument.trades)
   const rows = sortRows(
-    inst,
-    p.filter ? inst.trades.filter((t) => t.strategyName === p.filter) : inst.trades,
-    p.sort,
+    instrument,
+    props.filter
+      ? instrument.trades.filter((trade) => trade.strategyName === props.filter)
+      : instrument.trades,
+    props.sort,
   )
-  const [lo, hi] = priceRange(inst)
-  const XN = (x: number) => ((x - lo) / (hi - lo)) * 100
-  const X = (x: number) => `${XN(x).toFixed(2)}%`
-  const step = axisStep(lo, hi)
+  const [low, high] = priceRange(instrument)
+  const percentOf = (atPrice: number) => ((atPrice - low) / (high - low)) * 100
+  const leftOf = (atPrice: number) => `${percentOf(atPrice).toFixed(2)}%`
+  const step = axisStep(low, high)
   const ticks: number[] = []
-  for (let x = Math.ceil(lo / step) * step; x < hi; x += step) {
-    if (Math.abs(XN(x) - XN(inst.last)) > 11 && XN(x) < 96 && XN(x) > 3) ticks.push(x)
+  for (let mark = Math.ceil(low / step) * step; mark < high; mark += step) {
+    if (
+      Math.abs(percentOf(mark) - percentOf(instrument.last)) > 11 &&
+      percentOf(mark) < 96 &&
+      percentOf(mark) > 3
+    )
+      ticks.push(mark)
   }
-  const bought = rows.reduce((a, t) => a + (t.side === 'buy' ? t.qty : 0), 0)
-  const sold = rows.reduce((a, t) => a + (t.side === 'sell' ? t.qty : 0), 0)
+  const bought = rows.reduce((sum, trade) => sum + (trade.side === 'buy' ? trade.qty : 0), 0)
+  const sold = rows.reduce((sum, trade) => sum + (trade.side === 'sell' ? trade.qty : 0), 0)
   const net = bought - sold
-  const shown = total(inst, rows)
-  const flashKey = seen.n % 2 // another class name replays the animation
+  const shown = total(instrument, rows)
+  const flashKey = seen.flashes % 2 // another class name replays the animation
 
-  const dragStart = (e: ReactPointerEvent<HTMLElement>, t: LiveTrade) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const track = e.currentTarget.parentElement
+  const dragStart = (event: ReactPointerEvent<HTMLElement>, trade: LiveTrade) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const track = event.currentTarget.parentElement
     if (!track) return
     const rect = track.getBoundingClientRect()
-    const at = (x: number) => toTick(inst, lo + ((x - rect.left) / rect.width) * (hi - lo))
-    p.onDragStop(t, at(e.clientX))
-    const move = (ev: PointerEvent) => {
-      p.onDragStop(t, at(ev.clientX))
+    const priceAt = (clientX: number) =>
+      toTick(instrument, low + ((clientX - rect.left) / rect.width) * (high - low))
+    props.onDragStop(trade, priceAt(event.clientX))
+    const move = (event: PointerEvent) => {
+      props.onDragStop(trade, priceAt(event.clientX))
     }
-    const up = () => {
+    const release = () => {
       removeEventListener('pointermove', move)
-      removeEventListener('pointerup', up)
-      p.onDragEnd(t)
+      removeEventListener('pointerup', release)
+      props.onDragEnd(trade)
     }
     addEventListener('pointermove', move)
-    addEventListener('pointerup', up)
+    addEventListener('pointerup', release)
   }
 
   const label =
-    p.progress && p.progress.sent > 1
-      ? `Closing ${String(p.progress.done)} of ${String(p.progress.sent)}`
+    props.progress && props.progress.sent > 1
+      ? `Closing ${String(props.progress.done)} of ${String(props.progress.sent)}`
       : null
 
   return (
     <>
       <Head
-        label={`Open P&L, ${trades(n)}`}
-        value={v}
+        label={`Open P&L, ${trades(tradeCount)}`}
+        value={openPnl}
         stale={stale}
         action={
           label ? (
@@ -171,56 +187,60 @@ export function InstrumentView(p: Props) {
               {label}
             </button>
           ) : (
-            <button type="button" className="btn-danger" onClick={p.onCloseAll}>
-              {n > 1 ? `Close all ${String(n)} trades` : 'Close trade'}
+            <button type="button" className="btn-danger" onClick={props.onCloseAll}>
+              {tradeCount > 1 ? `Close all ${String(tradeCount)} trades` : 'Close trade'}
             </button>
           )
         }
       >
-        <PriceFact inst={inst} />
-        <Fact label="Booked today" value={inr(inst.bookedToday)} cls={tone(inst.bookedToday)} />
-        <Fact label="If every stop hits" value={inr(risk)} cls={tone(risk)} />
+        <PriceFact instrument={instrument} />
+        <Fact
+          label="Booked today"
+          value={inr(instrument.bookedToday)}
+          className={tone(instrument.bookedToday)}
+        />
+        <Fact label="If every stop hits" value={inr(risk)} className={tone(risk)} />
       </Head>
-      {label && p.progress && (
+      {label && props.progress && (
         <div
           className="lv-prog"
           role="progressbar"
           aria-valuemin={0}
-          aria-valuemax={p.progress.sent}
-          aria-valuenow={p.progress.done}
+          aria-valuemax={props.progress.sent}
+          aria-valuenow={props.progress.done}
         >
-          <i style={{ width: `${String((p.progress.done / p.progress.sent) * 100)}%` }} />
+          <i style={{ width: `${String((props.progress.done / props.progress.sent) * 100)}%` }} />
         </div>
       )}
-      {p.banner}
+      {props.banner}
       <div className="lv-body">
         <div className="lv-scr">
-          {p.chart}
+          {props.chart}
           <div className="lv-fl" role="toolbar" aria-label="Filter by strategy">
             <button
               type="button"
               className="lv-chip"
-              aria-pressed={!p.filter}
+              aria-pressed={!props.filter}
               onClick={() => {
-                p.onFilter(null)
+                props.onFilter(null)
               }}
             >
-              All <span className="m mut">{n}</span>
+              All <span className="m mut">{tradeCount}</span>
             </button>
-            {gs.map(([g, list]) => {
-              const x = total(inst, list)
+            {tradeGroups.map(([strategyName, list]) => {
+              const groupTotal = total(instrument, list)
               return (
                 <button
-                  key={g}
+                  key={strategyName}
                   type="button"
                   className="lv-chip"
-                  aria-pressed={p.filter === g}
+                  aria-pressed={props.filter === strategyName}
                   onClick={() => {
-                    p.onFilter(g)
+                    props.onFilter(strategyName)
                   }}
                 >
-                  {g} <span className="m mut">{list.length}</span>
-                  <span className={`m ${tone(x)}`}>{inr(x)}</span>
+                  {strategyName} <span className="m mut">{list.length}</span>
+                  <span className={`m ${tone(groupTotal)}`}>{inr(groupTotal)}</span>
                 </button>
               )
             })}
@@ -232,10 +252,10 @@ export function InstrumentView(p: Props) {
             <button
               type="button"
               className="lv-sel"
-              onClick={p.onSort}
-              aria-label={`Sort: ${SORT_LABEL[p.sort]}`}
+              onClick={props.onSort}
+              aria-label={`Sort: ${SORT_LABEL[props.sort]}`}
             >
-              {SORT_LABEL[p.sort]}
+              {SORT_LABEL[props.sort]}
               <Ico name="down" size={14} />
             </button>
           </div>
@@ -246,13 +266,13 @@ export function InstrumentView(p: Props) {
             <span className="e o">Target</span>
             <i />
             <div className="lv-ax" aria-hidden="true">
-              {ticks.map((x) => (
-                <span key={x} className="m" style={{ left: X(x) }}>
-                  {price(x, 0)}
+              {ticks.map((mark) => (
+                <span key={mark} className="m" style={{ left: leftOf(mark) }}>
+                  {price(mark, 0)}
                 </span>
               ))}
-              <span className="now m" style={{ left: X(inst.last) }}>
-                {price(inst.last, inst.priceDecimals)}
+              <span className="now m" style={{ left: leftOf(instrument.last) }}>
+                {price(instrument.last, instrument.priceDecimals)}
               </span>
             </div>
             <i />
@@ -263,91 +283,104 @@ export function InstrumentView(p: Props) {
             <i className="o" />
           </div>
           <div className="lv-rows">
-            {rows.map((t) => {
-              const value = pnl(inst, t)
-              const before = prev.get(t.tradeKey)
+            {rows.map((trade) => {
+              const value = pnl(instrument, trade)
+              const before = previous.get(trade.tradeKey)
               const flash =
                 !stale && before !== undefined && before !== value
                   ? `${value > before ? 'up' : 'dn'}${String(flashKey)}`
                   : ''
-              const r = rMultiple(inst, t)
-              const editing = p.edit?.tradeKey === t.tradeKey ? p.edit : null
+              const multiple = rMultiple(instrument, trade)
+              const editing = props.edit?.tradeKey === trade.tradeKey ? props.edit : null
               const typed = editing ? Number.parseFloat(editing.stopText.replace(/,/g, '')) : Number.NaN
-              const moved = editing && Number.isFinite(typed) && typed !== t.stop ? typed : null
-              const sl = moved ?? t.stop
-              const a = XN(sl)
-              const b = t.target !== null ? XN(t.target) : t.side === 'buy' ? 100 : 0
-              const e = XN(t.entry)
-              const l = XN(inst.last)
-              const closing = p.closing.has(t.tradeKey) || t.status === 'closing'
-              const bad = t.status === 'close_failed'
+              const moved = editing && Number.isFinite(typed) && typed !== trade.stop ? typed : null
+              const stopLoss = moved ?? trade.stop
+              const stopPercent = percentOf(stopLoss)
+              const targetPercent =
+                trade.target !== null ? percentOf(trade.target) : trade.side === 'buy' ? 100 : 0
+              const entryPercent = percentOf(trade.entry)
+              const lastPercent = percentOf(instrument.last)
+              const closing = props.closing.has(trade.tradeKey) || trade.status === 'closing'
+              const bad = trade.status === 'close_failed'
               return (
                 <div
-                  key={t.tradeKey}
-                  className={`lv-g lv-row${bad ? ' bad' : ''}${closing ? ' done' : ''}${p.fresh.has(t.tradeKey) ? ' fresh' : ''}`}
-                  data-k={t.tradeKey}
+                  key={trade.tradeKey}
+                  className={`lv-g lv-row${bad ? ' bad' : ''}${closing ? ' done' : ''}${props.fresh.has(trade.tradeKey) ? ' fresh' : ''}`}
+                  data-k={trade.tradeKey}
                   role="button"
                   tabIndex={0}
-                  aria-current={p.selected === t.tradeKey}
-                  aria-label={`${tradeName(inst, t)}, ${inr(value)}`}
+                  aria-current={props.selected === trade.tradeKey}
+                  aria-label={`${tradeName(instrument, trade)}, ${inr(value)}`}
                   onClick={() => {
-                    p.onSelect(t.tradeKey)
+                    props.onSelect(trade.tradeKey)
                   }}
-                  onKeyDown={(ev) => {
-                    if (ev.target !== ev.currentTarget) return
-                    if (ev.key === 'Enter' || ev.key === ' ') {
-                      ev.preventDefault()
-                      p.onSelect(t.tradeKey)
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      props.onSelect(trade.tradeKey)
                     }
                   }}
                 >
                   <div className="lv-who">
-                    <Side t={t} />
+                    <Side trade={trade} />
                     <div>
                       <b>
-                        {qty(inst, t.qty)}&ensp;{t.strategyName}
+                        {qty(instrument, trade.qty)}&ensp;{trade.strategyName}
                       </b>
                       <span className={bad ? 'neg' : ''}>
-                        {bad ? (t.statusMessage ?? 'Still open, close failed') : when(t.openedAt, p.tz)}
+                        {bad
+                          ? (trade.statusMessage ?? 'Still open, close failed')
+                          : when(trade.openedAt, props.timeZone)}
                       </span>
                     </div>
                   </div>
-                  <span className="m e o">{price(t.entry, inst.priceDecimals)}</span>
-                  <span className="m e o">{price(sl, inst.priceDecimals)}</span>
-                  <span className={`${t.target !== null ? 'm' : 'mut'} e o`}>
-                    {t.target !== null ? price(t.target, inst.priceDecimals) : 'Trailing'}
+                  <span className="m e o">{price(trade.entry, instrument.priceDecimals)}</span>
+                  <span className="m e o">{price(stopLoss, instrument.priceDecimals)}</span>
+                  <span className={`${trade.target !== null ? 'm' : 'mut'} e o`}>
+                    {trade.target !== null ? price(trade.target, instrument.priceDecimals) : 'Trailing'}
                   </span>
                   <i className="gp" />
                   <div className="trw">
                     <div className="lv-tr">
                       <i
                         className="ln"
-                        style={{ left: `${String(Math.min(a, b))}%`, width: `${String(Math.abs(b - a))}%` }}
+                        style={{
+                          left: `${String(Math.min(stopPercent, targetPercent))}%`,
+                          width: `${String(Math.abs(targetPercent - stopPercent))}%`,
+                        }}
                       />
                       <i
                         className={`pl ${value < 0 ? 'bneg' : 'bpos'}`}
-                        style={{ left: `${String(Math.min(e, l))}%`, width: `${String(Math.abs(l - e))}%` }}
+                        style={{
+                          left: `${String(Math.min(entryPercent, lastPercent))}%`,
+                          width: `${String(Math.abs(lastPercent - entryPercent))}%`,
+                        }}
                       />
-                      {moved !== null && <i className="old" style={{ left: `${String(XN(t.stop))}%` }} />}
-                      {t.can.editLevels && (
+                      {moved !== null && (
+                        <i className="old" style={{ left: `${String(percentOf(trade.stop))}%` }} />
+                      )}
+                      {trade.can.editLevels && (
                         <i
                           className="hit"
                           title="Drag to move the stop"
-                          style={{ left: `${String(a)}%` }}
-                          onPointerDown={(ev) => {
-                            if (ev.button === 0) dragStart(ev, t)
+                          style={{ left: `${String(stopPercent)}%` }}
+                          onPointerDown={(event) => {
+                            if (event.button === 0) dragStart(event, trade)
                           }}
-                          onClick={(ev) => {
-                            ev.stopPropagation()
+                          onClick={(event) => {
+                            event.stopPropagation()
                           }}
                         />
                       )}
-                      <i className="sl" style={{ left: `${String(a)}%` }} />
-                      {t.target !== null && <i className="tp" style={{ left: `${String(b)}%` }} />}
-                      <i className="en" style={{ left: `${String(e)}%` }} />
+                      <i className="sl" style={{ left: `${String(stopPercent)}%` }} />
+                      {trade.target !== null && (
+                        <i className="tp" style={{ left: `${String(targetPercent)}%` }} />
+                      )}
+                      <i className="en" style={{ left: `${String(entryPercent)}%` }} />
                       {moved !== null && (
-                        <span className="tag m" style={{ left: `${String(a)}%` }}>
-                          {price(moved, inst.priceDecimals)}
+                        <span className="tag m" style={{ left: `${String(stopPercent)}%` }}>
+                          {price(moved, instrument.priceDecimals)}
                         </span>
                       )}
                     </div>
@@ -357,22 +390,22 @@ export function InstrumentView(p: Props) {
                     <span className={`m lv-pv ${stale ? 'mut' : tone(value)} ${flash}`}>{inr(value)}</span>
                   </span>
                   <span className="m e rr">
-                    {r < 0 ? '−' : '+'}
-                    {Math.abs(r).toFixed(1)}
+                    {multiple < 0 ? '−' : '+'}
+                    {Math.abs(multiple).toFixed(1)}
                   </span>
                   <div className="lv-act o">
                     {closing ? (
                       <span className="btn2" style={{ opacity: 0.7 }}>
                         Closing
                       </span>
-                    ) : t.can.close ? (
+                    ) : trade.can.close ? (
                       <button
                         type="button"
                         className="btn2"
-                        aria-label={`Close ${tradeName(inst, t)}`}
-                        onClick={(ev) => {
-                          ev.stopPropagation()
-                          p.onClose(t)
+                        aria-label={`Close ${tradeName(instrument, trade)}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          props.onClose(trade)
                         }}
                       >
                         {bad ? 'Retry' : 'Close'}
@@ -381,11 +414,11 @@ export function InstrumentView(p: Props) {
                     <button
                       type="button"
                       className="lv-ib"
-                      aria-label={`More for ${tradeName(inst, t)}`}
+                      aria-label={`More for ${tradeName(instrument, trade)}`}
                       aria-haspopup="menu"
-                      onClick={(ev) => {
-                        ev.stopPropagation()
-                        p.onRowMenu(t, ev.currentTarget)
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        props.onRowMenu(trade, event.currentTarget)
                       }}
                     >
                       <Ico name="dots" />
@@ -396,7 +429,7 @@ export function InstrumentView(p: Props) {
             })}
             <div className="lv-g lv-lay" aria-hidden="true">
               <div>
-                <i style={{ left: X(inst.last) }} />
+                <i style={{ left: leftOf(instrument.last) }} />
               </div>
             </div>
           </div>
@@ -404,16 +437,16 @@ export function InstrumentView(p: Props) {
             <div>
               <b>Total of {trades(rows.length)}</b>
               <span className="muted q0">
-                {qty(inst, bought)} bought, {qty(inst, sold)} sold,{' '}
-                {net ? `net ${qty(inst, Math.abs(net))} ${net > 0 ? 'long' : 'short'}` : 'flat'}
+                {qty(instrument, bought)} bought, {qty(instrument, sold)} sold,{' '}
+                {net ? `net ${qty(instrument, Math.abs(net))} ${net > 0 ? 'long' : 'short'}` : 'flat'}
               </span>
             </div>
             <span className={`m e ${stale ? 'mut' : tone(shown)}`}>{inr(shown)}</span>
           </div>
-          {p.tape}
-          {n < 8 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+          {props.tape}
+          {tradeCount < 8 && <ClosedToday rows={closedRows(instrument, false)} timeZone={props.timeZone} />}
         </div>
-        {p.side}
+        {props.side}
       </div>
     </>
   )

@@ -1,7 +1,9 @@
 # Live Trade Desk UI
 
-The frontend of the Gold Petal Plan B paper trading desk. Three pages: **Live paper trade**, **Strategies** (with the
-rule book as a PDF) and **Settings**. **Paper trading only.**
+The frontend of the Gold Petal Plan B paper trading desk. Four pages: **Live paper trade** (with
+a live chart and drawing tools; the drawings are kept in the browser, per instrument), **Strategies** (with the
+rule book as a PDF), **P&L** (a calendar and the trade history)
+and **Settings**. **Paper trading only.**
 
 The backend (FastAPI, WebSocket, database, trading engine, Docker stack) is the
 [Live-Trading-Dashboard](https://github.com/heet2000/Live-Trading-Dashboard) repository. This app only talks to

@@ -11,9 +11,9 @@ describe('snapshot events', () => {
   it('a new trade is "opened", the first one in its instrument says so', () => {
     const before = snapshot([instrument({ trades: [] })])
     const after = snapshot([instrument({ trades: [trade({ tradeKey: 'n' })] })])
-    const [e] = diff(before, after)
-    expect(e).toMatchObject({ kind: 'opened', firstInInstrument: true })
-    expect(e?.trade.tradeKey).toBe('n')
+    const [liveEvent] = diff(before, after)
+    expect(liveEvent).toMatchObject({ kind: 'opened', firstInInstrument: true })
+    expect(liveEvent?.trade.tradeKey).toBe('n')
   })
 
   it('a trade that is gone is "closed", with its exit from closedToday', () => {

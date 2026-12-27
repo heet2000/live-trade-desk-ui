@@ -26,13 +26,13 @@ class QuietSocket {
   removeEventListener = () => undefined
 }
 
-const me = { id: 1, email: 'demo@example.test', display_name: 'Demo' }
+const account = { id: 1, email: 'demo@example.test', display_name: 'Demo' }
 
 function open(url: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(createRoutes(), { initialEntries: [url] })
   render(
-    <QueryClientProvider client={qc}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
@@ -47,11 +47,11 @@ beforeEach(() => {
 
 describe('left rail', () => {
   it('links every page, counts open trades on Live, says Paper', async () => {
-    mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/live': snapshot() })
+    mockApi({ 'GET /api/auth/me': account, 'GET /api/v1/live': snapshot() })
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     const pages = within(rail).getAllByRole('link')
-    expect(pages.map((a) => a.getAttribute('href'))).toEqual(['/', '/strategies', '/settings'])
+    expect(pages.map((link) => link.getAttribute('href'))).toEqual(['/', '/strategies', '/pnl', '/settings'])
     expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -62,7 +62,7 @@ describe('left rail', () => {
   })
 
   it('switches the theme from the rail', async () => {
-    mockApi({ 'GET /api/auth/me': me })
+    mockApi({ 'GET /api/auth/me': account })
     const user = userEvent.setup()
     open('/')
     await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
@@ -77,18 +77,18 @@ describe('left rail', () => {
       alerts: { telegram: true, telegram_fills: true, telegram_stops: true, telegram_limits: false },
     }
     const calls = mockApi({
-      'GET /api/auth/me': me,
+      'GET /api/auth/me': account,
       'GET /api/settings': saved,
       'PUT /api/settings': { ...saved, display: { timezone: 'UTC', theme: 'light' } },
     })
     const user = userEvent.setup()
     open('/')
     await vi.waitFor(() => {
-      expect(useUi.getState().tz).toBe('UTC')
+      expect(useUi.getState().timeZone).toBe('UTC')
     })
     await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
     await user.click(screen.getByRole('menuitemradio', { name: 'Light' }))
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       display: { timezone: 'UTC', theme: 'light' },
       alerts: saved.alerts,
     })
@@ -105,7 +105,7 @@ describe('left rail', () => {
         }
       },
     )
-    mockApi({ 'GET /api/auth/me': me })
+    mockApi({ 'GET /api/auth/me': account })
     open('/')
     await screen.findByRole('navigation', { name: 'Pages' })
     await vi.waitFor(() => {
@@ -136,14 +136,14 @@ describe('old addresses', () => {
     ['/instruments', '/', 'Live paper trades'],
     ['/risk', '/', 'Live paper trades'],
     ['/no-such-page', '/', 'Live paper trades'],
-  ])('%s goes to %s and shows its page', async (from, to, heading) => {
+  ])('%s goes to %s and shows its page', async (from, target, heading) => {
     mockApi({
-      'GET /api/auth/me': me,
+      'GET /api/auth/me': account,
       'GET /api/v1/strategies': [PLAN_B],
       'GET /api/v1/strategies/gold-petal-plan-b': PLAN_B,
     })
     const router = open(from)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(to)
+    expect(router.state.location.pathname).toBe(target)
   })
 })

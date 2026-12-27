@@ -81,9 +81,9 @@ describe('Live trades', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Close trade' }))
 
     await waitFor(() => {
-      expect(calls.find((c) => c.method === 'POST')).toBeDefined()
+      expect(calls.find((call) => call.method === 'POST')).toBeDefined()
     })
-    const post = calls.find((c) => c.method === 'POST')
+    const post = calls.find((call) => call.method === 'POST')
     expect(post?.url).toBe('/api/v1/live/trades/gp-1/close')
     expect(post?.body).toEqual({ qty: null })
     expect(post?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/)
@@ -98,7 +98,7 @@ describe('Live trades', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
   })
 
   it('prices that stopped on an earlier day say which day, so an old replay price does not look current', async () => {
@@ -140,7 +140,7 @@ describe('Kill switch', () => {
     await user.click(ok)
 
     await waitFor(() => {
-      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ confirm: 'STOP' })
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ confirm: 'STOP' })
     })
   })
 
@@ -160,7 +160,7 @@ describe('Kill switch', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
   })
 
   it('says so when this backend has no kill switch API, and shows a coded answer as it is', async () => {

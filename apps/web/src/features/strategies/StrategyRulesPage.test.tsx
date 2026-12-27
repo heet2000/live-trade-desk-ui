@@ -6,10 +6,10 @@ import { mockApi, renderPage, reply } from '../../test/utils'
 import { StrategyRulesPage } from './StrategyRulesPage'
 import { PLAN_B } from '../../test/strategyData'
 
-const ID = 'gold-petal-plan-b'
-const PDF = `/api/v1/strategies/${ID}/rules.pdf`
+const STRATEGY_ID = 'gold-petal-plan-b'
+const PDF = `/api/v1/strategies/${STRATEGY_ID}/rules.pdf`
 const open = () => {
-  renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${ID}`)
+  renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${STRATEGY_ID}`)
 }
 
 /** mockApi answers JSON; the PDF comes as bytes, like the backend sends it. */
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('a strategy', () => {
   it('shows its rules PDF from the backend, with open and save links', async () => {
-    const calls = withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, pdfBytes)
+    const calls = withPdf({ [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B }, pdfBytes)
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'Gold Petal Plan B' })).toBeInTheDocument()
     expect(screen.getByText('Paper trading')).toBeInTheDocument()
@@ -58,15 +58,19 @@ describe('a strategy', () => {
       'gold-petal-plan-b-v1-rules.pdf',
     )
     expect(screen.getByRole('link', { name: /All strategies/ })).toHaveAttribute('href', '/strategies')
-    expect(calls.map((c) => c.url)).toEqual([`/api/v1/strategies/${ID}`, PDF])
+    expect(calls.map((call) => call.url)).toEqual([`/api/v1/strategies/${STRATEGY_ID}`, PDF])
     // the page has no tabs or actions: rules only
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('frees the PDF when the page closes', async () => {
-    withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, pdfBytes)
-    const { unmount } = renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${ID}`)
+    withPdf({ [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B }, pdfBytes)
+    const { unmount } = renderPage(
+      <StrategyRulesPage />,
+      '/strategies/:strategyId',
+      `/strategies/${STRATEGY_ID}`,
+    )
     await screen.findByTitle('Rules of Gold Petal Plan B (PDF)')
     unmount()
     await waitFor(() => {
@@ -76,7 +80,7 @@ describe('a strategy', () => {
 
   it('says the PDF is not available yet when this backend has no rules PDF API', async () => {
     withPdf(
-      { [`GET /api/v1/strategies/${ID}`]: PLAN_B },
+      { [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B },
       () => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
     )
     open()
@@ -88,7 +92,7 @@ describe('a strategy', () => {
 
   it("shows the backend's own message when it cannot make the PDF, and can try again", async () => {
     let answer = 0
-    withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, () =>
+    withPdf({ [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B }, () =>
       ++answer === 1
         ? new Response(
             JSON.stringify({
@@ -108,7 +112,11 @@ describe('a strategy', () => {
 
   it('says when the backend has no such strategy, and asks for no PDF', async () => {
     const calls = withPdf(
-      { [`GET /api/v1/strategies/${ID}`]: reply(404, { detail: "strategy 'gold-petal-plan-b' not found" }) },
+      {
+        [`GET /api/v1/strategies/${STRATEGY_ID}`]: reply(404, {
+          detail: "strategy 'gold-petal-plan-b' not found",
+        }),
+      },
       pdfBytes,
     )
     open()
@@ -116,11 +124,14 @@ describe('a strategy', () => {
     expect(
       screen.getByText('The backend has no registered strategy “gold-petal-plan-b”.'),
     ).toBeInTheDocument()
-    expect(calls.map((c) => c.url)).not.toContain(PDF)
+    expect(calls.map((call) => call.url)).not.toContain(PDF)
   })
 
   it('shows other errors of the strategy itself', async () => {
-    withPdf({ [`GET /api/v1/strategies/${ID}`]: reply(500, { detail: 'database is down' }) }, pdfBytes)
+    withPdf(
+      { [`GET /api/v1/strategies/${STRATEGY_ID}`]: reply(500, { detail: 'database is down' }) },
+      pdfBytes,
+    )
     open()
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Could not load the strategy' }),

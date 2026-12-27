@@ -70,16 +70,23 @@ const charts = [
 ]
 const minutes: Record<string, number> = { '1m': 1, '2m': 2, '3m': 3, '5m': 5, '10m': 10, '15m': 15 }
 /** 300 candles that go up and down, the newest one now. */
-const candles = (q: URLSearchParams) => {
-  const step = (minutes[q.get('timeframe') ?? ''] ?? 60) * 60
-  const end = Math.floor((Number(q.get('before')) || Date.now() / 1000) / step) * step
-  const price = (i: number) => 9800 + Math.round(60 * Math.sin(i / 17) + 15 * Math.sin(i / 3))
+const candles = (query: URLSearchParams) => {
+  const step = (minutes[query.get('timeframe') ?? ''] ?? 60) * 60
+  const end = Math.floor((Number(query.get('before')) || Date.now() / 1000) / step) * step
+  const price = (index: number) => 9800 + Math.round(60 * Math.sin(index / 17) + 15 * Math.sin(index / 3))
   return {
     instrumentId: '',
-    timeframe: q.get('timeframe'),
-    candles: Array.from({ length: 300 }, (_, i) => {
-      const [o, c] = [price(i), price(i + 1)]
-      return [end - (299 - i) * step, o, Math.max(o, c) + 5, Math.min(o, c) - 5, c, 10 + (i % 9)]
+    timeframe: query.get('timeframe'),
+    candles: Array.from({ length: 300 }, (_, index) => {
+      const [open, close] = [price(index), price(index + 1)]
+      return [
+        end - (299 - index) * step,
+        open,
+        Math.max(open, close) + 5,
+        Math.min(open, close) - 5,
+        close,
+        10 + (index % 9),
+      ]
     }),
     more: false,
     sessionOpen: 540,
@@ -106,22 +113,22 @@ async function signedIn(
   const tickSeq: Record<string, number> = {}
   const sent: Record<string, unknown[]> = {}
   const sendTicks = (type: 'snapshot' | 'delta', ticks: unknown[], instrumentId = 'MCX-GOLDPETAL') => {
-    const n = (tickSeq[instrumentId] ?? 0) + 1
-    tickSeq[instrumentId] = n
+    const sequence = (tickSeq[instrumentId] ?? 0) + 1
+    tickSeq[instrumentId] = sequence
     if (type === 'delta') (sent[instrumentId] ??= []).push(...ticks)
     const data = { instrumentId, ticks }
-    socket?.send(JSON.stringify({ ch: `ticks:${instrumentId}`, seq: n, type, at: Date.now(), data }))
+    socket?.send(JSON.stringify({ ch: `ticks:${instrumentId}`, seq: sequence, type, at: Date.now(), data }))
   }
-  await page.routeWebSocket(/\/api\/v1\/ws/, (ws) => {
-    socket = ws
-    ws.onMessage((m) => {
-      const msg = JSON.parse(String(m)) as { op: string; channels?: string[] }
-      if (msg.op === 'subscribe' && msg.channels?.includes('live:summary') && status === 200)
-        ws.send(
+  await page.routeWebSocket(/\/api\/v1\/ws/, (webSocket) => {
+    socket = webSocket
+    webSocket.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as { op: string; channels?: string[] }
+      if (message.op === 'subscribe' && message.channels?.includes('live:summary') && status === 200)
+        webSocket.send(
           JSON.stringify({ ch: 'live:summary', seq: ++seq, type: 'snapshot', at: Date.now(), data: live }),
         )
-      if (msg.op === 'subscribe')
-        for (const ch of msg.channels ?? [])
+      if (message.op === 'subscribe')
+        for (const ch of message.channels ?? [])
           if (ch.startsWith('ticks:')) {
             const id = ch.slice('ticks:'.length)
             sendTicks('snapshot', sent[id] ?? [], id) // the last ticks, as the backend does
@@ -129,26 +136,26 @@ async function signedIn(
     })
   })
   await page.route(/\/api\//, async (route) => {
-    const req = route.request()
-    const path = new URL(req.url()).pathname
+    const request = route.request()
+    const path = new URL(request.url()).pathname
     if (path === '/api/auth/me')
       return route.fulfill({ json: { id: 1, email: 'demo@example.test', display_name: 'Demo' } })
     if (path === '/api/v1/live')
       return route.fulfill({ status, json: status === 200 ? live : { detail: 'Not Found' } })
-    if ((req.method() === 'POST' || req.method() === 'PATCH') && path.startsWith('/api/v1/live/')) {
+    if ((request.method() === 'POST' || request.method() === 'PATCH') && path.startsWith('/api/v1/live/')) {
       posts.push({
-        method: req.method(),
+        method: request.method(),
         url: path,
-        body: req.postDataJSON(),
-        key: await req.headerValue('Idempotency-Key'),
+        body: request.postDataJSON(),
+        key: await request.headerValue('Idempotency-Key'),
       })
-      const a = answer(req.method(), path) ?? { status: 202, json: { accepted: ['gp-1'] } }
-      if (a.delay) await new Promise((r) => setTimeout(r, a.delay))
-      return route.fulfill({ status: a.status, json: a.json })
+      const reply = answer(request.method(), path) ?? { status: 202, json: { accepted: ['gp-1'] } }
+      if (reply.delay) await new Promise((resolve) => setTimeout(resolve, reply.delay))
+      return route.fulfill({ status: reply.status, json: reply.json })
     }
     if (path === '/api/v1/charts') return route.fulfill({ json: charts })
     if (path.startsWith('/api/v1/charts/'))
-      return route.fulfill({ json: candles(new URL(req.url()).searchParams) })
+      return route.fulfill({ json: candles(new URL(request.url()).searchParams) })
     if (path.startsWith('/api/v1/live/trades/') && path.endsWith('/prices'))
       return route.fulfill({ json: { tradeKey: 'gp-1', points: [] } })
     return route.fulfill({ status: 404, json: { detail: 'Not Found' } })
@@ -203,15 +210,15 @@ test('every tick shows at once, also without an open trade', async ({ page }) =>
 
   // 100 trades much faster than the page is drawn: none is left out
   const start = Date.now()
-  for (let n = 0; n < 100; n++)
+  for (let count = 0; count < 100; count++)
     sendTicks('delta', [
       {
-        id: start + n,
-        at: start + n,
-        time: Math.floor((start + n) / 1000),
-        price: 9821 + (n % 3),
+        id: start + count,
+        at: start + count,
+        time: Math.floor((start + count) / 1000),
+        price: 9821 + (count % 3),
         qty: 1,
-        volume: 5000 + n,
+        volume: 5000 + count,
         bid: 9820,
         ask: 9824,
       },
@@ -226,25 +233,35 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
   page,
 }) => {
   const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   const { sendTicks } = await signedIn(page, snapshot([gold(9820, [])]))
   const chart = page.getByRole('region', { name: 'Gold Petal chart' })
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m candles' })).toBeVisible()
   const legend = chart.locator('.ohlc')
   await expect(legend).toContainText('O ')
   const tick = (id: number, price: number, over = {}) => {
-    const at = Date.now() // the moment it is sent: a new candle can have begun since the last one
-    return { id, at, time: Math.floor(at / 1000), price, qty: 1, volume: 1, bid: null, ask: null, ...over }
+    const now = Date.now() // the moment it is sent: a new candle can have begun since the last one
+    return {
+      id,
+      at: now,
+      time: Math.floor(now / 1000),
+      price,
+      qty: 1,
+      volume: 1,
+      bid: null,
+      ask: null,
+      ...over,
+    }
   }
   sendTicks('delta', [tick(1, 9999)])
   await expect(legend).toContainText('C 9,999')
 
-  for (const tf of ['1m', '2m', '3m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo', '5m']) {
-    await chart.getByRole('button', { name: tf, exact: true }).click()
+  for (const timeframe of ['1m', '2m', '3m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo', '5m']) {
+    await chart.getByRole('button', { name: timeframe, exact: true }).click()
     await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
   }
   await expect(page.locator('.lv-fade')).toHaveCount(0) // the old picture is gone after the change
-  await chart.getByRole('button', { name: 'Line' }).click()
+  await chart.getByRole('button', { name: 'Line', exact: true }).click()
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open a tab' }).click()
@@ -269,7 +286,7 @@ test('the kill switch needs STOP typed exactly', async ({ page }) => {
   await expect(ok).toBeDisabled()
   await dialog.getByLabel('Type STOP to confirm').fill('STOP')
   await ok.click()
-  await expect.poll(() => posts.map((p) => p.url)).toEqual(['/api/v1/live/kill-switch'])
+  await expect.poll(() => posts.map((post) => post.url)).toEqual(['/api/v1/live/kill-switch'])
   expect(posts[0]?.body).toEqual({ confirm: 'STOP' })
 })
 
@@ -307,8 +324,8 @@ async function openGold(page: Page) {
 }
 
 test('saving a new stop sends PATCH once with a fresh key; Undo sends the old levels', async ({ page }) => {
-  const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]), 200, (m) =>
-    m === 'PATCH' ? { status: 200, json: trade } : undefined,
+  const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]), 200, (method) =>
+    method === 'PATCH' ? { status: 200, json: trade } : undefined,
   )
   await openGold(page)
   await page.getByRole('button', { name: 'Buy 3 g, HAB, +₹60' }).click()
@@ -332,8 +349,8 @@ test('saving a new stop sends PATCH once with a fresh key; Undo sends the old le
 test("a stop on the wrong side is refused here; if the price moved first, the server's reason is shown", async ({
   page,
 }) => {
-  const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]), 200, (m) =>
-    m === 'PATCH'
+  const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]), 200, (method) =>
+    method === 'PATCH'
       ? coded(422, 'STOP_WRONG_SIDE', 'The stop must be below the live price 9,785 for a buy.')
       : undefined,
   )
@@ -361,13 +378,13 @@ test('closing part of a trade sends the quantity the dialog shows', async ({ pag
   await dialog.getByRole('button', { name: 'More' }).click()
   await dialog.getByRole('button', { name: /^Close 2 g/ }).click()
   await expect(toast(page)).toContainText('Closing 2 g. 1 g stays open.')
-  expect(posts.map((p) => [p.url, p.body])).toEqual([['/api/v1/live/trades/gp-1/close', { qty: 2 }]])
+  expect(posts.map((post) => [post.url, post.body])).toEqual([['/api/v1/live/trades/gp-1/close', { qty: 2 }]])
 })
 
 test('close all with "pause for today" sends one request and shows progress until the trades are gone', async ({
   page,
 }) => {
-  const orb = {
+  const rangeTrade = {
     ...trade,
     tradeKey: 'gp-2',
     strategyName: 'ORB',
@@ -377,8 +394,12 @@ test('close all with "pause for today" sends one request and shows progress unti
     stop: 9900,
     target: 9700,
   }
-  const { posts, push } = await signedIn(page, snapshot([gold(9820, [trade, orb])]), 200, (_m, path) =>
-    path.endsWith('/close-all') ? { status: 202, json: { accepted: ['gp-1', 'gp-2'] } } : undefined,
+  const { posts, push } = await signedIn(
+    page,
+    snapshot([gold(9820, [trade, rangeTrade])]),
+    200,
+    (_method, path) =>
+      path.endsWith('/close-all') ? { status: 202, json: { accepted: ['gp-1', 'gp-2'] } } : undefined,
   )
   await openGold(page)
   await page.getByRole('button', { name: 'Close all 2 trades' }).click()
@@ -386,22 +407,22 @@ test('close all with "pause for today" sends one request and shows progress unti
   await dialog.getByRole('checkbox', { name: /Also pause .* for today/ }).check()
   await dialog.getByRole('button', { name: 'Close 2 trades' }).click()
   await expect(page.getByRole('button', { name: 'Closing 0 of 2' })).toBeDisabled()
-  expect(posts.map((p) => [p.url, p.body])).toEqual([
+  expect(posts.map((post) => [post.url, post.body])).toEqual([
     ['/api/v1/live/instruments/MCX-GOLDPETAL/close-all', { pauseStrategies: true }],
   ])
-  const at = new Date().toISOString()
+  const now = new Date().toISOString()
   push(
     snapshot([
       gold(
         9820,
-        [orb],
+        [rangeTrade],
         [
           {
             tradeKey: 'gp-1',
             strategyName: 'HAB',
             side: 'buy',
             qty: 3,
-            closedAt: at,
+            closedAt: now,
             reason: 'manual',
             pnl: 60,
           },
@@ -421,7 +442,7 @@ test('close all with "pause for today" sends one request and shows progress unti
             strategyName: 'HAB',
             side: 'buy',
             qty: 3,
-            closedAt: at,
+            closedAt: now,
             reason: 'manual',
             pnl: 60,
           },
@@ -430,7 +451,7 @@ test('close all with "pause for today" sends one request and shows progress unti
             strategyName: 'ORB',
             side: 'sell',
             qty: 2,
-            closedAt: at,
+            closedAt: now,
             reason: 'manual',
             pnl: 60,
           },
@@ -457,7 +478,7 @@ test('two markets with alike names get a tab each, and closing all in one leaves
   page,
 }) => {
   // the API can send several instruments; two whose names start alike
-  const xau = (instrumentId: string, name: string, tradeKey: string) => ({
+  const ounceGold = (instrumentId: string, name: string, tradeKey: string) => ({
     ...gold(3752.46, [{ ...trade, tradeKey, qty: 0.5, entry: 3750, stop: 3740, target: 3770 }]),
     instrumentId,
     name,
@@ -470,7 +491,10 @@ test('two markets with alike names get a tab each, and closing all in one leaves
   })
   const { posts } = await signedIn(
     page,
-    snapshot([xau('FX-XAUUSD', 'XAU/USD', 'x-1'), xau('FX-XAUUSD-RT', 'XAU/USD runtime', 'rt-1')]),
+    snapshot([
+      ounceGold('FX-XAUUSD', 'XAU/USD', 'x-1'),
+      ounceGold('FX-XAUUSD-RT', 'XAU/USD runtime', 'rt-1'),
+    ]),
   )
   const strip = page.getByRole('tablist', { name: 'Open trades by instrument' })
   await expect(strip.getByRole('tab', { name: /^XAU\/USD, 1 trade,/ })).toBeVisible()
@@ -483,7 +507,7 @@ test('two markets with alike names get a tab each, and closing all in one leaves
   await page.getByRole('button', { name: 'Close trade' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close 1 trade' }).click()
   await expect
-    .poll(() => posts.map((p) => p.url))
+    .poll(() => posts.map((post) => post.url))
     .toEqual(['/api/v1/live/instruments/FX-XAUUSD-RT/close-all'])
 })
 
@@ -546,5 +570,8 @@ test('a double click on a confirm button sends the action once', async ({ page }
   await kill.getByRole('button', { name: 'Stop everything' }).dblclick()
   await expect(kill).toHaveCount(0)
   await page.waitForTimeout(800)
-  expect(posts.map((p) => p.url)).toEqual(['/api/v1/live/trades/gp-1/close', '/api/v1/live/kill-switch'])
+  expect(posts.map((post) => post.url)).toEqual([
+    '/api/v1/live/trades/gp-1/close',
+    '/api/v1/live/kill-switch',
+  ])
 })

@@ -9,7 +9,8 @@ export interface Edit {
 }
 
 /** A typed price, commas allowed; NaN when empty or not a number. */
-export const parsePrice = (s: string) => (s.trim() ? Number.parseFloat(s.replace(/,/g, '')) : Number.NaN)
+export const parsePrice = (text: string) =>
+  text.trim() ? Number.parseFloat(text.replace(/,/g, '')) : Number.NaN
 
 export interface EditCheck {
   stop: number
@@ -18,14 +19,19 @@ export interface EditCheck {
   targetOk: boolean
 }
 
-export function checkEdit(inst: LiveInstrument, t: LiveTrade, e: Edit): EditCheck {
-  const stop = parsePrice(e.stopText)
-  const target = e.targetText.trim() ? parsePrice(e.targetText) : null
-  return { stop, target, stopOk: stopOk(inst, t, stop), targetOk: targetOk(inst, t, target) }
+export function checkEdit(instrument: LiveInstrument, trade: LiveTrade, edit: Edit): EditCheck {
+  const stop = parsePrice(edit.stopText)
+  const target = edit.targetText.trim() ? parsePrice(edit.targetText) : null
+  return {
+    stop,
+    target,
+    stopOk: stopOk(instrument, trade, stop),
+    targetOk: targetOk(instrument, trade, target),
+  }
 }
 
-export const editFor = (inst: LiveInstrument, t: LiveTrade): Edit => ({
-  tradeKey: t.tradeKey,
-  stopText: price(t.stop, inst.priceDecimals),
-  targetText: t.target !== null ? price(t.target, inst.priceDecimals) : '',
+export const editFor = (instrument: LiveInstrument, trade: LiveTrade): Edit => ({
+  tradeKey: trade.tradeKey,
+  stopText: price(trade.stop, instrument.priceDecimals),
+  targetText: trade.target !== null ? price(trade.target, instrument.priceDecimals) : '',
 })

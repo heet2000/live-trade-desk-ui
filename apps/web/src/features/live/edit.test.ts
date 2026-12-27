@@ -11,21 +11,21 @@ describe('stop and target edit', () => {
   })
 
   it('starts from the trade levels; no target means trailing', () => {
-    const inst = instrument()
-    expect(editFor(inst, trade())).toEqual({ tradeKey: 'gp-1', stopText: '9,750', targetText: '9,900' })
-    expect(editFor(inst, trade({ target: null })).targetText).toBe('')
+    const market = instrument()
+    expect(editFor(market, trade())).toEqual({ tradeKey: 'gp-1', stopText: '9,750', targetText: '9,900' })
+    expect(editFor(market, trade({ target: null })).targetText).toBe('')
   })
 
   it('checks each level against the live price', () => {
-    const inst = instrument({ last: 9820 })
-    expect(checkEdit(inst, trade(), { tradeKey: 'gp-1', stopText: '9830', targetText: '' })).toEqual({
+    const market = instrument({ last: 9820 })
+    expect(checkEdit(market, trade(), { tradeKey: 'gp-1', stopText: '9830', targetText: '' })).toEqual({
       stop: 9830,
       target: null,
       stopOk: false,
       targetOk: true,
     })
     expect(
-      checkEdit(inst, trade(), { tradeKey: 'gp-1', stopText: '9800', targetText: '9810' }),
+      checkEdit(market, trade(), { tradeKey: 'gp-1', stopText: '9800', targetText: '9810' }),
     ).toMatchObject({
       stopOk: true,
       targetOk: false,

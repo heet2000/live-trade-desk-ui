@@ -3,7 +3,7 @@
 Version 3 · 27 December 2026
 
 The backend is the **Live-Trading-Dashboard** repository (github.com/heet2000/Live-Trading-Dashboard). It runs one
-strategy, **Gold Petal Plan B**, on paper. This app has three pages: **Live paper trade** (home), **Strategies** and
+strategy, **Gold Petal Plan B**, on paper. This app has four pages: **Live paper trade** (home), **Strategies**, **P&L** and
 **Settings**. A change to anything below needs a matching change in the other repository.
 
 ---
@@ -28,6 +28,7 @@ which it labels "about".
 | `GET /api/v1/strategies` | `StrategyOut[]`: today one row, Gold Petal Plan B |
 | `GET /api/v1/strategies/{id}` | `StrategyOut`; 404 for an unknown id |
 | `GET /api/v1/strategies/{id}/rules.pdf` | the owner's rule book, `application/pdf`, exactly as they wrote it |
+| `GET /api/v1/strategies/{id}/pnl` | `StrategyPnl`: every closed paper trade, and the result by day and month; 404 for an unknown id |
 
 ```json
 {
@@ -43,6 +44,15 @@ which it labels "about".
 
 `state` is `PAPER_TRADING` or `PAUSED`. The "Open trades" figure counts Live trades (section 3) by `strategyId`, so
 `LiveTrade.strategyId` equals this id.
+
+`StrategyPnl`: `{"strategyId", "currency", "total", "months", "days", "trades"}`.
+
+- `total`: `{"pnl", "trades", "won", "lost"}`, in rupees after costs. A trade that made exactly 0 is neither won nor lost.
+- `months` (`"month": "2026-12"`) and `days` (`"day": "2026-12-30"`): the same four numbers for each month and day with
+  a closed trade, oldest first. A trade counts on the MCX trading date (India) on which it was closed.
+- `trades`: newest first, all of them: `{"tradeKey", "day", "instrument", "contract", "strategyName", "side", "qty",
+  "unit", "openedAt", "entry", "closedAt", "exit", "reason", "costs", "pnl"}`. `reason` is as in section 3.2. A part
+  close is a trade of its own.
 
 ---
 
@@ -252,7 +262,8 @@ subscribes to those with an open tab. Every update FYERS sends for it, passed on
   `GET /api/v1/live/trades/{tradeKey}/prices`, `POST /api/v1/live/instruments/{instrumentId}/close-all`,
   `POST /api/v1/live/kill-switch`, WebSocket `/api/v1/ws`.
 - Charts: `GET /api/v1/charts`, `GET /api/v1/charts/{instrumentId}/candles`.
-- Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`.
+- Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`,
+  `/api/v1/strategies/{id}/pnl`.
 - Settings: `GET` and `PUT /api/settings`.
 - FYERS (in Settings): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
   `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `PUT /api/v1/fyers/sync-options`,

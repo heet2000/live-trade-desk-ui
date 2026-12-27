@@ -10,30 +10,30 @@ import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
 
 /** The page with a real desk WebSocket client over a fake socket; the server's frames come from the test. */
-async function openLive(snap = snapshot([instrument({ trades: [] })])) {
-  mockApi({ 'GET /api/v1/live': snap })
+async function openLive(live = snapshot([instrument({ trades: [] })])) {
+  mockApi({ 'GET /api/v1/live': live })
   const stream = new DeskStream({
     url: 'ws://test/api/v1/ws',
     worker: false,
     batch: 'none',
-    WebSocketImpl: FakeSocket as unknown as typeof WebSocket,
+    WebSocketClass: FakeSocket as unknown as typeof WebSocket,
   })
   stream.connect()
-  const sock = FakeSocket.last
-  if (!sock) throw new Error('no socket')
+  const socket = FakeSocket.last
+  if (!socket) throw new Error('no socket')
   renderPage(
     <DeskStreamContext.Provider value={stream}>
       <LivePage />
     </DeskStreamContext.Provider>,
   )
   act(() => {
-    sock.open()
+    socket.open()
   })
   await screen.findByRole('heading', { level: 1, name: 'Live paper trades' })
   let seq = 0
-  const frame = (data = snap) => {
+  const frame = (data = live) => {
     act(() => {
-      sock.push({
+      socket.push({
         ch: LIVE_CHANNEL,
         seq: ++seq,
         type: seq === 1 ? 'snapshot' : 'delta',
@@ -44,16 +44,16 @@ async function openLive(snap = snapshot([instrument({ trades: [] })])) {
   }
   const heartbeat = () => {
     act(() => {
-      sock.push({ type: 'hb', at: Date.now() })
+      socket.push({ type: 'hb', at: Date.now() })
     })
   }
-  const wait = (ms: number) => {
+  const wait = (durationMs: number) => {
     act(() => {
-      vi.advanceTimersByTime(ms)
+      vi.advanceTimersByTime(durationMs)
     })
   }
   frame()
-  return { sock, stream, frame, heartbeat, wait }
+  return { socket, stream, frame, heartbeat, wait }
 }
 
 const stopped = () => screen.queryByText(/Prices stopped/)
@@ -71,7 +71,7 @@ afterEach(() => {
 describe('prices stopped', () => {
   it('a closed market or no open trade: a minute without a frame, but with heartbeats, is not stopped', async () => {
     const { heartbeat, wait } = await openLive()
-    for (let i = 0; i < 6; i++) {
+    for (let index = 0; index < 6; index++) {
       wait(10_000)
       heartbeat()
     }
@@ -86,9 +86,9 @@ describe('prices stopped', () => {
   })
 
   it('says prices stopped when the socket closes', async () => {
-    const { sock } = await openLive()
+    const { socket } = await openLive()
     act(() => {
-      sock.drop()
+      socket.drop()
     })
     expect(screen.getByText(/Prices stopped/)).toBeInTheDocument()
     expect(screen.getByText('Trying again…')).toBeInTheDocument()

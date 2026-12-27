@@ -4,13 +4,13 @@
  * Times are UTC ISO-8601 strings. Money is in rupees (INR). Prices are in the instrument's own currency. */
 import type { components } from '@desk/api-client'
 
-type S = components['schemas']
+type Schemas = components['schemas']
 
-export type LiveSnapshot = S['LiveSnapshot']
-export type LiveInstrument = S['LiveInstrument']
-export type LiveTrade = S['LiveTrade']
-export type LiveClosedTrade = S['LiveClosedTrade']
-export type LivePrices = S['LivePrices']
+export type LiveSnapshot = Schemas['LiveSnapshot']
+export type LiveInstrument = Schemas['LiveInstrument']
+export type LiveTrade = Schemas['LiveTrade']
+export type LiveClosedTrade = Schemas['LiveClosedTrade']
+export type LivePrices = Schemas['LivePrices']
 
 /** One update from the exchange (channels ticks:<instrumentId>, docs/api/backend-contract.md section 4). WebSocket
  * messages are not in the OpenAPI schema, so this shape is written here. */

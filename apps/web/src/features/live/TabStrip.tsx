@@ -26,61 +26,61 @@ interface Props {
   fresh: Set<string>
   onSelect: (id: string) => void
   onHide: (id: string) => void
-  onMove: (id: string, by: -1 | 1) => void
-  onMenu: (id: string, el: Element, dx: number) => void
-  onPlus: (el: Element) => void
-  onMore: (ids: string[], el: Element) => void
+  onMove: (id: string, step: -1 | 1) => void
+  onMenu: (id: string, element: Element, offset: number) => void
+  onPlus: (element: Element) => void
+  onMore: (ids: string[], element: Element) => void
 }
 
 /** Chrome-style tabs, one per instrument, after the pinned "All live" tab. */
-export function TabStrip(p: Props) {
+export function TabStrip(props: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(1300)
-  const [drag, setDrag] = useState<{ id: string; dx: number } | null>(null)
-  const dragRef = useRef<{ id: string; x: number; w: number; on: boolean } | null>(null)
+  const [drag, setDrag] = useState<{ id: string; offset: number } | null>(null)
+  const dragRef = useRef<{ id: string; x: number; width: number; moving: boolean } | null>(null)
   const suppressClick = useRef(0)
 
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    setWidth(el.clientWidth)
+    const element = ref.current
+    if (!element) return
+    setWidth(element.clientWidth)
     if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => {
-      setWidth(el.clientWidth)
+    const observer = new ResizeObserver(() => {
+      setWidth(element.clientWidth)
     })
-    ro.observe(el)
+    observer.observe(element)
     return () => {
-      ro.disconnect()
+      observer.disconnect()
     }
   }, [])
 
   const phone = width < 700
   const room = width - 26 - 172 - 44
-  const f = phone
-    ? { visible: p.tabs, overflow: [], width: 190, activeWidth: 190 }
-    : fit(p.tabs, p.active, room)
-  const tight = !phone && f.width < 180
+  const layout = phone
+    ? { visible: props.tabs, overflow: [], width: 190, activeWidth: 190 }
+    : fit(props.tabs, props.active, room)
+  const tight = !phone && layout.width < 180
 
   // Move a dragged tab past its neighbours once the pointer crosses half a tab.
   useEffect(() => {
-    const onMove = (e: globalThis.PointerEvent) => {
-      const d = dragRef.current
-      if (!d) return
-      let dx = e.clientX - d.x
-      if (!d.on && Math.abs(dx) < 6) return
-      d.on = true
-      while (Math.abs(dx) > d.w / 2) {
-        const i = p.tabs.indexOf(d.id)
-        const s = dx > 0 ? 1 : -1
-        if (i + s < 0 || i + s >= p.tabs.length) break
-        p.onMove(d.id, s)
-        d.x += s * d.w
-        dx = e.clientX - d.x
+    const onMove = (event: globalThis.PointerEvent) => {
+      const dragged = dragRef.current
+      if (!dragged) return
+      let offset = event.clientX - dragged.x
+      if (!dragged.moving && Math.abs(offset) < 6) return
+      dragged.moving = true
+      while (Math.abs(offset) > dragged.width / 2) {
+        const index = props.tabs.indexOf(dragged.id)
+        const direction = offset > 0 ? 1 : -1
+        if (index + direction < 0 || index + direction >= props.tabs.length) break
+        props.onMove(dragged.id, direction)
+        dragged.x += direction * dragged.width
+        offset = event.clientX - dragged.x
       }
-      setDrag({ id: d.id, dx })
+      setDrag({ id: dragged.id, offset })
     }
     const onUp = () => {
-      if (dragRef.current?.on) suppressClick.current = performance.now()
+      if (dragRef.current?.moving) suppressClick.current = performance.now()
       dragRef.current = null
       setDrag(null)
     }
@@ -90,44 +90,44 @@ export function TabStrip(p: Props) {
       removeEventListener('pointermove', onMove)
       removeEventListener('pointerup', onUp)
     }
-  }, [p])
+  }, [props])
 
-  const onKey = (e: KeyboardEvent<HTMLDivElement>, id: string) => {
+  const onKey = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
     const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])]
-    const i = all.indexOf(e.currentTarget)
-    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      p.onSelect(id)
-    } else if (id !== ALL && e.altKey && by) {
-      e.preventDefault()
-      p.onMove(id, by)
+    const index = all.indexOf(event.currentTarget)
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      props.onSelect(id)
+    } else if (id !== ALL && event.altKey && step) {
+      event.preventDefault()
+      props.onMove(id, step)
       requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-k="${id}"]`)?.focus())
-    } else if (id !== ALL && e.altKey && e.code === 'KeyW') {
-      e.preventDefault()
-      p.onHide(id)
-    } else if (id !== ALL && ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')) {
-      e.preventDefault()
-      p.onMenu(id, e.currentTarget, 20)
-    } else if (by) {
-      e.preventDefault()
-      all[(i + by + all.length) % all.length]?.focus()
+    } else if (id !== ALL && event.altKey && event.code === 'KeyW') {
+      event.preventDefault()
+      props.onHide(id)
+    } else if (id !== ALL && ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')) {
+      event.preventDefault()
+      props.onMenu(id, event.currentTarget, 20)
+    } else if (step) {
+      event.preventDefault()
+      all[(index + step + all.length) % all.length]?.focus()
     }
   }
 
-  const onDown = (e: PointerEvent<HTMLDivElement>, id: string) => {
-    if (e.button !== 0 || e.pointerType === 'touch' || (e.target as Element).closest('.x')) return
-    dragRef.current = { id, x: e.clientX, w: e.currentTarget.offsetWidth, on: false }
+  const onDown = (event: PointerEvent<HTMLDivElement>, id: string) => {
+    if (event.button !== 0 || event.pointerType === 'touch' || (event.target as Element).closest('.x')) return
+    dragRef.current = { id, x: event.clientX, width: event.currentTarget.offsetWidth, moving: false }
   }
 
   const click = (id: string) => {
     if (performance.now() - suppressClick.current < 120) return
-    p.onSelect(id)
+    props.onSelect(id)
   }
 
-  const overflowTotal = f.overflow.reduce((a, k) => {
-    const i = p.byId.get(k)
-    return a + (i ? total(i) : 0)
+  const overflowTotal = layout.overflow.reduce((sum, instrumentId) => {
+    const instrument = props.byId.get(instrumentId)
+    return sum + (instrument ? total(instrument) : 0)
   }, 0)
 
   return (
@@ -136,79 +136,83 @@ export function TabStrip(p: Props) {
         className="lv-tab pinned"
         role="tab"
         data-k={ALL}
-        aria-selected={p.active === ALL}
-        tabIndex={p.active === ALL ? 0 : -1}
+        aria-selected={props.active === ALL}
+        tabIndex={props.active === ALL ? 0 : -1}
         style={{ width: 172 }}
         onClick={() => {
           click(ALL)
         }}
-        onKeyDown={(e) => {
-          onKey(e, ALL)
+        onKeyDown={(event) => {
+          onKey(event, ALL)
         }}
       >
         <Ico name="pin" size={14} />
         <span className="nm">All live</span>
-        <span className={`m tot ${p.stale ? 'mut' : tone(p.allTotal)}`}>{inr(p.allTotal)}</span>
+        <span className={`m tot ${props.stale ? 'mut' : tone(props.allTotal)}`}>{inr(props.allTotal)}</span>
         <i className="sep" />
         <Curves />
       </div>
-      {f.visible.map((k) => {
-        const inst = p.byId.get(k)
-        if (!inst) return null
-        const v = total(inst)
-        const on = p.active === k
-        const dragging = drag?.id === k
+      {layout.visible.map((instrumentId) => {
+        const instrument = props.byId.get(instrumentId)
+        if (!instrument) return null
+        const openPnl = total(instrument)
+        const selected = props.active === instrumentId
+        const dragging = drag?.id === instrumentId
         return (
           <div
-            key={k}
-            className={`lv-tab${tight ? ' tight' : ''}${p.fresh.has(k) ? ' fresh' : ''}${dragging ? ' drag' : ''}`}
+            key={instrumentId}
+            className={`lv-tab${tight ? ' tight' : ''}${props.fresh.has(instrumentId) ? ' fresh' : ''}${dragging ? ' drag' : ''}`}
             role="tab"
-            data-k={k}
-            aria-selected={on}
-            aria-label={`${inst.name}, ${inst.trades.length ? `${trades(inst.trades.length)}, ${inr(v)}` : price(inst.last, inst.priceDecimals)}`}
-            tabIndex={on ? 0 : -1}
+            data-k={instrumentId}
+            aria-selected={selected}
+            aria-label={`${instrument.name}, ${instrument.trades.length ? `${trades(instrument.trades.length)}, ${inr(openPnl)}` : price(instrument.last, instrument.priceDecimals)}`}
+            tabIndex={selected ? 0 : -1}
             style={{
-              width: on ? f.activeWidth : f.width,
-              ...(dragging ? { transform: `translate(${String(drag.dx)}px,-3px)` } : {}),
+              width: selected ? layout.activeWidth : layout.width,
+              ...(dragging ? { transform: `translate(${String(drag.offset)}px,-3px)` } : {}),
             }}
             onClick={() => {
-              click(k)
+              click(instrumentId)
             }}
-            onAuxClick={(e) => {
-              if (e.button === 1) {
-                e.preventDefault()
-                p.onHide(k)
+            onAuxClick={(event) => {
+              if (event.button === 1) {
+                event.preventDefault()
+                props.onHide(instrumentId)
               }
             }}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              p.onMenu(k, e.currentTarget, e.clientX - e.currentTarget.getBoundingClientRect().left)
+            onContextMenu={(event) => {
+              event.preventDefault()
+              props.onMenu(
+                instrumentId,
+                event.currentTarget,
+                event.clientX - event.currentTarget.getBoundingClientRect().left,
+              )
             }}
-            onPointerDown={(e) => {
-              onDown(e, k)
+            onPointerDown={(event) => {
+              onDown(event, instrumentId)
             }}
-            onKeyDown={(e) => {
-              onKey(e, k)
+            onKeyDown={(event) => {
+              onKey(event, instrumentId)
             }}
           >
-            <span className="nm">{inst.name}</span>
-            {inst.trades.length > 0 ? (
+            <span className="nm">{instrument.name}</span>
+            {instrument.trades.length > 0 ? (
               <>
-                <span className="cnt m">{inst.trades.length}</span>
-                <span className={`m tot ${p.stale ? 'mut' : tone(v)}`}>{inr(v)}</span>
+                <span className="cnt m">{instrument.trades.length}</span>
+                <span className={`m tot ${props.stale ? 'mut' : tone(openPnl)}`}>{inr(openPnl)}</span>
               </>
             ) : (
-              <span className="m tot mut">{price(inst.last, inst.priceDecimals)}</span>
+              <span className="m tot mut">{price(instrument.last, instrument.priceDecimals)}</span>
             )}
             <button
               type="button"
               className="x"
               tabIndex={-1}
-              aria-label={`Hide ${inst.name} tab`}
+              aria-label={`Hide ${instrument.name} tab`}
               title="Hide tab. Trades keep running."
-              onClick={(e) => {
-                e.stopPropagation()
-                p.onHide(k)
+              onClick={(event) => {
+                event.stopPropagation()
+                props.onHide(instrumentId)
               }}
             >
               <Ico name="x" size={12} />
@@ -218,16 +222,17 @@ export function TabStrip(p: Props) {
           </div>
         )
       })}
-      {f.overflow.length > 0 && (
+      {layout.overflow.length > 0 && (
         <button
           type="button"
           className="lv-more"
           aria-haspopup="menu"
-          onClick={(e) => {
-            p.onMore(f.overflow, e.currentTarget)
+          onClick={(event) => {
+            props.onMore(layout.overflow, event.currentTarget)
           }}
         >
-          {f.overflow.length} more <span className={`m ${tone(overflowTotal)}`}>{inr(overflowTotal)}</span>
+          {layout.overflow.length} more{' '}
+          <span className={`m ${tone(overflowTotal)}`}>{inr(overflowTotal)}</span>
           <Ico name="down" size={14} />
         </button>
       )}
@@ -237,12 +242,12 @@ export function TabStrip(p: Props) {
         aria-label="Open a tab"
         title="Open a tab"
         aria-haspopup="menu"
-        onClick={(e) => {
-          p.onPlus(e.currentTarget)
+        onClick={(event) => {
+          props.onPlus(event.currentTarget)
         }}
       >
         <Ico name="plus" />
-        {p.hiddenWithTrades > 0 && <b className="m">{p.hiddenWithTrades}</b>}
+        {props.hiddenWithTrades > 0 && <b className="m">{props.hiddenWithTrades}</b>}
       </button>
     </div>
   )

@@ -7,7 +7,7 @@ export class FakeSocket {
   binaryType = 'blob'
   sent: unknown[] = []
   onopen: (() => void) | null = null
-  onmessage: ((e: { data: ArrayBuffer | string }) => void) | null = null
+  onmessage: ((event: { data: ArrayBuffer | string }) => void) | null = null
   onclose: (() => void) | null = null
   readonly url: string
   constructor(url: string) {

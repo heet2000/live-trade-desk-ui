@@ -7,6 +7,18 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 /**
+ * The only names under three letters: everyone reads them, or they are not ours to choose.
+ * `at` a moment, `x` and `y` a place on the screen, `T` the one type of a generic; `it` and `vi` are Vitest's;
+ * `ch`, `op` fields of the WebSocket, `ws` and `to` options of Vite and React Router.
+ */
+const SHORT_NAMES = ['id', 'ok', 'at', 'x', 'y', '_', 'T', 'it', 'vi', 'ch', 'op', 'ws', 'to']
+
+const CRYPTIC_NAMES =
+  'arr btn cfg cls cmd cnt conn ctx cur curr dlg err evt fmt idx img inst lbl loc msg num obj pref prev req res resp snap sock str sym tmp val'.split(
+    ' ',
+  )
+
+/**
  * @param {string} dir the package folder (import.meta.dirname)
  * @param {object[]} extra more config blocks
  * @param {string[]} looseFiles config files that no tsconfig includes (linted with a default project)
@@ -33,6 +45,9 @@ export function deskConfig(dir, extra = [], looseFiles = ['*.config.ts']) {
       rules: {
         '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
         '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
+        // names say what they hold (CLAUDE.md)
+        'id-length': ['error', { min: 3, properties: 'always', exceptions: SHORT_NAMES }],
+        'id-denylist': ['error', ...CRYPTIC_NAMES],
       },
     },
     ...extra,

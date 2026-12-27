@@ -44,7 +44,7 @@ describe('FYERS panel', () => {
     fireEvent.change(screen.getByLabelText('Secret key'), { target: { value: 'shh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save FYERS app' }))
     await waitFor(() => {
-      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
         appId: 'XC4AB12CD-100',
         redirectUri: `${window.location.origin}/api/v1/fyers/callback`,
         secret: 'shh',
@@ -81,7 +81,7 @@ describe('FYERS panel', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Use code' }))
     expect(await screen.findByText(/Logged in for 2026-12-21/)).toBeInTheDocument()
-    expect(calls.find((c) => c.url === '/api/v1/fyers/token')?.body).toEqual({
+    expect(calls.find((call) => call.url === '/api/v1/fyers/token')?.body).toEqual({
       code: 'https://trade.fyers.in/x?s=ok&auth_code=eyJabc',
     })
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled()
@@ -148,14 +148,14 @@ describe('data folder sync', () => {
     expect(screen.getByText(/TCS \(behind\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Sync now also downloads every Nifty 500 stock'))
     await waitFor(() => {
-      expect(calls.find((c) => c.url === '/api/v1/fyers/sync-options')?.body).toEqual({
+      expect(calls.find((call) => call.url === '/api/v1/fyers/sync-options')?.body).toEqual({
         autoSync: false,
         includeNifty500: false,
       })
     })
     fireEvent.click(screen.getByRole('button', { name: 'Sync now' }))
     await waitFor(() => {
-      expect(calls.some((c) => c.url === '/api/v1/fyers/sync' && c.method === 'POST')).toBe(true)
+      expect(calls.some((call) => call.url === '/api/v1/fyers/sync' && call.method === 'POST')).toBe(true)
     })
   })
 })

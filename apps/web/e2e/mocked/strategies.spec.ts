@@ -36,12 +36,12 @@ async function signedIn(page: Page, pdf: boolean) {
 const cutOff = (page: Page) =>
   page
     .locator('header')
-    .evaluate((h) =>
-      [h, ...h.querySelectorAll('*')]
-        .filter((e) => e.scrollWidth > e.clientWidth + 1)
+    .evaluate((heading) =>
+      [heading, ...heading.querySelectorAll('*')]
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
         .map(
-          (e) =>
-            `${e.tagName}.${e.getAttribute('class') ?? ''}: ${String(e.scrollWidth)} > ${String(e.clientWidth)}`,
+          (element) =>
+            `${element.tagName}.${element.getAttribute('class') ?? ''}: ${String(element.scrollWidth)} > ${String(element.clientWidth)}`,
         ),
     )
 
@@ -60,9 +60,9 @@ const iconOffset = (page: Page, name: string | RegExp) =>
       if (!text) throw new Error('no text next to the icon')
       const range = document.createRange()
       range.selectNodeContents(text)
-      const t = range.getBoundingClientRect()
-      const i = icon.getBoundingClientRect()
-      return Math.abs(t.top + t.height / 2 - (i.top + i.height / 2))
+      const tableRect = range.getBoundingClientRect()
+      const itemRect = icon.getBoundingClientRect()
+      return Math.abs(tableRect.top + tableRect.height / 2 - (itemRect.top + itemRect.height / 2))
     })
 
 for (const width of [1440, 390]) {

@@ -17,7 +17,7 @@ const queryClient = new QueryClient({
       staleTime: 5_000,
       refetchOnWindowFocus: false,
       // Do not retry client errors (401/404/422); retry network and server errors twice.
-      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
     },
   },
 })

@@ -15,9 +15,9 @@ describe('tab strip', () => {
   })
 
   it("an instrument's first trade adds a tab at the right end, even when it was hidden", () => {
-    const s = { tabs: ['G'], hidden: ['S'], active: 'G' }
+    const tabState = { tabs: ['G'], hidden: ['S'], active: 'G' }
     const { state, opened } = reconcile(
-      s,
+      tabState,
       [gold, silver],
       new Map([
         ['G', 1],
@@ -29,44 +29,44 @@ describe('tab strip', () => {
   })
 
   it('a hidden instrument stays hidden while its trades keep running', () => {
-    const s = { tabs: ['G'], hidden: ['S'], active: ALL }
-    const r = reconcile(
-      s,
+    const state = { tabs: ['G'], hidden: ['S'], active: ALL }
+    const result = reconcile(
+      state,
       [gold, silver],
       new Map([
         ['G', 1],
         ['S', 1],
       ]),
     )
-    expect(r.state).toBe(s)
+    expect(result.state).toBe(state)
   })
 
   it('tabs stay when their last trade closes; unknown instruments go, and so does an unknown active tab', () => {
-    const s = { tabs: ['G', 'X'], hidden: [], active: 'X' }
-    const r = reconcile(s, [instrument({ instrumentId: 'G', trades: [] })], new Map([['G', 1]]))
-    expect(r.state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
+    const state = { tabs: ['G', 'X'], hidden: [], active: 'X' }
+    const result = reconcile(state, [instrument({ instrumentId: 'G', trades: [] })], new Map([['G', 1]]))
+    expect(result.state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
   })
 
   it('a tab of an instrument with only a chart stays, also while the list of charts is not here yet', () => {
-    const s = { tabs: ['G', 'NIFTY'], hidden: [], active: 'NIFTY' }
+    const state = { tabs: ['G', 'NIFTY'], hidden: [], active: 'NIFTY' }
     const seen = new Map([['G', 1]])
-    expect(reconcile(s, [gold], seen, null).state).toBe(s)
-    expect(reconcile(s, [gold], seen, ['NIFTY']).state).toBe(s)
-    expect(reconcile(s, [gold], seen, []).state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
+    expect(reconcile(state, [gold], seen, null).state).toBe(state)
+    expect(reconcile(state, [gold], seen, ['NIFTY']).state).toBe(state)
+    expect(reconcile(state, [gold], seen, []).state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
   })
 
   it('show, hide and move', () => {
-    let s = show(EMPTY_TABS, 'G')
-    expect(s).toEqual({ tabs: ['G'], hidden: [], active: 'G' })
-    s = show(s, 'S')
-    s = move(s, 'S', -1)
-    expect(s.tabs).toEqual(['S', 'G'])
-    expect(move(s, 'S', -1)).toBe(s)
-    s = hide(s, ['S'])
-    expect(s).toEqual({ tabs: ['G'], hidden: ['S'], active: 'G' })
-    s = hide({ ...s, active: 'G' }, ['G'])
-    expect(s.active).toBe(ALL)
-    expect(show(s, ALL).active).toBe(ALL)
+    let state = show(EMPTY_TABS, 'G')
+    expect(state).toEqual({ tabs: ['G'], hidden: [], active: 'G' })
+    state = show(state, 'S')
+    state = move(state, 'S', -1)
+    expect(state.tabs).toEqual(['S', 'G'])
+    expect(move(state, 'S', -1)).toBe(state)
+    state = hide(state, ['S'])
+    expect(state).toEqual({ tabs: ['G'], hidden: ['S'], active: 'G' })
+    state = hide({ ...state, active: 'G' }, ['G'])
+    expect(state.active).toBe(ALL)
+    expect(show(state, ALL).active).toBe(ALL)
   })
 
   it('hiding the active tab activates its right neighbour', () => {
@@ -76,9 +76,9 @@ describe('tab strip', () => {
 
   it('tabs shrink, then overflow into "more", keeping the active one visible', () => {
     expect(fit(['A', 'B'], 'A', 1000)).toMatchObject({ visible: ['A', 'B'], overflow: [], width: 216 })
-    const r = fit(['A', 'B', 'C', 'D', 'E', 'F'], 'F', 700)
-    expect(r.overflow.length).toBeGreaterThan(0)
-    expect(r.visible).toContain('F')
-    expect(r.visible.length + r.overflow.length).toBe(6)
+    const layout = fit(['A', 'B', 'C', 'D', 'E', 'F'], 'F', 700)
+    expect(layout.overflow.length).toBeGreaterThan(0)
+    expect(layout.visible).toContain('F')
+    expect(layout.visible.length + layout.overflow.length).toBe(6)
   })
 })

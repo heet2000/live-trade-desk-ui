@@ -2,32 +2,32 @@
 
 export type TimeZone = 'America/New_York' | 'UTC' | 'Asia/Kolkata'
 
-const nf = new Map<string, Intl.NumberFormat>()
+const numberFormats = new Map<string, Intl.NumberFormat>()
 function numberFormat(min: number, max: number, signed = false): Intl.NumberFormat {
   const key = `${min}-${max}-${signed}`
-  let f = nf.get(key)
-  if (!f) {
-    f = new Intl.NumberFormat('en-US', {
+  let format = numberFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat('en-US', {
       minimumFractionDigits: min,
       maximumFractionDigits: max,
       signDisplay: signed ? 'exceptZero' : 'auto',
     })
-    nf.set(key, f)
+    numberFormats.set(key, format)
   }
-  return f
+  return format
 }
 
 const MINUS = '−'
-const fixMinus = (s: string) => s.replace('-', MINUS)
+const fixMinus = (text: string) => text.replace('-', MINUS)
 
-export function price(v: number | null | undefined, digits = 2): string {
-  return v == null ? '–' : fixMinus(numberFormat(digits, digits).format(v))
+export function price(value: number | null | undefined, digits = 2): string {
+  return value == null ? '–' : fixMinus(numberFormat(digits, digits).format(value))
 }
 
-export function money(v: number | null | undefined, signed = false): string {
-  return v == null ? '–' : fixMinus(numberFormat(2, 2, signed).format(v))
+export function money(value: number | null | undefined, signed = false): string {
+  return value == null ? '–' : fixMinus(numberFormat(2, 2, signed).format(value))
 }
 
-export function num(v: number | null | undefined, digits = 2, signed = false): string {
-  return v == null ? '–' : fixMinus(numberFormat(digits, digits, signed).format(v))
+export function number(value: number | null | undefined, digits = 2, signed = false): string {
+  return value == null ? '–' : fixMinus(numberFormat(digits, digits, signed).format(value))
 }

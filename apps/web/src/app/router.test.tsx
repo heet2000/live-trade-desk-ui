@@ -6,12 +6,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mockApi } from '../test/utils'
 import { createRoutes } from './router'
 
-const me = { id: 1, email: 'demo@example.test', display_name: 'Demo' }
+const account = { id: 1, email: 'demo@example.test', display_name: 'Demo' }
 
 function open(url: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={qc}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={createMemoryRouter(createRoutes(), { initialEntries: [url] })} />
     </QueryClientProvider>,
   )
@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 it('a second router still opens the Strategies page', async () => {
-  mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/strategies': [] })
+  mockApi({ 'GET /api/auth/me': account, 'GET /api/v1/strategies': [] })
   const first = open('/strategies')
   expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeInTheDocument()
   first.unmount()
@@ -33,7 +33,7 @@ it('a second router still opens the Strategies page', async () => {
 it('opening a lazy page by its address shows a loading block first, with no router warning', async () => {
   const warn = vi.spyOn(console, 'warn')
   const error = vi.spyOn(console, 'error')
-  mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/strategies': [] })
+  mockApi({ 'GET /api/auth/me': account, 'GET /api/v1/strategies': [] })
   open('/strategies')
   expect(screen.getByLabelText('Loading')).toBeInTheDocument()
   expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeInTheDocument()

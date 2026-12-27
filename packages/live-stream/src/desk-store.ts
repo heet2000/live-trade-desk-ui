@@ -8,7 +8,7 @@ export interface DeskStats {
   frames: number
   errors: number
   latencyMs: number | null
-  latencyP95: number | null
+  latencyPercentile95: number | null
 }
 
 export interface DeskData {
@@ -42,13 +42,20 @@ interface DeskState extends DeskData {
   seedLive: (live: LiveSnapshot) => void
   /** The socket said something. */
   heard: () => void
-  setStatus: (s: DeskStatus) => void
-  setStats: (s: Partial<DeskStats>) => void
+  setStatus: (status: DeskStatus) => void
+  setStats: (stats: Partial<DeskStats>) => void
   reset: () => void
 }
 
 const EMPTY: DeskData = { live: null, liveAt: 0, ticks: {}, heardAt: 0 }
-const NO_STATS: DeskStats = { gaps: 0, resyncs: 0, frames: 0, errors: 0, latencyMs: null, latencyP95: null }
+const NO_STATS: DeskStats = {
+  gaps: 0,
+  resyncs: 0,
+  frames: 0,
+  errors: 0,
+  latencyMs: null,
+  latencyPercentile95: null,
+}
 
 /** Every open trade by instrument (whole value in each frame, at most 4 a second). */
 export const LIVE_CHANNEL = 'live:summary'
@@ -59,15 +66,21 @@ export const ticksChannel = (instrumentId: string) => `${TICKS}${instrumentId}`
 export const KEEP_TICKS = 200
 
 /** An index has no trades of its own (no volume): each new value counts. */
-const isTrade = (t: LiveTick) => t.qty > 0 || t.volume === null
+const isTrade = (tick: LiveTick) => tick.qty > 0 || tick.volume === null
 
 /** The ticks after one more frame. Snapshots repeat ticks this page has: `id` tells which ones. */
 export function addTicks(old: LiveTicks | undefined, frame: LiveTicksFrame): LiveTicks | undefined {
-  const known = new Set(old?.trades.map((t) => t.id))
-  const trades = [...(old?.trades ?? []), ...frame.ticks.filter((t) => isTrade(t) && !known.has(t.id))]
-    .sort((a, b) => a.id - b.id)
+  const known = new Set(old?.trades.map((tick) => tick.id))
+  const trades = [
+    ...(old?.trades ?? []),
+    ...frame.ticks.filter((tick) => isTrade(tick) && !known.has(tick.id)),
+  ]
+    .sort((first, second) => first.id - second.id)
     .slice(-KEEP_TICKS)
-  const last = frame.ticks.reduce<LiveTick | null>((a, t) => (a && a.id >= t.id ? a : t), old?.last ?? null)
+  const last = frame.ticks.reduce<LiveTick | null>(
+    (first, tick) => (first && first.id >= tick.id ? first : tick),
+    old?.last ?? null,
+  )
   return last ? { instrumentId: frame.instrumentId, last, trades } : old
 }
 
@@ -87,14 +100,14 @@ export const useDesk = create<DeskState>()((set) => ({
   status: 'idle',
   stats: NO_STATS,
   applyFrames: (frames) => {
-    set((s) => {
-      let data: DeskData = s
-      for (const f of frames) data = reduceFrame(data, f.ch, f.data)
-      return { ...data, stats: { ...s.stats, frames: s.stats.frames + frames.length } }
+    set((state) => {
+      let data: DeskData = state
+      for (const frame of frames) data = reduceFrame(data, frame.ch, frame.data)
+      return { ...data, stats: { ...state.stats, frames: state.stats.frames + frames.length } }
     })
   },
   seedLive: (live) => {
-    set((s) => (s.live ? {} : { live, liveAt: Date.now() }))
+    set((state) => (state.live ? {} : { live, liveAt: Date.now() }))
   },
   heard: () => {
     set({ heardAt: Date.now() })
@@ -103,7 +116,7 @@ export const useDesk = create<DeskState>()((set) => ({
     set({ status })
   },
   setStats: (stats) => {
-    set((s) => ({ stats: { ...s.stats, ...stats } }))
+    set((state) => ({ stats: { ...state.stats, ...stats } }))
   },
   reset: () => {
     set({ ...EMPTY, status: 'idle', stats: NO_STATS })

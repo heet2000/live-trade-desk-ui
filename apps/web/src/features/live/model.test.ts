@@ -33,26 +33,26 @@ import { instrument, trade } from '../../test/liveData'
 
 describe('Live Trades P&L (gross, from the API pointValue)', () => {
   it('a buy makes money when the price rises, a sell when it falls', () => {
-    const inst = instrument({ last: 9820, pointValue: 1 })
-    expect(pnl(inst, trade({ side: 'buy', entry: 9800, qty: 3 }))).toBe(60)
-    expect(pnl(inst, trade({ side: 'sell', entry: 9800, qty: 3 }))).toBe(-60)
+    const market = instrument({ last: 9820, pointValue: 1 })
+    expect(pnl(market, trade({ side: 'buy', entry: 9800, qty: 3 }))).toBe(60)
+    expect(pnl(market, trade({ side: 'sell', entry: 9800, qty: 3 }))).toBe(-60)
   })
 
   it('uses pointValue for lot size and currency', () => {
-    const inst = instrument({ last: 2610.5, pointValue: 8450 })
-    expect(pnlAt(inst, trade({ entry: 2600, qty: 1 }), 2610.5)).toBe(88725)
+    const market = instrument({ last: 2610.5, pointValue: 8450 })
+    expect(pnlAt(market, trade({ entry: 2600, qty: 1 }), 2610.5)).toBe(88725)
   })
 
   it('adds up the tab, and what the stops would book', () => {
-    const inst = instrument({
+    const market = instrument({
       last: 9820,
       trades: [
         trade({ tradeKey: 'a', entry: 9800, stop: 9750 }),
         trade({ tradeKey: 'b', side: 'sell', entry: 9850, stop: 9900 }),
       ],
     })
-    expect(total(inst)).toBe(60 + 90)
-    expect(ifStopsHit(inst)).toBe(-150 + -150)
+    expect(total(market)).toBe(60 + 90)
+    expect(ifStopsHit(market)).toBe(-150 + -150)
   })
 
   it('R multiple is the move from entry over the first risk', () => {
@@ -62,26 +62,26 @@ describe('Live Trades P&L (gross, from the API pointValue)', () => {
 })
 
 describe('levels', () => {
-  const inst = instrument({ last: 9820 })
+  const market = instrument({ last: 9820 })
   it('a buy stop must be below the price, a buy target above it', () => {
-    const t = trade({ side: 'buy' })
-    expect(stopOk(inst, t, 9810)).toBe(true)
-    expect(stopOk(inst, t, 9830)).toBe(false)
-    expect(stopOk(inst, t, Number.NaN)).toBe(false)
-    expect(targetOk(inst, t, 9900)).toBe(true)
-    expect(targetOk(inst, t, 9800)).toBe(false)
-    expect(targetOk(inst, t, null)).toBe(true)
+    const openTrade = trade({ side: 'buy' })
+    expect(stopOk(market, openTrade, 9810)).toBe(true)
+    expect(stopOk(market, openTrade, 9830)).toBe(false)
+    expect(stopOk(market, openTrade, Number.NaN)).toBe(false)
+    expect(targetOk(market, openTrade, 9900)).toBe(true)
+    expect(targetOk(market, openTrade, 9800)).toBe(false)
+    expect(targetOk(market, openTrade, null)).toBe(true)
   })
   it('a sell is the other way round', () => {
-    const t = trade({ side: 'sell' })
-    expect(stopOk(inst, t, 9830)).toBe(true)
-    expect(targetOk(inst, t, 9700)).toBe(true)
+    const openTrade = trade({ side: 'sell' })
+    expect(stopOk(market, openTrade, 9830)).toBe(true)
+    expect(targetOk(market, openTrade, 9700)).toBe(true)
   })
   it('"stop to entry" only for a trade in profit whose stop is elsewhere', () => {
-    expect(canStopToEntry(inst, trade({ entry: 9800, stop: 9750 }))).toBe(true)
-    expect(canStopToEntry(inst, trade({ entry: 9800, stop: 9800 }))).toBe(false)
-    expect(canStopToEntry(inst, trade({ entry: 9850 }))).toBe(false)
-    expect(canStopToEntry(inst, trade({ can: { close: true, closePart: true, editLevels: false } }))).toBe(
+    expect(canStopToEntry(market, trade({ entry: 9800, stop: 9750 }))).toBe(true)
+    expect(canStopToEntry(market, trade({ entry: 9800, stop: 9800 }))).toBe(false)
+    expect(canStopToEntry(market, trade({ entry: 9850 }))).toBe(false)
+    expect(canStopToEntry(market, trade({ can: { close: true, closePart: true, editLevels: false } }))).toBe(
       false,
     )
   })
@@ -89,9 +89,9 @@ describe('levels', () => {
     expect(toTick(instrument({ tickSize: 0.05, priceDecimals: 2 }), 2600.07)).toBe(2600.05)
   })
   it('price range covers every level with some room, the axis step is round', () => {
-    const [lo, hi] = priceRange(instrument())
-    expect(lo).toBeLessThan(9750)
-    expect(hi).toBeGreaterThan(9900)
+    const [low, high] = priceRange(instrument())
+    expect(low).toBeLessThan(9750)
+    expect(high).toBeGreaterThan(9900)
     expect(axisStep(9740, 9910)).toBe(20)
     expect(axisStep(9700, 9950)).toBe(50)
     expect(axisStep(5, 5)).toBe(1)
@@ -142,45 +142,61 @@ describe('words and numbers', () => {
     expect(stoppedAt('2026-12-09T14:00:00Z', 'UTC', now)).toBe('9 Dec 2026, 14:00')
   })
   it('history lines', () => {
-    const inst = instrument()
-    const t = trade()
-    expect(historyText(inst, t, { at: '', kind: 'opened', price: 9800, qty: 3 })).toBe('Bought 3 g at 9,800')
-    expect(historyText(inst, t, { at: '', kind: 'stop_moved', price: 9790, qty: null })).toBe(
+    const market = instrument()
+    const openTrade = trade()
+    expect(historyText(market, openTrade, { at: '', kind: 'opened', price: 9800, qty: 3 })).toBe(
+      'Bought 3 g at 9,800',
+    )
+    expect(historyText(market, openTrade, { at: '', kind: 'stop_moved', price: 9790, qty: null })).toBe(
       'Stop moved to 9,790',
     )
-    expect(historyText(inst, t, { at: '', kind: 'target_set', price: null, qty: null })).toBe(
+    expect(historyText(market, openTrade, { at: '', kind: 'target_set', price: null, qty: null })).toBe(
       'Target set to trailing',
     )
-    expect(historyText(inst, t, { at: '', kind: 'partly_closed', price: 9810, qty: 1 })).toBe(
+    expect(historyText(market, openTrade, { at: '', kind: 'partly_closed', price: 9810, qty: 1 })).toBe(
       'Closed 1 g at 9,810',
     )
   })
 })
 
 describe('rows', () => {
-  const a = trade({ tradeKey: 'a', strategyName: 'HAB', openedAt: '2026-12-24T03:00:00Z', entry: 9810 })
-  const b = trade({ tradeKey: 'b', strategyName: 'MRB', openedAt: '2026-12-24T02:00:00Z', entry: 9700 })
-  const c = trade({ tradeKey: 'c', strategyName: 'HAB', openedAt: '2026-12-24T04:00:00Z', entry: 9830 })
-  const inst = instrument({ trades: [a, b, c] })
+  const first = trade({ tradeKey: 'a', strategyName: 'HAB', openedAt: '2026-12-24T03:00:00Z', entry: 9810 })
+  const second = trade({ tradeKey: 'b', strategyName: 'MRB', openedAt: '2026-12-24T02:00:00Z', entry: 9700 })
+  const third = trade({ tradeKey: 'c', strategyName: 'HAB', openedAt: '2026-12-24T04:00:00Z', entry: 9830 })
+  const market = instrument({ trades: [first, second, third] })
   it('groups by strategy in order of first trade', () => {
-    expect(groups([a, b, c]).map(([n, ts]) => [n, ts.map((t) => t.tradeKey)])).toEqual([
+    expect(
+      groups([first, second, third]).map(([name, trades]) => [name, trades.map((trade) => trade.tradeKey)]),
+    ).toEqual([
       ['HAB', ['a', 'c']],
       ['MRB', ['b']],
     ])
   })
   it('sorts oldest, best and worst first', () => {
-    expect(sortRows(inst, [a, b, c], 'oldest').map((t) => t.tradeKey)).toEqual(['b', 'a', 'c'])
-    expect(sortRows(inst, [a, b, c], 'best').map((t) => t.tradeKey)).toEqual(['b', 'a', 'c'])
-    expect(sortRows(inst, [a, b, c], 'worst').map((t) => t.tradeKey)).toEqual(['c', 'a', 'b'])
+    expect(sortRows(market, [first, second, third], 'oldest').map((trade) => trade.tradeKey)).toEqual([
+      'b',
+      'a',
+      'c',
+    ])
+    expect(sortRows(market, [first, second, third], 'best').map((trade) => trade.tradeKey)).toEqual([
+      'b',
+      'a',
+      'c',
+    ])
+    expect(sortRows(market, [first, second, third], 'worst').map((trade) => trade.tradeKey)).toEqual([
+      'c',
+      'a',
+      'b',
+    ])
   })
   it('closed rows name the instrument on All live only', () => {
-    const i = instrument({
+    const item = instrument({
       closedToday: [
         { tradeKey: 'x', strategyName: 'HAB', side: 'sell', qty: 2, closedAt: '', reason: 'stop', pnl: -40 },
       ],
     })
-    expect(closedRows(i, false)[0]?.what).toBe('Sell 2 g')
-    expect(closedRows(i, true)[0]?.what).toBe('Gold Petal, sell 2 g')
+    expect(closedRows(item, false)[0]?.what).toBe('Sell 2 g')
+    expect(closedRows(item, true)[0]?.what).toBe('Gold Petal, sell 2 g')
   })
 })
 

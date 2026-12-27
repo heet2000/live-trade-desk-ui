@@ -4,11 +4,12 @@ import { decode } from '@msgpack/msgpack'
 
 declare const self: DedicatedWorkerGlobalScope
 
-self.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
+self.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
   try {
-    const msg: unknown = typeof e.data === 'string' ? JSON.parse(e.data) : decode(new Uint8Array(e.data))
-    self.postMessage({ ok: true, msg })
-  } catch (err) {
-    self.postMessage({ ok: false, error: String(err) })
+    const message: unknown =
+      typeof event.data === 'string' ? JSON.parse(event.data) : decode(new Uint8Array(event.data))
+    self.postMessage({ ok: true, message })
+  } catch (error) {
+    self.postMessage({ ok: false, error: String(error) })
   }
 }

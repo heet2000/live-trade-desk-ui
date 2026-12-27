@@ -22,6 +22,13 @@ const PATHS = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  calendar: (
+    <>
+      <path d="M8 2v4M16 2v4M3 10h18" />
+      <rect width="18" height="18" x="3" y="4" rx="2" />
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
+    </>
+  ),
   x: (
     <>
       <path d="M18 6 6 18" />
@@ -49,13 +56,13 @@ const PATHS = {
       <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
     </>
   ),
-  up: (
+  arrowUp: (
     <>
       <path d="m5 12 7-7 7 7" />
       <path d="M12 19V5" />
     </>
   ),
-  dn: (
+  arrowDown: (
     <>
       <path d="M12 5v14" />
       <path d="m19 12-7 7-7-7" />
@@ -117,6 +124,127 @@ const PATHS = {
     </>
   ),
   left: <path d="m15 18-6-6 6-6" />,
+  // the chart's drawing tools
+  cross: <path d="M12 3v6M12 15v6M3 12h6M15 12h6" />,
+  trend: (
+    <>
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="19" cy="5" r="2" />
+      <path d="M6.4 17.6 17.6 6.4" />
+    </>
+  ),
+  arrow: <path d="M5 19 19 5M10 5h9v9" />,
+  ray: (
+    <>
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="13" cy="11" r="2" />
+      <path d="m6.4 17.6 5.2-5.2M14.4 9.6 21 3" />
+    </>
+  ),
+  extended: (
+    <>
+      <circle cx="9" cy="15" r="2" />
+      <circle cx="15" cy="9" r="2" />
+      <path d="m3 21 4.6-4.6M10.4 13.6l3.2-3.2M16.4 7.6 21 3" />
+    </>
+  ),
+  hline: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M2 12h8M14 12h8" />
+    </>
+  ),
+  vline: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M12 2v8M12 14v8" />
+    </>
+  ),
+  box: <rect width="18" height="12" x="3" y="6" rx="1" />,
+  fib: (
+    <>
+      <path d="M3 5h18M3 10h14M3 14h18M7 19h14" />
+      <circle cx="19" cy="10" r="2" />
+      <circle cx="5" cy="19" r="2" />
+    </>
+  ),
+  pattern: <path d="m3 20 4-14 5 7 6-8 3 15-9-7zM3 20l9-7" />,
+  long: (
+    <>
+      <path d="M3 4h18M3 13h18M3 20h18" />
+      <path d="M12 10V7m-2 1.5L12 6.5l2 2" />
+    </>
+  ),
+  short: (
+    <>
+      <path d="M3 4h18M3 11h18M3 20h18" />
+      <path d="M12 14v3m-2-1.5 2 2 2-2" />
+    </>
+  ),
+  brush: (
+    <>
+      <path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08" />
+      <path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02" />
+    </>
+  ),
+  type: <path d="M4 7V4h16v3M9 20h6M12 4v16" />,
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+    </>
+  ),
+  range: <path d="M3 4v16M21 4v16M12 7l1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z" />,
+  ruler: (
+    <>
+      <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />
+      <path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2" />
+    </>
+  ),
+  zoomin: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.35-4.35M11 8v6M8 11h6" />
+    </>
+  ),
+  zoomout: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.35-4.35M8 11h6" />
+    </>
+  ),
+  magnet: <path d="M5 21v-9a7 7 0 0 1 14 0v9h-4v-9a3 3 0 0 0-6 0v9zM5 17h4M15 17h4" />,
+  penlock: (
+    <>
+      <path d="m3 14 .8-3.6L13 1.2l2.8 2.8-9.2 9.2z" />
+      <rect width="10" height="7" x="12" y="15" rx="1.5" />
+      <path d="M14 15v-2a3 3 0 0 1 6 0v2" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect width="18" height="11" x="3" y="11" rx="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect width="18" height="11" x="3" y="11" rx="2" />
+      <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+    </>
+  ),
+  look: (
+    <>
+      <path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

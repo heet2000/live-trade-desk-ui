@@ -33,16 +33,20 @@ const MINUTES: Partial<Record<Timeframe, number>> = {
 }
 
 /** Candles of a day or longer have a date, not a time: `t` is midnight UTC of the first trading day. */
-export const isDaily = (tf: Timeframe) => MINUTES[tf] === undefined
+export const isDaily = (timeframe: Timeframe) => MINUTES[timeframe] === undefined
+
+/** Seconds from one candle to the next (a month: on average). */
+export const stepOf = (timeframe: Timeframe) =>
+  (MINUTES[timeframe] ?? { '1d': 1440, '1w': 10_080, '1mo': 43_830 }[timeframe as '1d' | '1w' | '1mo']) * 60
 
 export interface Bar {
   /** Start, epoch seconds. */
-  t: number
-  o: number
-  h: number
-  l: number
-  c: number
-  v: number
+  time: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
 }
 
 export interface Series {
@@ -61,23 +65,27 @@ const IST = 19_800
 const DAY = 86_400
 
 const monday = (day: number) => {
-  const n = Math.floor(day / DAY)
-  return n - ((n + 3) % 7) // 1 January 1970 was a Thursday
+  const dayNumber = Math.floor(day / DAY)
+  return dayNumber - ((dayNumber + 3) % 7) // 1 January 1970 was a Thursday
 }
 const month = (day: number) => {
-  const d = new Date(day * 1000)
-  return d.getUTCFullYear() * 12 + d.getUTCMonth()
+  const date = new Date(day * 1000)
+  return date.getUTCFullYear() * 12 + date.getUTCMonth()
 }
 
 /** The start of the candle a trade at `time` (epoch s) belongs to. `last`: the newest candle's start. The
  * same rules as the backend's candles: counted from the session open, never across two days. */
-export function barStart(time: number, tf: Timeframe, open: number, last?: number): number {
+export function barStart(time: number, timeframe: Timeframe, open: number, last?: number): number {
   const day = Math.floor((time + IST) / DAY) * DAY // midnight UTC of the date in India
-  const step = MINUTES[tf]
+  const step = MINUTES[timeframe]
   if (step === undefined) {
     if (last === undefined) return day
     const same =
-      tf === '1w' ? monday(day) === monday(last) : tf === '1mo' ? month(day) === month(last) : day === last
+      timeframe === '1w'
+        ? monday(day) === monday(last)
+        : timeframe === '1mo'
+          ? month(day) === month(last)
+          : day === last
     return same ? last : day // a week starts on its first trading day
   }
   const minute = Math.floor((time + IST - day) / 60)
@@ -87,16 +95,29 @@ export function barStart(time: number, tf: Timeframe, open: number, last?: numbe
 type Trade = Pick<LiveTick, 'time' | 'price' | 'qty'>
 
 /** The candle after one more trade: the newest one changed, or a new one. Null: the trade is older. */
-export function withTrade(last: Bar | undefined, t: Trade, tf: Timeframe, open: number): Bar | null {
-  const start = barStart(t.time, tf, open, last?.t)
-  if (last && start < last.t) return null
-  if (!last || start > last.t) return { t: start, o: t.price, h: t.price, l: t.price, c: t.price, v: t.qty }
+export function withTrade(
+  last: Bar | undefined,
+  trade: Trade,
+  timeframe: Timeframe,
+  open: number,
+): Bar | null {
+  const start = barStart(trade.time, timeframe, open, last?.time)
+  if (last && start < last.time) return null
+  if (!last || start > last.time)
+    return {
+      time: start,
+      open: trade.price,
+      high: trade.price,
+      low: trade.price,
+      close: trade.price,
+      volume: trade.qty,
+    }
   return {
     ...last,
-    h: Math.max(last.h, t.price),
-    l: Math.min(last.l, t.price),
-    c: t.price,
-    v: last.v + t.qty,
+    high: Math.max(last.high, trade.price),
+    low: Math.min(last.low, trade.price),
+    close: trade.price,
+    volume: last.volume + trade.qty,
   }
 }
 
@@ -106,17 +127,17 @@ export function mergeNewest(old: Series | undefined, page: Series): Series {
   const first = page.bars[0]
   const end = page.bars.at(-1)
   if (!old || !first || !end) return page
-  const before = old.bars.filter((b) => b.t < first.t)
+  const before = old.bars.filter((bar) => bar.time < first.time)
   // a hole between the two (the computer slept): only the new page is known to be complete
   if (before.length === old.bars.length) return page
-  const after = old.bars.filter((b) => b.t > end.t)
-  const running = old.bars.find((b) => b.t === end.t)
+  const after = old.bars.filter((bar) => bar.time > end.time)
+  const running = old.bars.find((bar) => bar.time === end.time)
   const merged = running
     ? {
         ...end,
-        h: Math.max(end.h, running.h),
-        l: Math.min(end.l, running.l),
-        v: Math.max(end.v, running.v),
+        high: Math.max(end.high, running.high),
+        low: Math.min(end.low, running.low),
+        volume: Math.max(end.volume, running.volume),
       }
     : end
   return {
@@ -126,13 +147,20 @@ export function mergeNewest(old: Series | undefined, page: Series): Series {
   }
 }
 
-export type FetchPage = (tf: Timeframe, before: number | null) => Promise<CandlePage>
+export type FetchPage = (timeframe: Timeframe, before: number | null) => Promise<CandlePage>
 
-const toSeries = (p: CandlePage): Series => ({
-  bars: p.candles.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v })),
-  more: p.more,
-  open: p.sessionOpen,
-  until: p.current ? null : (p.candles.at(-1)?.[0] ?? null),
+const toSeries = (page: CandlePage): Series => ({
+  bars: page.candles.map(([time, open, high, low, close, volume]) => ({
+    time,
+    open,
+    high,
+    low,
+    close,
+    volume,
+  })),
+  more: page.more,
+  open: page.sessionOpen,
+  until: page.current ? null : (page.candles.at(-1)?.[0] ?? null),
 })
 
 /** The candles of one instrument in every time frame that was looked at. All of them follow the ticks, so
@@ -146,60 +174,61 @@ export class CandleBook {
     this.page = page
   }
 
-  get(tf: Timeframe): Series | undefined {
-    return this.series.get(tf)
+  get(timeframe: Timeframe): Series | undefined {
+    return this.series.get(timeframe)
   }
 
   /** The newest page, over what is there. `trades`: the last ones this page has seen, oldest first; the
    * backend's answer can be some seconds older. */
-  load(tf: Timeframe, trades: () => Trade[] = () => []): Promise<void> {
-    return this.once(tf, async () => {
-      const next = mergeNewest(this.series.get(tf), toSeries(await this.page(tf, null)))
-      this.series.set(tf, next)
-      for (const t of trades()) this.add(tf, next, t, true)
+  load(timeframe: Timeframe, trades: () => Trade[] = () => []): Promise<void> {
+    return this.once(timeframe, async () => {
+      const next = mergeNewest(this.series.get(timeframe), toSeries(await this.page(timeframe, null)))
+      this.series.set(timeframe, next)
+      for (const trade of trades()) this.add(timeframe, next, trade, true)
     })
   }
 
   /** One page further back. Resolves to how many candles came. */
-  async older(tf: Timeframe): Promise<number> {
-    const s = this.series.get(tf)
-    const first = s?.bars[0]
-    if (!s?.more || !first || this.loading.has(`${tf} older`)) return 0
-    let n = 0
-    await this.once(`${tf} older`, async () => {
-      const p = toSeries(await this.page(tf, first.t))
-      const now = this.series.get(tf)
-      if (now?.bars[0]?.t !== first.t) return // replaced meanwhile
-      n = p.bars.length
-      this.series.set(tf, { ...now, bars: [...p.bars, ...now.bars], more: p.more })
+  async older(timeframe: Timeframe): Promise<number> {
+    const series = this.series.get(timeframe)
+    const first = series?.bars[0]
+    if (!series?.more || !first || this.loading.has(`${timeframe} older`)) return 0
+    let added = 0
+    await this.once(`${timeframe} older`, async () => {
+      const page = toSeries(await this.page(timeframe, first.time))
+      const now = this.series.get(timeframe)
+      if (now?.bars[0]?.time !== first.time) return // replaced meanwhile
+      added = page.bars.length
+      this.series.set(timeframe, { ...now, bars: [...page.bars, ...now.bars], more: page.more })
     })
-    return n
+    return added
   }
 
   /** One trade into every time frame. Returns the changed or new candle of `shown`. */
-  trade(t: Trade, shown: Timeframe): Bar | null {
+  trade(trade: Trade, shown: Timeframe): Bar | null {
     let out: Bar | null = null
-    for (const [tf, s] of this.series) {
-      const bar = this.add(tf, s, t, false)
-      if (tf === shown) out = bar
+    for (const [timeframe, series] of this.series) {
+      const bar = this.add(timeframe, series, trade, false)
+      if (timeframe === shown) out = bar
     }
     return out
   }
 
-  private add(tf: Timeframe, s: Series, t: Trade, seen: boolean): Bar | null {
-    const last = s.bars.at(-1)
-    const bar = withTrade(last, t, tf, s.open)
+  private add(timeframe: Timeframe, series: Series, trade: Trade, seen: boolean): Bar | null {
+    const last = series.bars.at(-1)
+    const bar = withTrade(last, trade, timeframe, series.open)
     if (!bar) return null
-    if (last?.t === bar.t) s.bars[s.bars.length - 1] = seen ? { ...bar, v: last.v } : bar
-    else s.bars.push(bar)
+    if (last?.time === bar.time)
+      series.bars[series.bars.length - 1] = seen ? { ...bar, volume: last.volume } : bar
+    else series.bars.push(bar)
     return bar
   }
 
   private once(key: string, work: () => Promise<void>): Promise<void> {
     const running = this.loading.get(key) as Promise<void> | undefined
     if (running) return running
-    const p = work().finally(() => this.loading.delete(key))
-    this.loading.set(key, p)
-    return p
+    const pending = work().finally(() => this.loading.delete(key))
+    this.loading.set(key, pending)
+    return pending
   }
 }

@@ -4,11 +4,11 @@ import { Ico } from '@desk/ui-kit'
 import { useToast } from './toastStore'
 
 export function ToastView() {
-  const toast = useToast((s) => s.toast)
-  const dismiss = useToast((s) => s.dismiss)
+  const toast = useToast((state) => state.toast)
+  const dismiss = useToast((state) => state.dismiss)
   useEffect(() => {
-    if (!toast?.ms) return
-    const id = setTimeout(dismiss, toast.ms)
+    if (!toast?.durationMs) return
+    const id = setTimeout(dismiss, toast.durationMs)
     return () => {
       clearTimeout(id)
     }

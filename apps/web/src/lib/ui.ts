@@ -5,15 +5,15 @@ import type { TimeZone } from '@desk/ui-kit/format'
 /** What the page is drawn in. */
 export type Theme = 'dark' | 'light'
 /** What the user picked: a fixed theme, or follow the computer's light/dark appearance. */
-export type ThemePref = Theme | 'system'
+export type ThemePreference = Theme | 'system'
 
 interface UiState {
-  tz: TimeZone
-  themePref: ThemePref
+  timeZone: TimeZone
+  themePreference: ThemePreference
   /** The theme in use now (the system's when themePref is 'system'). */
   theme: Theme
-  setTz: (tz: TimeZone) => void
-  setTheme: (pref: ThemePref) => void
+  setTimeZone: (timeZone: TimeZone) => void
+  setTheme: (preference: ThemePreference) => void
 }
 
 function stored<T extends string>(key: string, fallback: T): T {
@@ -39,8 +39,8 @@ function systemTheme(): Theme {
   return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light'
 }
 
-export function resolveTheme(pref: ThemePref): Theme {
-  return pref === 'system' ? systemTheme() : pref
+export function resolveTheme(preference: ThemePreference): Theme {
+  return preference === 'system' ? systemTheme() : preference
 }
 
 export function applyTheme(theme: Theme): void {
@@ -48,38 +48,38 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.style.colorScheme = theme
 }
 
-const initialPref = stored<ThemePref>('desk.theme', 'system')
+const initialPreference = stored<ThemePreference>('desk.theme', 'system')
 
 /** Display preferences used everywhere (time zone, theme). Saved on the server in Settings too. */
 export const useUi = create<UiState>()((set) => ({
-  tz: stored<TimeZone>('desk.tz', 'America/New_York'),
-  themePref: initialPref,
-  theme: resolveTheme(initialPref),
-  setTz: (tz) => {
-    remember('desk.tz', tz)
-    set({ tz })
+  timeZone: stored<TimeZone>('desk.tz', 'America/New_York'),
+  themePreference: initialPreference,
+  theme: resolveTheme(initialPreference),
+  setTimeZone: (timeZone) => {
+    remember('desk.tz', timeZone)
+    set({ timeZone })
   },
-  setTheme: (pref) => {
-    remember('desk.theme', pref)
-    const theme = resolveTheme(pref)
+  setTheme: (preference) => {
+    remember('desk.theme', preference)
+    const theme = resolveTheme(preference)
     applyTheme(theme)
-    set({ themePref: pref, theme })
+    set({ themePreference: preference, theme })
   },
 }))
 
 /** Follow the computer's appearance while the preference is 'system' (macOS can switch at sunset). */
 export function watchSystemTheme(): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined
-  const mq = window.matchMedia(DARK_QUERY)
+  const mediaQuery = window.matchMedia(DARK_QUERY)
   const onChange = () => {
-    const { themePref } = useUi.getState()
-    if (themePref !== 'system') return
+    const { themePreference } = useUi.getState()
+    if (themePreference !== 'system') return
     const theme = systemTheme()
     applyTheme(theme)
     useUi.setState({ theme })
   }
-  mq.addEventListener('change', onChange)
+  mediaQuery.addEventListener('change', onChange)
   return () => {
-    mq.removeEventListener('change', onChange)
+    mediaQuery.removeEventListener('change', onChange)
   }
 }

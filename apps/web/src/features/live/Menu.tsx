@@ -7,13 +7,13 @@ import type { MenuAt } from './menuPlace'
  * and focus goes back where it was.
  */
 export function Menu({
-  at,
+  position,
   label,
   wide = false,
   onClose,
   children,
 }: {
-  at: MenuAt
+  position: MenuAt
   label: string
   wide?: boolean
   onClose: () => void
@@ -24,8 +24,8 @@ export function Menu({
     const back = document.activeElement as HTMLElement | null
     const first = ref.current?.querySelector<HTMLElement>('input, button')
     first?.focus()
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    const onDown = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) onClose()
     }
     document.addEventListener('pointerdown', onDown)
     return () => {
@@ -39,18 +39,18 @@ export function Menu({
       className={`lv-menu${wide ? ' op' : ''}`}
       role="menu"
       aria-label={label}
-      style={{ left: at.x, top: at.y }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation()
+      style={{ left: position.x, top: position.y }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
           onClose()
           return
         }
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-        e.preventDefault()
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+        event.preventDefault()
         const items = [...(ref.current?.querySelectorAll<HTMLElement>('input, button') ?? [])]
-        const i = items.indexOf(document.activeElement as HTMLElement)
-        const next = items[(i + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]
+        const index = items.indexOf(document.activeElement as HTMLElement)
+        const next = items[(index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]
         next?.focus()
       }}
     >

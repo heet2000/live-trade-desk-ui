@@ -13,10 +13,10 @@ import './strategy.css'
 export function StrategyRulesPage() {
   const { strategyId = '' } = useParams()
   const detail = useRegistryDetail(strategyId)
-  const d = detail.data
+  const strategy = detail.data
 
   if (detail.isPending) return <Loading height={320} />
-  if (!d) {
+  if (!strategy) {
     const missing = detail.error instanceof ApiError && detail.error.status === 404
     return (
       <div className="stack" style={{ gap: 16 }}>
@@ -35,14 +35,15 @@ export function StrategyRulesPage() {
       <Back />
       <header className="st-head">
         <div className="st-title">
-          <h1 className="h1">{d.name}</h1>
-          <StateChip state={d.state} />
+          <h1 className="h1">{strategy.name}</h1>
+          <StateChip state={strategy.state} />
         </div>
         <span className="st-meta muted num">
-          {d.strategyId} · v{d.version} · {d.instruments.join(', ')} · {d.timeframe}
+          {strategy.strategyId} · v{strategy.version} · {strategy.instruments.join(', ')} ·{' '}
+          {strategy.timeframe}
         </span>
       </header>
-      <RulesPdf detail={d} />
+      <RulesPdf detail={strategy} />
     </div>
   )
 }
@@ -55,10 +56,10 @@ function Back() {
   )
 }
 
-function RulesPdf({ detail: d }: { detail: Strategy }) {
+function RulesPdf({ detail: strategy }: { detail: Strategy }) {
   const pdf = useQuery({
-    queryKey: registryKeys.rulesPdf(d.strategyId, d.version),
-    queryFn: () => apiBlob(rulesPdfPath(d.strategyId)),
+    queryKey: registryKeys.rulesPdf(strategy.strategyId, strategy.version),
+    queryFn: () => apiBlob(rulesPdfPath(strategy.strategyId)),
     retry: false,
     staleTime: Infinity,
   })
@@ -69,7 +70,7 @@ function RulesPdf({ detail: d }: { detail: Strategy }) {
         {noPdfApi(pdf.error) ? (
           <>
             <strong>The rules PDF is not available yet.</strong> This backend version has no rules PDF API
-            (GET {rulesPdfPath(d.strategyId)}). Update and restart the backend.
+            (GET {rulesPdfPath(strategy.strategyId)}). Update and restart the backend.
           </>
         ) : (
           <>
@@ -84,10 +85,10 @@ function RulesPdf({ detail: d }: { detail: Strategy }) {
   }
   return (
     <PdfFrame
-      key={String(d.version)}
+      key={String(strategy.version)}
       blob={pdf.data}
-      name={d.name}
-      file={`${d.strategyId}-v${String(d.version)}-rules.pdf`}
+      name={strategy.name}
+      file={`${strategy.strategyId}-v${String(strategy.version)}-rules.pdf`}
     />
   )
 }

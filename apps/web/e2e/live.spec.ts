@@ -6,9 +6,9 @@ test('Live loads from the real API, subscribes to live:summary and shows every i
   page,
 }) => {
   const sent: string[] = []
-  page.on('websocket', (ws) => {
-    ws.on('framesent', (f) => {
-      if (typeof f.payload === 'string') sent.push(f.payload)
+  page.on('websocket', (socket) => {
+    socket.on('framesent', (frame) => {
+      if (typeof frame.payload === 'string') sent.push(frame.payload)
     })
   })
 
@@ -20,33 +20,35 @@ test('Live loads from the real API, subscribes to live:summary and shows every i
 
   await expect
     .poll(() =>
-      sent.some((m) => {
-        const msg = JSON.parse(m) as { op?: string; channels?: string[] }
-        return msg.op === 'subscribe' && (msg.channels ?? []).includes('live:summary')
+      sent.some((message) => {
+        const parsed = JSON.parse(message) as { op?: string; channels?: string[] }
+        return parsed.op === 'subscribe' && (parsed.channels ?? []).includes('live:summary')
       }),
     )
     .toBe(true)
 
-  const res = await page.request.get('/api/v1/live')
-  expect(res.ok()).toBe(true)
-  const snap = (await res.json()) as {
+  const response = await page.request.get('/api/v1/live')
+  expect(response.ok()).toBe(true)
+  const snapshot = (await response.json()) as {
     strategiesRunning: number
     instruments: { instrumentId: string; name: string; trades: unknown[] }[]
   }
-  const withTrades = snap.instruments.filter((i) => i.trades.length > 0)
-  const idle = snap.instruments.filter((i) => !i.trades.length)
+  const withTrades = snapshot.instruments.filter((instrument) => instrument.trades.length > 0)
+  const idle = snapshot.instruments.filter((instrument) => !instrument.trades.length)
 
   const strip = page.getByRole('tablist', { name: 'Open trades by instrument' })
-  for (const i of withTrades) {
+  for (const instrument of withTrades) {
     await expect(
-      strip.getByRole('tab', { name: new RegExp(`^${escape(i.name)}, ${String(i.trades.length)} trades?,`) }),
+      strip.getByRole('tab', {
+        name: new RegExp(`^${escape(instrument.name)}, ${String(instrument.trades.length)} trades?,`),
+      }),
     ).toBeVisible()
   }
   if (!withTrades.length) {
     await expect(page.getByText('No open trades', { exact: true })).toBeVisible()
     const running =
-      snap.strategiesRunning > 0
-        ? `${String(snap.strategiesRunning)} ${snap.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running`
+      snapshot.strategiesRunning > 0
+        ? `${String(snapshot.strategiesRunning)} ${snapshot.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running`
         : 'No strategy is paper trading right now.'
     await expect(page.getByText(running, { exact: false })).toBeVisible()
   }
@@ -54,10 +56,12 @@ test('Live loads from the real API, subscribes to live:summary and shows every i
   // a market without trades can be opened from "+", by name
   await strip.getByRole('button', { name: 'Open a tab' }).click()
   const menu = page.getByRole('menu', { name: 'Open a tab' })
-  for (const i of idle)
-    await expect(menu.getByRole('menuitem', { name: new RegExp(escape(i.name)) }).first()).toBeVisible()
+  for (const instrument of idle)
+    await expect(
+      menu.getByRole('menuitem', { name: new RegExp(escape(instrument.name)) }).first(),
+    ).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 })
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
