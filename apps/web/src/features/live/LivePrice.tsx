@@ -65,15 +65,14 @@ export function LiveTape({
   now,
 }: {
   inst: LiveInstrument
-  ticks: LiveTicks | null
+  ticks: LiveTicks | undefined
   tz: string
   now: number
 }) {
-  const mine = ticks?.instrumentId === inst.instrumentId ? ticks : null
-  const last = mine?.last
+  const last = ticks?.last
   const p = (x: number | null | undefined) => (x ? price(x, inst.priceDecimals) : '–')
   const live = !!last && now - last.at < QUIET_MS
-  const rows = mine?.trades ?? []
+  const rows = ticks?.trades ?? []
   const today = new Date(now)
   return (
     <section className="lv-tape" aria-label="Live ticks">
@@ -88,10 +87,16 @@ export function LiveTape({
         <span className="grow" />
         {last && (
           <span className="ba">
-            Bid <b className="m">{p(last.bid)}</b> Ask <b className="m">{p(last.ask)}</b>
-            <span className="h">
-              Traded today <b className="m">{last.volume === null ? '–' : qty(inst, last.volume)}</b>
-            </span>
+            {(last.bid ?? last.ask) !== null && (
+              <>
+                Bid <b className="m">{p(last.bid)}</b> Ask <b className="m">{p(last.ask)}</b>
+              </>
+            )}
+            {last.volume !== null && (
+              <span className="h">
+                Traded today <b className="m">{qty(inst, last.volume)}</b>
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -108,7 +113,7 @@ export function LiveTape({
                   last={t.price}
                   move={move}
                   decimals={inst.priceDecimals}
-                  amount={qty(inst, t.qty)}
+                  amount={t.qty ? qty(inst, t.qty) : ''}
                 />
               )
             })
@@ -116,7 +121,8 @@ export function LiveTape({
         </ol>
       ) : (
         <p>
-          No ticks yet. Each one shows here the moment it comes, while MCX is open and FYERS is logged in.
+          No ticks yet. Each one shows here the moment it comes, while {inst.exchange} is open and FYERS is
+          logged in.
         </p>
       )}
     </section>

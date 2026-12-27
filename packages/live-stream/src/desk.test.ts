@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { addTicks, KEEP_TICKS, LIVE_CHANNEL, reduceFrame, TICKS_CHANNEL, useDesk } from './desk-store'
+import { addTicks, KEEP_TICKS, LIVE_CHANNEL, reduceFrame, ticksChannel, useDesk } from './desk-store'
 import { DeskStream } from './desk-stream'
 import type { LiveSnapshot, LiveTick } from './live-types'
 import { FakeSocket } from './testing'
@@ -44,6 +44,7 @@ afterEach(() => {
 const tick = (id: number, over: Partial<LiveTick> = {}): LiveTick => ({
   id,
   at: id,
+  time: id,
   price: 9800,
   qty: 1,
   volume: id,
@@ -52,15 +53,16 @@ const tick = (id: number, over: Partial<LiveTick> = {}): LiveTick => ({
   ...over,
 })
 const gold = (...ticks: LiveTick[]) => ({ instrumentId: 'MCX-GOLDPETAL', ticks })
-const ids = () => useDesk.getState().ticks?.trades.map((t) => t.id)
+const GOLD = ticksChannel('MCX-GOLDPETAL')
+const ids = () => useDesk.getState().ticks['MCX-GOLDPETAL']?.trades.map((t) => t.id)
 
 describe('live ticks', () => {
   it('keeps every trade of every frame, also several in one frame and at the same price', () => {
     const { s, sock } = stream()
-    s.subscribe([TICKS_CHANNEL])
+    s.subscribe([GOLD])
     sock.open()
     const push = (seq: number, type: 'snapshot' | 'delta', data: unknown) => {
-      sock.push({ ch: TICKS_CHANNEL, seq, type, at: Date.now(), data })
+      sock.push({ ch: GOLD, seq, type, at: Date.now(), data })
     }
     push(1, 'snapshot', gold(tick(1), tick(2)))
     push(2, 'delta', gold(tick(3)))
@@ -68,25 +70,36 @@ describe('live ticks', () => {
     expect(ids()).toEqual([1, 2, 3, 4, 5, 6])
     // a lost frame: the snapshot fills the hole and repeats nothing
     push(5, 'delta', gold(tick(8)))
-    expect(sock.sent).toContainEqual({ op: 'resync', channel: TICKS_CHANNEL })
+    expect(sock.sent).toContainEqual({ op: 'resync', channel: GOLD })
     push(6, 'snapshot', gold(tick(5), tick(6), tick(7), tick(8)))
     expect(ids()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(useDesk.getState().live).toBeNull()
   })
 
   it('a change of the bid or the ask is the newest update but no trade', () => {
-    const t = addTicks(addTicks(null, gold(tick(1))), gold(tick(2, { qty: 0, bid: 9799 })))
+    const t = addTicks(addTicks(undefined, gold(tick(1))), gold(tick(2, { qty: 0, bid: 9799 })))
     expect(t?.last).toMatchObject({ id: 2, bid: 9799 })
     expect(t?.trades.map((x) => x.id)).toEqual([1])
     expect(addTicks(t, gold(tick(1)))?.last.id).toBe(2) // an old tick again
   })
 
   it('an empty frame changes nothing, and the list has an end', () => {
-    expect(addTicks(null, gold())).toBeNull()
-    const many = addTicks(null, gold(...Array.from({ length: KEEP_TICKS + 5 }, (_, i) => tick(i + 1))))
+    expect(addTicks(undefined, gold())).toBeUndefined()
+    const many = addTicks(undefined, gold(...Array.from({ length: KEEP_TICKS + 5 }, (_, i) => tick(i + 1))))
     expect(many?.trades).toHaveLength(KEEP_TICKS)
     expect(many?.trades[0]?.id).toBe(6)
-    expect(addTicks(many, { instrumentId: 'OTHER', ticks: [tick(1)] })?.trades).toHaveLength(1)
+  })
+
+  it('keeps each instrument apart, and every value of an index counts (it has no volume)', () => {
+    const nifty = {
+      instrumentId: 'NSE-NIFTY50-INDEX',
+      ticks: [1, 2].map((n) => tick(n, { qty: 0, volume: null })),
+    }
+    let s = reduceFrame(useDesk.getState(), GOLD, gold(tick(1)))
+    s = reduceFrame(s, ticksChannel('NSE-NIFTY50-INDEX'), nifty)
+    expect(s.ticks['MCX-GOLDPETAL']?.trades).toHaveLength(1)
+    expect(s.ticks['NSE-NIFTY50-INDEX']?.trades).toHaveLength(2)
+    expect(reduceFrame(s, ticksChannel('NEW'), { instrumentId: 'NEW', ticks: [] })).toBe(s)
   })
 })
 

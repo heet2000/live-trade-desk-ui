@@ -48,6 +48,45 @@ const snapshot = (instruments: unknown[]) => ({
   instruments,
 })
 
+const listed = (
+  instrumentId: string,
+  name: string,
+  exchange: string,
+  priceDecimals: number,
+  last: number,
+) => ({
+  instrumentId,
+  name,
+  description: exchange,
+  exchange,
+  priceDecimals,
+  lastDay: '2026-12-24',
+  last,
+  prevClose: last - 100,
+})
+const charts = [
+  listed('MCX-GOLDPETAL', 'Gold Petal', 'MCX', 0, 9820),
+  listed('NSE-NIFTY50-INDEX', 'Nifty 50', 'NSE', 2, 24100),
+]
+const minutes: Record<string, number> = { '1m': 1, '2m': 2, '3m': 3, '5m': 5, '10m': 10, '15m': 15 }
+/** 300 candles that go up and down, the newest one now. */
+const candles = (q: URLSearchParams) => {
+  const step = (minutes[q.get('timeframe') ?? ''] ?? 60) * 60
+  const end = Math.floor((Number(q.get('before')) || Date.now() / 1000) / step) * step
+  const price = (i: number) => 9800 + Math.round(60 * Math.sin(i / 17) + 15 * Math.sin(i / 3))
+  return {
+    instrumentId: '',
+    timeframe: q.get('timeframe'),
+    candles: Array.from({ length: 300 }, (_, i) => {
+      const [o, c] = [price(i), price(i + 1)]
+      return [end - (299 - i) * step, o, Math.max(o, c) + 5, Math.min(o, c) - 5, c, 10 + (i % 9)]
+    }),
+    more: false,
+    sessionOpen: 540,
+    current: true,
+  }
+}
+
 /** An action's answer: by default 202 accepted. `delay` holds it back, to click again while it is on its way. */
 interface Answer {
   status: number
@@ -64,10 +103,14 @@ async function signedIn(
   const posts: { method: string; url: string; body: unknown; key: string | null }[] = []
   let socket: WebSocketRoute | null = null
   let seq = 0
-  let tickSeq = 0
-  const sendTicks = (type: 'snapshot' | 'delta', ticks: unknown[]) => {
-    const data = { instrumentId: 'MCX-GOLDPETAL', ticks }
-    socket?.send(JSON.stringify({ ch: 'live:ticks', seq: ++tickSeq, type, at: Date.now(), data }))
+  const tickSeq: Record<string, number> = {}
+  const sent: Record<string, unknown[]> = {}
+  const sendTicks = (type: 'snapshot' | 'delta', ticks: unknown[], instrumentId = 'MCX-GOLDPETAL') => {
+    const n = (tickSeq[instrumentId] ?? 0) + 1
+    tickSeq[instrumentId] = n
+    if (type === 'delta') (sent[instrumentId] ??= []).push(...ticks)
+    const data = { instrumentId, ticks }
+    socket?.send(JSON.stringify({ ch: `ticks:${instrumentId}`, seq: n, type, at: Date.now(), data }))
   }
   await page.routeWebSocket(/\/api\/v1\/ws/, (ws) => {
     socket = ws
@@ -77,7 +120,12 @@ async function signedIn(
         ws.send(
           JSON.stringify({ ch: 'live:summary', seq: ++seq, type: 'snapshot', at: Date.now(), data: live }),
         )
-      if (msg.op === 'subscribe' && msg.channels?.includes('live:ticks')) sendTicks('snapshot', [])
+      if (msg.op === 'subscribe')
+        for (const ch of msg.channels ?? [])
+          if (ch.startsWith('ticks:')) {
+            const id = ch.slice('ticks:'.length)
+            sendTicks('snapshot', sent[id] ?? [], id) // the last ticks, as the backend does
+          }
     })
   })
   await page.route(/\/api\//, async (route) => {
@@ -98,6 +146,9 @@ async function signedIn(
       if (a.delay) await new Promise((r) => setTimeout(r, a.delay))
       return route.fulfill({ status: a.status, json: a.json })
     }
+    if (path === '/api/v1/charts') return route.fulfill({ json: charts })
+    if (path.startsWith('/api/v1/charts/'))
+      return route.fulfill({ json: candles(new URL(req.url()).searchParams) })
     if (path.startsWith('/api/v1/live/trades/') && path.endsWith('/prices'))
       return route.fulfill({ json: { tradeKey: 'gp-1', points: [] } })
     return route.fulfill({ status: 404, json: { detail: 'Not Found' } })
@@ -154,12 +205,56 @@ test('every tick shows at once, also without an open trade', async ({ page }) =>
   const start = Date.now()
   for (let n = 0; n < 100; n++)
     sendTicks('delta', [
-      { id: start + n, at: start + n, price: 9821 + (n % 3), qty: 1, volume: 5000 + n, bid: 9820, ask: 9824 },
+      {
+        id: start + n,
+        at: start + n,
+        time: Math.floor((start + n) / 1000),
+        price: 9821 + (n % 3),
+        qty: 1,
+        volume: 5000 + n,
+        bid: 9820,
+        ask: 9824,
+      },
     ])
   await expect(tape.getByRole('listitem')).toHaveCount(100)
   await expect(tape.getByRole('listitem').first()).toContainText('9,821')
   await expect(tape).toContainText('Traded today 5099 g')
   await expect(page.locator('.lv-px')).toHaveText('9,821')
+})
+
+test('the live chart: ticks move it, every time frame and the line work, Nifty has its own', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const { sendTicks } = await signedIn(page, snapshot([gold(9820, [])]))
+  const chart = page.getByRole('region', { name: 'Gold Petal chart' })
+  await expect(chart.getByRole('img', { name: 'Gold Petal, 5m candles' })).toBeVisible()
+  const legend = chart.locator('.ohlc')
+  await expect(legend).toContainText('O ')
+  const tick = (id: number, price: number, over = {}) => {
+    const at = Date.now() // the moment it is sent: a new candle can have begun since the last one
+    return { id, at, time: Math.floor(at / 1000), price, qty: 1, volume: 1, bid: null, ask: null, ...over }
+  }
+  sendTicks('delta', [tick(1, 9999)])
+  await expect(legend).toContainText('C 9,999')
+
+  for (const tf of ['1m', '2m', '3m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo', '5m']) {
+    await chart.getByRole('button', { name: tf, exact: true }).click()
+    await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
+  }
+  await expect(page.locator('.lv-fade')).toHaveCount(0) // the old picture is gone after the change
+  await chart.getByRole('button', { name: 'Line' }).click()
+  await expect(chart.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Open a tab' }).click()
+  await page.getByRole('menuitem', { name: /Nifty 50/ }).click()
+  await expect(page.getByRole('img', { name: 'Nifty 50, 5m line' })).toBeVisible()
+  await page.mouse.move(0, 0) // over the chart, the legend shows the candle under the mouse
+  sendTicks('delta', [tick(2, 24150.5, { qty: 0, volume: null })], 'NSE-NIFTY50-INDEX')
+  await expect(page.locator('.ohlc')).toContainText('C 24,150.50')
+  await expect(page.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeVisible()
+  expect(errors).toEqual([])
 })
 
 test('the kill switch needs STOP typed exactly', async ({ page }) => {

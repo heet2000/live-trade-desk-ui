@@ -2,11 +2,11 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { TICKS_CHANNEL, useDesk, type LiveSnapshot, type LiveTick } from '@desk/live-stream'
+import { ticksChannel, useDesk, type LiveSnapshot, type LiveTick } from '@desk/live-stream'
 import { instrument, snapshot, tick } from '../../test/liveData'
 import { mockApi, renderPage } from '../../test/utils'
 import { LivePage } from './LivePage'
-import { atTick, tickTime } from './model'
+import { atTicks, tickTime } from './model'
 import { EMPTY_TABS, useTabs } from './tabs'
 
 const quiet = snapshot([instrument({ trades: [] })])
@@ -15,7 +15,9 @@ const send = (...ticks: LiveTick[]) => {
   act(() => {
     useDesk
       .getState()
-      .applyFrames([{ ch: TICKS_CHANNEL, type: 'delta', data: { instrumentId: 'MCX-GOLDPETAL', ticks } }])
+      .applyFrames([
+        { ch: ticksChannel('MCX-GOLDPETAL'), type: 'delta', data: { instrumentId: 'MCX-GOLDPETAL', ticks } },
+      ])
   })
 }
 const rows = () =>
@@ -83,16 +85,17 @@ describe('live ticks', () => {
   })
 })
 
-describe('atTick', () => {
+describe('atTicks', () => {
   it('never puts an older tick over a newer price', () => {
     const snap = snapshot()
-    expect(atTick(snap, 'MCX-GOLDPETAL', tick(-1, 9700))).toBe(snap)
+    const gold = (id: number) => ({ 'MCX-GOLDPETAL': { last: tick(id, 9700) } })
+    expect(atTicks(snap, gold(-1))).toBe(snap)
     // no price time (just after a start): the snapshot's own time decides
     const started = snapshot([instrument({ lastPriceAt: null })])
-    expect(atTick(started, 'MCX-GOLDPETAL', tick(-1, 9700))).toBe(started)
-    expect(atTick(started, 'MCX-GOLDPETAL', tick(1, 9700)).instruments[0]?.last).toBe(9700)
-    expect(atTick(snap, 'OTHER', tick(1, 9700))).toBe(snap)
-    expect(atTick(snap, undefined, undefined)).toBe(snap)
+    expect(atTicks(started, gold(-1))).toBe(started)
+    expect(atTicks(started, gold(1)).instruments[0]?.last).toBe(9700)
+    expect(atTicks(snap, { OTHER: { last: tick(1, 9700) } })).toBe(snap)
+    expect(atTicks(snap, {})).toBe(snap)
   })
 })
 

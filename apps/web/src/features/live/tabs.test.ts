@@ -47,6 +47,14 @@ describe('tab strip', () => {
     expect(r.state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
   })
 
+  it('a tab of an instrument with only a chart stays, also while the list of charts is not here yet', () => {
+    const s = { tabs: ['G', 'NIFTY'], hidden: [], active: 'NIFTY' }
+    const seen = new Map([['G', 1]])
+    expect(reconcile(s, [gold], seen, null).state).toBe(s)
+    expect(reconcile(s, [gold], seen, ['NIFTY']).state).toBe(s)
+    expect(reconcile(s, [gold], seen, []).state).toEqual({ tabs: ['G'], hidden: [], active: ALL })
+  })
+
   it('show, hide and move', () => {
     let s = show(EMPTY_TABS, 'G')
     expect(s).toEqual({ tabs: ['G'], hidden: [], active: 'G' })

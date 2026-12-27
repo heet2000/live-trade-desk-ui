@@ -48,6 +48,10 @@ interface Props {
   progress: { sent: number; done: number } | null
   fresh: Set<string>
   banner: ReactNode
+  /** No strategy trades this instrument. */
+  chartOnly: boolean
+  /** The live chart. */
+  chart: ReactNode
   /** The live ticks. */
   tape: ReactNode
   side: ReactNode
@@ -85,19 +89,27 @@ export function InstrumentView(p: Props) {
           <Fact label="Booked today" value={inr(inst.bookedToday)} cls={tone(inst.bookedToday)} />
         </Head>
         {p.banner}
-        <Empty title={`No open trades in ${inst.name}`}>
-          <p>
-            {inst.closedToday.length ? `You booked ${inr(inst.bookedToday)} here today. ` : ''}This tab fills
-            again when a strategy opens a trade. Hide it if you are done.
-          </p>
-          <span style={{ display: 'flex', gap: 12 }}>
-            <button type="button" className="btn2" onClick={p.onHide}>
-              Hide tab
-            </button>
-          </span>
-        </Empty>
-        {p.tape}
-        {inst.closedToday.length > 0 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+        <div className="lv-body">
+          <div className="lv-scr">
+            {p.chart}
+            <Empty title={`No open trades in ${inst.name}`} slim>
+              <p>
+                {inst.closedToday.length ? `You booked ${inr(inst.bookedToday)} here today. ` : ''}
+                {p.chartOnly
+                  ? 'No strategy trades it: this tab is for its live chart.'
+                  : 'This tab fills again when a strategy opens a trade.'}{' '}
+                Hide it if you are done.
+              </p>
+              <span style={{ display: 'flex', gap: 12 }}>
+                <button type="button" className="btn2" onClick={p.onHide}>
+                  Hide tab
+                </button>
+              </span>
+            </Empty>
+            {p.tape}
+            {inst.closedToday.length > 0 && <ClosedToday rows={closedRows(inst, false)} tz={p.tz} />}
+          </div>
+        </div>
       </>
     )
   }
@@ -183,6 +195,7 @@ export function InstrumentView(p: Props) {
       {p.banner}
       <div className="lv-body">
         <div className="lv-scr">
+          {p.chart}
           <div className="lv-fl" role="toolbar" aria-label="Filter by strategy">
             <button
               type="button"

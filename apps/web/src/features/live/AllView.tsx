@@ -12,6 +12,7 @@ export function AllView({
   stale,
   tz,
   banner,
+  chart,
   tape,
   onShow,
   onStrategies,
@@ -23,6 +24,8 @@ export function AllView({
   stale: boolean
   tz: string
   banner: React.ReactNode
+  /** The live chart, for a page without a trade. */
+  chart: React.ReactNode
   /** The live ticks. */
   tape: React.ReactNode
   onShow: (id: string) => void
@@ -50,18 +53,23 @@ export function AllView({
           <Fact label="Booked today" value={inr(booked)} cls={tone(booked)} />
         </Head>
         {banner}
-        <Empty title="No open trades">
-          <p>
-            {snap.strategiesRunning > 0
-              ? `${String(snap.strategiesRunning)} ${snap.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running and waiting for a signal. `
-              : 'No strategy is paper trading right now. '}
-            The first trade opens its own tab here.
-          </p>
-          <button type="button" className="btn2" onClick={onStrategies}>
-            See strategies
-          </button>
-        </Empty>
-        {tape}
+        <div className="lv-body">
+          <div className="lv-scr">
+            {chart}
+            <Empty title="No open trades" slim={chart !== null}>
+              <p>
+                {snap.strategiesRunning > 0
+                  ? `${String(snap.strategiesRunning)} ${snap.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running and waiting for a signal. `
+                  : 'No strategy is paper trading right now. '}
+                The first trade opens its own tab here.
+              </p>
+              <button type="button" className="btn2" onClick={onStrategies}>
+                See strategies
+              </button>
+            </Empty>
+            {tape}
+          </div>
+        </div>
       </>
     )
   }

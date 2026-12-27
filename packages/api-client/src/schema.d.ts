@@ -153,6 +153,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instruments
+         * @description The instruments that have a chart, with their last daily close.
+         */
+        get: operations["instruments_api_v1_charts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/{instrument_id}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candles
+         * @description The newest candles, or the ones before `before`, oldest first.
+         */
+        get: operations["candles_api_v1_charts__instrument_id__candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fyers": {
         parameters: {
             query?: never;
@@ -491,6 +531,74 @@ export interface components {
              * @default true
              */
             telegram_stops: boolean;
+        };
+        /** Candles */
+        Candles: {
+            /**
+             * Candles
+             * @description [time, open, high, low, close, volume], oldest first. time: the candle's start in epoch seconds; for 1d, 1w and 1mo midnight UTC of its first trading date
+             */
+            candles: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Current
+             * @description false: FYERS could not be asked (no login today), so they end at the last download
+             */
+            current: boolean;
+            /** Instrumentid */
+            instrumentId: string;
+            /**
+             * More
+             * @description there are older candles
+             */
+            more: boolean;
+            /**
+             * Sessionopen
+             * @description the minute of the day in India from which the newest day's candles are counted
+             */
+            sessionOpen: number;
+            /**
+             * Timeframe
+             * @enum {string}
+             */
+            timeframe: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "1h" | "2h" | "4h" | "1d" | "1w" | "1mo";
+        };
+        /** ChartInstrument */
+        ChartInstrument: {
+            /** Description */
+            description: string;
+            /** Exchange */
+            exchange: string;
+            /**
+             * Instrumentid
+             * @description URL-safe id, the same as on Live, e.g. NSE-NIFTY50-INDEX
+             */
+            instrumentId: string;
+            /**
+             * Last
+             * @description its close
+             */
+            last: number | null;
+            /**
+             * Lastday
+             * @description the day of the last daily candle
+             */
+            lastDay: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Prevclose
+             * @description the close of the day before it
+             */
+            prevClose: number | null;
+            /** Pricedecimals */
+            priceDecimals: number;
         };
         /** DisplaySettings */
         DisplaySettings: {
@@ -1272,6 +1380,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instruments_api_v1_charts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartInstrument"][];
+                };
+            };
+        };
+    };
+    candles_api_v1_charts__instrument_id__candles_get: {
+        parameters: {
+            query?: {
+                timeframe?: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "1h" | "2h" | "4h" | "1d" | "1w" | "1mo";
+                /** @description older than this time */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candles"];
                 };
             };
             /** @description Validation Error */

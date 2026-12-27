@@ -197,7 +197,7 @@ history the answer is `{"points": []}`: the chart then shows only the level line
 
 ---
 
-## 4. Live Trades: WebSocket channels `live:summary` and `live:ticks`
+## 4. Live Trades: WebSocket channels `live:summary` and `ticks:<instrumentId>`
 
 On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`, `resync`, `ping`; frames
 `{ch, seq, type, at, data}`; msgpack by default, JSON with `?codec=json`).
@@ -213,18 +213,20 @@ On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`
   is `stale`, the socket is reconnecting or offline, or nothing at all, not even a heartbeat (`hb`, sent after 10
   quiet seconds), came for 25 s.
 
-### 4.2 `live:ticks`
+### 4.2 `ticks:<instrumentId>`
 
-Every update FYERS sends for the contract, passed on the moment it comes. None is skipped or merged, unlike
+One channel for each instrument of section 7, e.g. `ticks:MCX-GOLDPETAL` or `ticks:NSE-NIFTY50-INDEX`. The page
+subscribes to those with an open tab. Every update FYERS sends for it, passed on the moment it comes. None is skipped or merged, unlike
 `live:summary`, which keeps only the newest price.
 
 - `data` of every frame: `{"instrumentId": "MCX-GOLDPETAL", "ticks": [tick, ...]}`, oldest first.
 - On subscribe (and `resync`): a `snapshot` with the last 200 trades, `[]` when there are none. Then `delta` frames
   with the ticks since the frame before, usually one; a slow browser gets more in one frame.
-- `tick`: `{"id", "at", "price", "qty", "volume", "bid", "ask"}`. `id` only goes up; a tick can come twice (after a
-  reconnect), the frontend drops the second by `id`. `at` is when it reached the desk, in ms since 1970 UTC. `qty` is
-  the grams traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and
-  `ask` can be `null`.
+- `tick`: `{"id", "at", "time", "price", "qty", "volume", "bid", "ask"}`. `id` only goes up; a tick can come twice (after a
+  reconnect), the frontend drops the second by `id`. `at` is when it reached the desk, in ms since 1970 UTC;
+  `time` is the exchange's time of the trade in epoch **seconds**: it decides the candle. `qty` is
+  the quantity traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and
+  `ask` can be `null`. An index has `volume: null` and `qty: 0` in every tick: each one is a new value.
 - The frontend shows the price and the P&L at the newest tick. Trades still open and close on `live:summary`.
 - A backend without this channel answers `BAD_CHANNEL`; the page then works with `live:summary` alone.
 
@@ -249,6 +251,7 @@ Every update FYERS sends for the contract, passed on the moment it comes. None i
 - Live: `GET /api/v1/live`, `POST /api/v1/live/trades/{tradeKey}/close`, `PATCH /api/v1/live/trades/{tradeKey}/levels`,
   `GET /api/v1/live/trades/{tradeKey}/prices`, `POST /api/v1/live/instruments/{instrumentId}/close-all`,
   `POST /api/v1/live/kill-switch`, WebSocket `/api/v1/ws`.
+- Charts: `GET /api/v1/charts`, `GET /api/v1/charts/{instrumentId}/candles`.
 - Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`.
 - Settings: `GET` and `PUT /api/settings`.
 - FYERS (in Settings): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
@@ -259,3 +262,30 @@ FYERS sends the browser back to `/api/v1/fyers/callback` on this app's address.
 
 `make gen-types` runs `cd $BACKEND_REPO/backend && uv run python -m app.scripts.export_openapi openapi.json` and
 generates the types from the result.
+
+---
+
+## 7. Charts
+
+### 7.1 `GET /api/v1/charts`
+
+Every instrument with candles: `[{"instrumentId", "name", "description", "exchange", "priceDecimals", "lastDay",
+"last", "prevClose"}]`. `lastDay` (date in India), `last` and `prevClose` (the close of the day before) can be `null`.
+They fill the "+" menu; an instrument in no `live:summary` frame gets a tab with its chart and no trades.
+
+### 7.2 `GET /api/v1/charts/{instrumentId}/candles?timeframe=5m&before=<epoch s>&limit=500`
+
+`timeframe`: `1m 2m 3m 5m 10m 15m 1h 2h 4h 1d 1w 1mo`. Without `before` the newest candles, else those that start
+before it. `limit` is 1 to 2000. An unknown instrument answers 404 `INSTRUMENT_NOT_FOUND`.
+
+`{"instrumentId", "timeframe", "candles": [[t, open, high, low, close, volume], ...], "more", "sessionOpen", "current"}`
+
+- `candles`: oldest first. `t` is the start in epoch seconds; for `1d`, `1w` and `1mo` midnight UTC of the first
+  trading date. The last one can still be running.
+- `more`: there are older ones. The page asks for them when the user scrolls near the first.
+- `sessionOpen`: the minute of the day in India from which intraday candles are counted. The page puts each tick into
+  its candle with it, by the same rule as the backend (`apps/web/src/features/live/candles.ts`).
+- `current`: `false` when FYERS could not be asked (no login today): the candles end at the last download, and the
+  page says so.
+
+While ticks come, the page asks for the newest candles again once a minute.

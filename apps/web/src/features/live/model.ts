@@ -170,16 +170,15 @@ export function tickTime(at: number, tz: string, now = new Date()): string {
   return day === f.day.format(now) ? time : `${day}, ${time}`
 }
 
-/** The snapshot with the price of the newest tick, so the price and every P&L move with each tick and do
+/** The snapshot with the prices of the newest ticks, so the price and every P&L move with each tick and do
  * not wait for the next snapshot. An older tick changes nothing. */
-export function atTick(
+export function atTicks(
   snap: LiveSnapshot,
-  instrumentId: string | undefined,
-  tick: Pick<LiveTick, 'at' | 'price'> | undefined,
+  ticks: Record<string, { last: Pick<LiveTick, 'at' | 'price'> }>,
 ): LiveSnapshot {
-  if (!tick) return snap
   const instruments = snap.instruments.map((i) => {
-    if (i.instrumentId !== instrumentId || i.last === tick.price) return i
+    const tick = ticks[i.instrumentId]?.last
+    if (!tick || i.last === tick.price) return i
     if (tick.at < Date.parse(i.lastPriceAt ?? snap.asOf)) return i
     return { ...i, last: tick.price, changeToday: i.changeToday + tick.price - i.last }
   })

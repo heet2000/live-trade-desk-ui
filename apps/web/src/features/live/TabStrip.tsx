@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 
 import type { LiveInstrument } from '@desk/live-stream'
 import { Ico } from '@desk/ui-kit'
-import { inr, tone, total, trades } from './model'
+import { inr, price, tone, total, trades } from './model'
 import { ALL, fit } from './tabs'
 
 const Curves = () => (
@@ -165,7 +165,7 @@ export function TabStrip(p: Props) {
             role="tab"
             data-k={k}
             aria-selected={on}
-            aria-label={`${inst.name}, ${trades(inst.trades.length)}, ${inr(v)}`}
+            aria-label={`${inst.name}, ${inst.trades.length ? `${trades(inst.trades.length)}, ${inr(v)}` : price(inst.last, inst.priceDecimals)}`}
             tabIndex={on ? 0 : -1}
             style={{
               width: on ? f.activeWidth : f.width,
@@ -192,8 +192,14 @@ export function TabStrip(p: Props) {
             }}
           >
             <span className="nm">{inst.name}</span>
-            <span className="cnt m">{inst.trades.length}</span>
-            <span className={`m tot ${p.stale ? 'mut' : tone(v)}`}>{inr(v)}</span>
+            {inst.trades.length > 0 ? (
+              <>
+                <span className="cnt m">{inst.trades.length}</span>
+                <span className={`m tot ${p.stale ? 'mut' : tone(v)}`}>{inr(v)}</span>
+              </>
+            ) : (
+              <span className="m tot mut">{price(inst.last, inst.priceDecimals)}</span>
+            )}
             <button
               type="button"
               className="x"
