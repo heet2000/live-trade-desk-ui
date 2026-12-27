@@ -7,7 +7,15 @@ import { Heatmap } from '@desk/charts'
 import { SeriesChart } from '@desk/charts'
 import { ErrorBanner, Kpi, Loading, PageHeader, Panel, Side } from '@desk/ui-kit'
 import { useLive } from '@desk/live-stream'
-import { keys, useBacktest, useBacktests, useBacktestTrades, type BacktestOut } from '../shared/queries'
+import {
+  keys,
+  useBacktest,
+  useBacktests,
+  useBacktestTrades,
+  useStrategies,
+  type BacktestOut,
+} from '../shared/queries'
+import { runSubtitle, strategyName } from './backtestRun'
 import { downloadFile } from '@desk/api-client'
 import {
   dateTime,
@@ -249,6 +257,8 @@ export function BacktestsPage() {
   const selected = search.get('run') ?? list.data?.find((b) => b.status === 'done')?.id ?? null
   const live = useLive((s) => (selected ? s.backtests[selected] : undefined))
   const bt = useBacktest(selected, live)
+  const strategies = useStrategies()
+  const runKey = bt.data?.strategy_key ?? list.data?.find((b) => b.id === selected)?.strategy_key
   const status = live?.status ?? bt.data?.status
   const running = status === 'queued' || status === 'running'
   const select = (id: string) => {
@@ -277,18 +287,14 @@ export function BacktestsPage() {
     <>
       <PageHeader
         title="Backtest"
-        subtitle={
-          period
-            ? `Gold A+B · XAU/USD · 5-minute · ${String(period.from)} → ${String(period.to)} · Dukascopy BID history, costs included`
-            : 'Gold A+B · XAU/USD · 5-minute · Dukascopy BID history 2014 → today'
-        }
+        subtitle={runSubtitle(runKey, strategies.data, period)}
         actions={
           <>
             {(list.data?.length ?? 0) > 0 && (
               <select
                 aria-label="Previous runs"
                 className="input"
-                style={{ width: 260 }}
+                style={{ width: 360, maxWidth: '100%' }}
                 value={selected ?? ''}
                 onChange={(e) => {
                   select(e.target.value)
@@ -296,7 +302,8 @@ export function BacktestsPage() {
               >
                 {list.data?.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {new Date(b.created_at).toISOString().slice(0, 16).replace('T', ' ')} · {b.status}
+                    {new Date(b.created_at).toISOString().slice(0, 16).replace('T', ' ')} ·{' '}
+                    {strategyName(b.strategy_key, strategies.data)} · {b.status}
                     {b.cached ? ' · cached' : ''}
                   </option>
                 ))}

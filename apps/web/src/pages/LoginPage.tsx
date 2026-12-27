@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { ErrorBanner } from '@desk/ui-kit'
 import { keys, type User } from '../shared/queries'
 import { api } from '@desk/api-client'
-import '../app/layout.css'
+import './login.css'
 
 const POINTS = [
   'Live signals, positions and PnL from one snapshot plus small deltas',
@@ -63,25 +63,13 @@ export function LoginPage() {
   }
 
   return (
-    <div className="app" style={{ alignItems: 'stretch' }}>
-      <section
-        aria-label="About the desk"
-        style={{
-          flex: '1 1 420px',
-          padding: 'clamp(24px, 6vw, 72px)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          gap: 24,
-          background: 'var(--bg-sidebar)',
-          borderRight: '1px solid var(--border)',
-        }}
-      >
-        <div className="brand" style={{ padding: 0 }}>
-          <div className="brand-mark" aria-hidden="true">
-            Au
+    <div className="login">
+      <section aria-label="About the desk" className="login-about">
+        <div className="login-brand">
+          <div className="login-mark" aria-hidden="true">
+            XD
           </div>
-          <span style={{ fontWeight: 600, fontSize: 16 }}>XAU/USD Desk</span>
+          <span>XAU/USD Desk</span>
         </div>
         <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.2vw, 38px)', lineHeight: 1.15, maxWidth: 520 }}>
           Run, test and monitor your gold strategies from one desk.
@@ -99,16 +87,7 @@ export function LoginPage() {
           Paper trading only · Dukascopy history replay
         </span>
       </section>
-      <section
-        aria-label="Sign in"
-        style={{
-          flex: '1 1 380px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 24,
-        }}
-      >
+      <section aria-label="Sign in" className="login-form">
         <form
           onSubmit={(e) => void submit(e)}
           className="panel stack"

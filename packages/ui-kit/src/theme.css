@@ -5,7 +5,6 @@
   color-scheme: dark;
   /* surfaces */
   --strip: light-dark(#d5dce8, #050911); /* left rail and tab strip */
-  --bg-sidebar: var(--strip);
   --bg: light-dark(#ffffff, #0a101c);
   --panel: light-dark(#f5f7fb, #0f1726);
   --panel-2: light-dark(#e9eef7, #16213a);
@@ -93,6 +92,10 @@ textarea {
   outline-offset: 2px;
 }
 
+/* ids, symbols and file names */
+.mono {
+  font-family: var(--mono);
+}
 .num {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
