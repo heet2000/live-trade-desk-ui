@@ -1,6 +1,7 @@
 import type { LiveInstrument, LiveSnapshot } from '@desk/live-stream'
 import { Ico } from '@desk/ui-kit'
 import { closedRows, ifStopsHit, inr, pnl, price, tone, total, trades } from './model'
+import { PriceFact } from './LivePrice'
 import { ClosedToday, Empty, Fact, Head } from './parts'
 
 /** The pinned "All live" tab: every instrument with open trades, its total and one small bar per trade. */
@@ -11,6 +12,7 @@ export function AllView({
   stale,
   tz,
   banner,
+  tape,
   onShow,
   onStrategies,
 }: {
@@ -21,6 +23,8 @@ export function AllView({
   stale: boolean
   tz: string
   banner: React.ReactNode
+  /** The live ticks. */
+  tape: React.ReactNode
   onShow: (id: string) => void
   onStrategies: () => void
 }) {
@@ -35,10 +39,14 @@ export function AllView({
   const risk = list.reduce((a, i) => a + ifStopsHit(i), 0)
   const inProfit = list.reduce((a, i) => a + i.trades.filter((t) => pnl(i, t) > 0).length, 0)
 
+  // the price on top while there is one instrument; with more, each has its row
+  const only = snap.instruments.length === 1 ? snap.instruments[0] : undefined
+
   if (!n) {
     return (
       <>
         <Head label="Open P&L, no trades" value={0} stale={stale}>
+          {only && <PriceFact inst={only} />}
           <Fact label="Booked today" value={inr(booked)} cls={tone(booked)} />
         </Head>
         {banner}
@@ -53,6 +61,7 @@ export function AllView({
             See strategies
           </button>
         </Empty>
+        {tape}
       </>
     )
   }
@@ -64,6 +73,7 @@ export function AllView({
   return (
     <>
       <Head label={`Open P&L, ${trades(n)}`} value={open} stale={stale}>
+        {only && <PriceFact inst={only} />}
         <Fact label="In profit" value={`${String(inProfit)} of ${String(n)}`} />
         <Fact label="Booked today" value={inr(booked)} cls={tone(booked)} />
         <Fact label="If every stop hits" value={inr(risk)} cls={tone(risk)} />
@@ -137,6 +147,7 @@ export function AllView({
               </button>
             )
           })}
+          {tape}
           <ClosedToday rows={closed} tz={tz} />
         </div>
       </div>

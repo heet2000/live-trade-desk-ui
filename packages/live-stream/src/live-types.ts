@@ -11,3 +11,25 @@ export type LiveInstrument = S['LiveInstrument']
 export type LiveTrade = S['LiveTrade']
 export type LiveClosedTrade = S['LiveClosedTrade']
 export type LivePrices = S['LivePrices']
+
+/** One update from the exchange (channel live:ticks, docs/api/backend-contract.md section 4). WebSocket
+ * messages are not in the OpenAPI schema, so this shape is written here. */
+export interface LiveTick {
+  /** Only goes up. */
+  id: number
+  /** When it reached the desk, milliseconds since 1970 (UTC). */
+  at: number
+  price: number
+  /** Units traded since the update before; 0 when only the bid or the ask changed. */
+  qty: number
+  /** Units traded today. */
+  volume: number | null
+  bid: number | null
+  ask: number | null
+}
+
+export interface LiveTicksFrame {
+  instrumentId: string
+  /** Oldest first. */
+  ticks: LiveTick[]
+}

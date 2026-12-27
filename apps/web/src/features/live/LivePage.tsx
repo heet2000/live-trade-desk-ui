@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { useNavigate } from 'react-router'
 
 import { errorMessage } from '@desk/api-client'
-import { LIVE_CHANNEL, useDesk } from '@desk/live-stream'
+import { LIVE_CHANNEL, TICKS_CHANNEL, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 import { useUi } from '../../lib/ui'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
@@ -11,10 +11,12 @@ import { CloseAllDialog, CloseTradeDialog } from './Dialogs'
 import { diff, openCounts } from './events'
 import { checkEdit, editFor, type Edit } from './edit'
 import { InstrumentView } from './InstrumentView'
+import { LiveTape } from './LivePrice'
 import { closeInstrument, closeTrade, notBuilt, setLevels, useLiveSnapshot } from './live'
 import { Menu } from './Menu'
 import { menuAt, type MenuAt } from './menuPlace'
 import {
+  atTick,
   canStopToEntry,
   EXIT_WORD,
   inr,
@@ -57,7 +59,7 @@ export function LivePage() {
 }
 
 function LiveBody() {
-  useChannels([LIVE_CHANNEL])
+  useChannels([LIVE_CHANNEL, TICKS_CHANNEL])
   const query = useLiveSnapshot()
   const live = useDesk((s) => s.live)
   const liveAt = useDesk((s) => s.liveAt)
@@ -144,7 +146,10 @@ function Desk({
   const [freshRows, setFreshRows] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
 
-  const byId = useMemo(() => new Map(snap.instruments.map((i) => [i.instrumentId, i])), [snap])
+  // what is on screen: the snapshot at the price of the newest tick
+  const ticks = useDesk((s) => s.ticks)
+  const shown = useMemo(() => atTick(snap, ticks?.instrumentId, ticks?.last), [snap, ticks])
+  const byId = useMemo(() => new Map(shown.instruments.map((i) => [i.instrumentId, i])), [shown])
   const stale = pricesStopped(snap.feed, status, heardAt, now)
   const staleSince = snap.feed.lastTickAt ? stoppedAt(snap.feed.lastTickAt, tz, new Date(now)) : null
 
@@ -410,7 +415,9 @@ function Desk({
   ) : null
 
   const sel = inst && selected ? (inst.trades.find((t) => t.tradeKey === selected) ?? null) : null
-  const allTotal = snap.instruments.reduce((a, i) => a + total(i), 0)
+  const tapeOf = (i: LiveInstrument | undefined) =>
+    i ? <LiveTape inst={i} ticks={ticks} tz={tz} now={now} /> : null
+  const allTotal = shown.instruments.reduce((a, i) => a + total(i), 0)
   const hiddenWithTrades = hidden.filter((k) => (byId.get(k)?.trades.length ?? 0) > 0).length
   const dlgInst = dialog ? byId.get(dialog.instrumentId) : undefined
   const dlgTrade =
@@ -446,12 +453,13 @@ function Desk({
       />
       {active === ALL || !inst ? (
         <AllView
-          snap={snap}
+          snap={shown}
           order={tabs}
           hidden={new Set(hidden)}
           stale={stale}
           tz={tz}
           banner={banner}
+          tape={tapeOf(shown.instruments.length === 1 ? shown.instruments[0] : undefined)}
           onShow={select}
           onStrategies={() => void navigate('/strategies')}
         />
@@ -460,7 +468,6 @@ function Desk({
           inst={inst}
           stale={stale}
           tz={tz}
-          tick={liveAt}
           filter={filter}
           sort={sort}
           selected={selected}
@@ -469,6 +476,7 @@ function Desk({
           progress={progressView}
           fresh={freshRows}
           banner={banner}
+          tape={tapeOf(inst)}
           onFilter={setFilter}
           onSort={() => {
             setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length] ?? 'oldest')

@@ -1,4 +1,11 @@
-import type { DeskStatus, LiveClosedTrade, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
+import type {
+  DeskStatus,
+  LiveClosedTrade,
+  LiveInstrument,
+  LiveSnapshot,
+  LiveTick,
+  LiveTrade,
+} from '@desk/live-stream'
 
 /** +1 for a buy, -1 for a sell. */
 export const dir = (t: Pick<LiveTrade, 'side'>) => (t.side === 'buy' ? 1 : -1)
@@ -143,6 +150,40 @@ export function stoppedAt(iso: string, tz: string, now = new Date()): string {
   return w.startsWith('Today, ')
     ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hourCycle: 'h23' })
     : w
+}
+
+const tickClock = new Map<string, { day: Intl.DateTimeFormat; time: Intl.DateTimeFormat }>()
+
+/** When a tick came: "09:58:07.123" today, else with its day ("4 Jan, 09:58:07.123"). Ticks come many times
+ * a second, so the formats are made once per time zone: making one costs more than the rest of the row. */
+export function tickTime(at: number, tz: string, now = new Date()): string {
+  let f = tickClock.get(tz)
+  if (!f) {
+    f = {
+      day: new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short' }),
+      time: new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeStyle: 'medium', hourCycle: 'h23' }),
+    }
+    tickClock.set(tz, f)
+  }
+  const day = f.day.format(at)
+  const time = `${f.time.format(at)}.${String(at % 1000).padStart(3, '0')}`
+  return day === f.day.format(now) ? time : `${day}, ${time}`
+}
+
+/** The snapshot with the price of the newest tick, so the price and every P&L move with each tick and do
+ * not wait for the next snapshot. An older tick changes nothing. */
+export function atTick(
+  snap: LiveSnapshot,
+  instrumentId: string | undefined,
+  tick: Pick<LiveTick, 'at' | 'price'> | undefined,
+): LiveSnapshot {
+  if (!tick) return snap
+  const instruments = snap.instruments.map((i) => {
+    if (i.instrumentId !== instrumentId || i.last === tick.price) return i
+    if (tick.at < Date.parse(i.lastPriceAt ?? snap.asOf)) return i
+    return { ...i, last: tick.price, changeToday: i.changeToday + tick.price - i.last }
+  })
+  return instruments.some((i, n) => i !== snap.instruments[n]) ? { ...snap, instruments } : snap
 }
 
 /** "11:48" in the chosen time zone. */

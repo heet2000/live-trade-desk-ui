@@ -197,12 +197,13 @@ history the answer is `{"points": []}`: the chart then shows only the level line
 
 ---
 
-## 4. Live Trades: WebSocket channel `live:summary`
+## 4. Live Trades: WebSocket channels `live:summary` and `live:ticks`
 
 On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`, `resync`, `ping`; frames
 `{ch, seq, type, at, data}`; msgpack by default, JSON with `?codec=json`).
 
-- Channel name: **`live:summary`** (no strategy id).
+### 4.1 `live:summary`
+
 - On subscribe: a `snapshot` frame with the whole `LiveSnapshot` (same as `GET /api/v1/live`).
 - Then frames carry the **whole `LiveSnapshot` every time** (`type` may be `snapshot` or `delta`; the frontend
   replaces its copy either way), at most **4 per second**, and only when something changed (price, trade, status).
@@ -211,6 +212,21 @@ On the desk's one socket, **`/api/v1/ws`** (messages: `subscribe`, `unsubscribe`
   market or a page without open trades may stay quiet. The frontend shows "Prices stopped" only when `feed.status`
   is `stale`, the socket is reconnecting or offline, or nothing at all, not even a heartbeat (`hb`, sent after 10
   quiet seconds), came for 25 s.
+
+### 4.2 `live:ticks`
+
+Every update FYERS sends for the contract, passed on the moment it comes. None is skipped or merged, unlike
+`live:summary`, which keeps only the newest price.
+
+- `data` of every frame: `{"instrumentId": "MCX-GOLDPETAL", "ticks": [tick, ...]}`, oldest first.
+- On subscribe (and `resync`): a `snapshot` with the last 200 trades, `[]` when there are none. Then `delta` frames
+  with the ticks since the frame before, usually one; a slow browser gets more in one frame.
+- `tick`: `{"id", "at", "price", "qty", "volume", "bid", "ask"}`. `id` only goes up; a tick can come twice (after a
+  reconnect), the frontend drops the second by `id`. `at` is when it reached the desk, in ms since 1970 UTC. `qty` is
+  the grams traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and
+  `ask` can be `null`.
+- The frontend shows the price and the P&L at the newest tick. Trades still open and close on `live:summary`.
+- A backend without this channel answers `BAD_CHANNEL`; the page then works with `live:summary` alone.
 
 ---
 

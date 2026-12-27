@@ -64,6 +64,11 @@ async function signedIn(
   const posts: { method: string; url: string; body: unknown; key: string | null }[] = []
   let socket: WebSocketRoute | null = null
   let seq = 0
+  let tickSeq = 0
+  const sendTicks = (type: 'snapshot' | 'delta', ticks: unknown[]) => {
+    const data = { instrumentId: 'MCX-GOLDPETAL', ticks }
+    socket?.send(JSON.stringify({ ch: 'live:ticks', seq: ++tickSeq, type, at: Date.now(), data }))
+  }
   await page.routeWebSocket(/\/api\/v1\/ws/, (ws) => {
     socket = ws
     ws.onMessage((m) => {
@@ -72,6 +77,7 @@ async function signedIn(
         ws.send(
           JSON.stringify({ ch: 'live:summary', seq: ++seq, type: 'snapshot', at: Date.now(), data: live }),
         )
+      if (msg.op === 'subscribe' && msg.channels?.includes('live:ticks')) sendTicks('snapshot', [])
     })
   })
   await page.route(/\/api\//, async (route) => {
@@ -100,7 +106,7 @@ async function signedIn(
   const push = (data: unknown) => {
     socket?.send(JSON.stringify({ ch: 'live:summary', seq: ++seq, type: 'delta', at: Date.now(), data }))
   }
-  return { posts, push }
+  return { posts, push, sendTicks }
 }
 
 test('live P&L follows the stream, and a trade closes after asking', async ({ page }) => {
@@ -136,6 +142,24 @@ test('live P&L follows the stream, and a trade closes after asking', async ({ pa
   push(snapshot([gold(9850, [], [exit])]))
   await expect(page.getByRole('region', { name: 'Closed today' })).toContainText('Closed by you')
   await expect(page.getByRole('navigation', { name: 'Pages' }).getByLabel('1 open trades')).toBeHidden()
+})
+
+test('every tick shows at once, also without an open trade', async ({ page }) => {
+  const { sendTicks } = await signedIn(page, snapshot([gold(9820, [])]))
+  const tape = page.getByRole('region', { name: 'Live ticks' })
+  await expect(tape).toContainText('No ticks yet')
+  await expect(page.getByText('9,820', { exact: true })).toBeVisible()
+
+  // 100 trades much faster than the page is drawn: none is left out
+  const start = Date.now()
+  for (let n = 0; n < 100; n++)
+    sendTicks('delta', [
+      { id: start + n, at: start + n, price: 9821 + (n % 3), qty: 1, volume: 5000 + n, bid: 9820, ask: 9824 },
+    ])
+  await expect(tape.getByRole('listitem')).toHaveCount(100)
+  await expect(tape.getByRole('listitem').first()).toContainText('9,821')
+  await expect(tape).toContainText('Traded today 5099 g')
+  await expect(page.locator('.lv-px')).toHaveText('9,821')
 })
 
 test('the kill switch needs STOP typed exactly', async ({ page }) => {
