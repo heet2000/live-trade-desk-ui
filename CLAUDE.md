@@ -7,6 +7,10 @@ After any code change, use the regression-tests skill before you commit. A commi
 
 ## Hard rules
 
+- **Work in the owner's local folder.** Make every change directly in the owner's local checkout of this repo (the
+  folder open in their editor), so they can watch the changes as they happen. Never work in a separate clone, a
+  Git worktree, a temporary or cloud copy, or by editing files through the GitHub API. If the local folder is not
+  available, stop and ask.
 - **Paper trading only.** The UI never offers real-money trading.
 - **The backend is the source of truth.** Never compute or invent trading numbers the API does not give; P&L at a
   price uses the API's `pointValue` and is labelled "about" where it is an estimate.
@@ -29,6 +33,9 @@ After any code change, use the regression-tests skill before you commit. A commi
 - Small commits with clear messages; run the tests before each commit.
 - **Every feature comes with its tests.** New or changed behaviour gets unit tests (and component, or
   Playwright tests where it applies) in the same change. A feature without tests is not done.
+- **A big feature change updates the README.** When a change adds, changes or removes a big feature, update this
+  repo's `README.md` in the same pull request, without being asked, so it matches the code. A change that touches
+  both repos updates both READMEs, each in its own repo's pull request.
 - **Remove what is no longer used.** When a change replaces or drops code, delete the dead code, files,
   fixtures, tests, config, types and docs that belonged only to it, in the same change. Check with
   `grep` that nothing still refers to it.
