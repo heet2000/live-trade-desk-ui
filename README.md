@@ -1,6 +1,7 @@
 # Live Trade Desk UI
 
-The frontend of the Gold Petal Plan B paper trading desk. Four pages: **Live paper trade**, **Strategies** (with the
+The frontend of the Gold Petal Plan B paper trading desk. Four pages: **Live paper trade** (with
+a live chart and drawing tools; the drawings are kept in the browser, per instrument), **Strategies** (with the
 rule book as a PDF), **P&L** (a calendar and the trade history)
 and **Settings**. **Paper trading only.**
 

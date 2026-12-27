@@ -244,7 +244,7 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
     await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
   }
   await expect(page.locator('.lv-fade')).toHaveCount(0) // the old picture is gone after the change
-  await chart.getByRole('button', { name: 'Line' }).click()
+  await chart.getByRole('button', { name: 'Line', exact: true }).click()
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open a tab' }).click()

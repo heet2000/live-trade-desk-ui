@@ -35,6 +35,10 @@ const MINUTES: Partial<Record<Timeframe, number>> = {
 /** Candles of a day or longer have a date, not a time: `t` is midnight UTC of the first trading day. */
 export const isDaily = (tf: Timeframe) => MINUTES[tf] === undefined
 
+/** Seconds from one candle to the next (a month: on average). */
+export const stepOf = (tf: Timeframe) =>
+  (MINUTES[tf] ?? { '1d': 1440, '1w': 10_080, '1mo': 43_830 }[tf as '1d' | '1w' | '1mo']) * 60
+
 export interface Bar {
   /** Start, epoch seconds. */
   t: number

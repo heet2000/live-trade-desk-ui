@@ -1,6 +1,8 @@
 /** Stands in for lightweight-charts in unit tests: jsdom has no canvas. It keeps what the page draws.
  * The real library runs in the browser tests (e2e). */
 
+import type { ISeriesPrimitive, SeriesAttachedParameter } from 'lightweight-charts'
+
 interface Point {
   time: number
   [k: string]: unknown
@@ -25,8 +27,21 @@ export class FakeSeries {
   applyOptions(o: Record<string, unknown>) {
     Object.assign(this.options, o)
   }
+  /** The price scale: one pixel is one, 200 at the top. */
+  range: Range | 'auto' = 'auto'
   priceScale() {
-    return { applyOptions: () => undefined }
+    return {
+      applyOptions: () => undefined,
+      setVisibleRange: (r: Range) => (this.range = r),
+      setAutoScale: () => (this.range = 'auto'),
+    }
+  }
+  priceToCoordinate = (p: number) => 200 - p
+  coordinateToPrice = (y: number) => 200 - y
+  primitive: ISeriesPrimitive | null = null
+  attachPrimitive(p: ISeriesPrimitive) {
+    this.primitive = p
+    p.attached?.({ requestUpdate: () => p.updateAllViews?.() } as SeriesAttachedParameter)
   }
 }
 
@@ -65,8 +80,12 @@ export class FakeChart {
       scrollToPosition: () => undefined,
       coordinateToTime: () => null,
       width: () => 800,
+      logicalToCoordinate: (i: number) => i * 10,
       options: () => ({ barSpacing: 8 }),
     }
+  }
+  panes() {
+    return [{ getHeight: () => 400 }]
   }
   takeScreenshot() {
     this.screenshots++

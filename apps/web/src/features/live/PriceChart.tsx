@@ -19,6 +19,8 @@ import { price, signed } from './model'
 import { fetchCandles } from './chartApi'
 import { CandleBook, isDaily, TIMEFRAMES, type Bar, type Timeframe } from './candles'
 import { useChartView, type ChartStyle } from './chartView'
+import { DrawControl } from './drawControl'
+import { DrawOver, DrawTools } from './DrawTools'
 
 /** Load older candles when fewer than this are left of the screen. */
 const NEAR_THE_START = 80
@@ -27,6 +29,8 @@ const RIGHT_GAP = 6
 /** While ticks come, the backend's own candles replace ours this often. */
 const REFRESH_MS = 60_000
 const FADE_MS = 280
+/** At most this many pages back to reach the start of an old drawing. */
+const PAGES_BACK = 10
 
 interface Parts {
   chart: IChartApi
@@ -53,7 +57,10 @@ function colours(el: HTMLElement) {
     cross: read('muted'),
     pos: read('pos'),
     neg: read('neg'),
-    line: read('info'),
+    info: read('info'),
+    act: read('act'),
+    ink: read('text'),
+    panel: read('panel'),
     volume: read('border-strong'),
   }
   probe.remove()
@@ -114,11 +121,12 @@ function fadeFrom(chart: IChartApi, box: HTMLElement) {
 
 /** Live candles or a line of one instrument, from the backend's history and every tick since. */
 export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: string }) {
-  const id = inst.instrumentId
+  const { instrumentId: id, name, priceDecimals: decimals } = inst
   const theme = useUi((s) => s.theme)
   const { timeframe, style, set } = useChartView()
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
+  const draw = useRef<DrawControl | null>(null)
   const [book] = useState(() => new CandleBook((tf, before) => fetchCandles(id, tf, before)))
   /** What is drawn now: the chosen time frame once its candles are here. */
   const shown = useRef<Timeframe | null>(null)
@@ -148,6 +156,32 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
   )
 
   const trades = useCallback(() => useDesk.getState().ticks[id]?.trades ?? [], [id])
+
+  /** One page of older candles in front, at the same place. */
+  const back = useCallback(
+    async (tf: Timeframe) => {
+      const n = await book.older(tf)
+      const scale = parts.current?.chart.timeScale()
+      const now = scale?.getVisibleLogicalRange()
+      if (!n || shown.current !== tf || !scale || !now) return 0
+      fill(tf)
+      scale.setVisibleLogicalRange({ from: now.from + n, to: now.to + n })
+      return n
+    },
+    [book, fill],
+  )
+
+  /** The candles back to the start of the drawings that reach into the chart. */
+  const reach = useCallback(
+    async (tf: Timeframe) => {
+      for (let i = 0; i < PAGES_BACK; i++) {
+        const first = book.get(tf)?.bars[0]?.t
+        if (first === undefined || shown.current !== tf || draw.current?.oldest(first) == null) return
+        if (!(await back(tf).catch(() => 0))) return
+      }
+    },
+    [book, back],
+  )
 
   // ------------------------------------------------------------ the chart itself, once
   useEffect(() => {
@@ -179,23 +213,30 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
     const onRange = (range: LogicalRange | null) => {
       const tf = shown.current
       if (!tf || !range || range.from > NEAR_THE_START) return
-      book.older(tf).then(
-        (n) => {
-          const now = chart.timeScale().getVisibleLogicalRange()
-          if (!n || shown.current !== tf || !now) return
-          fill(tf)
-          chart.timeScale().setVisibleLogicalRange({ from: now.from + n, to: now.to + n })
-        },
-        () => undefined, // the next move of the chart tries again
-      )
+      back(tf).catch(() => undefined) // the next move of the chart tries again
     }
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange)
+    const control = new DrawControl(
+      el,
+      chart,
+      p.candles,
+      id,
+
+      () => {
+        const tf = shown.current
+        const bars = tf && book.get(tf)?.bars
+        return tf && bars ? { tf, bars, line: useChartView.getState().style === 'line' } : null
+      },
+    )
+    draw.current = control
     return () => {
+      control.stop()
+      draw.current = null
       parts.current = null
       shown.current = null
       chart.remove()
     }
-  }, [book, fill])
+  }, [book, back, id])
 
   // ------------------------------------------------------------ colours, decimals
   useEffect(() => {
@@ -210,8 +251,8 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
     })
     const priceFormat = {
       type: 'price' as const,
-      precision: inst.priceDecimals,
-      minMove: 10 ** -inst.priceDecimals,
+      precision: decimals,
+      minMove: 10 ** -decimals,
     }
     p.candles.applyOptions({
       upColor: c.pos,
@@ -222,9 +263,15 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
       wickDownColor: c.neg,
       priceFormat,
     })
-    p.line.applyOptions({ color: c.line, priceFormat })
+    p.line.applyOptions({ color: c.info, priceFormat })
     p.volume.applyOptions({ color: c.volume })
-  }, [theme, inst.priceDecimals])
+    if (draw.current) {
+      draw.current.name = name
+      draw.current.decimals = decimals
+      draw.current.layer.colours = { ...c, text: c.ink }
+      draw.current.layer.refresh()
+    }
+  }, [theme, name, decimals])
 
   // ------------------------------------------------------------ candles or line
   const drawn = useRef<ChartStyle | null>(null)
@@ -249,6 +296,7 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
       const middle =
         shown.current && scale.scrollPosition() < -1 ? scale.coordinateToTime(scale.width() / 2) : null
       if (shown.current) fadeFrom(p.chart, el)
+      draw.current?.zoomOut()
       shown.current = timeframe
       const f = formats(timeframe, tz)
       p.chart.applyOptions({
@@ -265,6 +313,7 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
       setHover(null)
       setReady(timeframe)
       setFailed(null)
+      void reach(timeframe)
     }
     // not here yet: the old candles stay until the new ones are
     if (book.get(timeframe)) change()
@@ -277,7 +326,7 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
         if (!book.get(timeframe)) setFailed({ tf: timeframe, why: errorMessage(err) })
       },
     )
-  }, [timeframe, tz, book, fill, trades, attempt])
+  }, [timeframe, tz, book, fill, reach, trades, attempt])
 
   // the other time frames in the background, so that every switch is at once
   useEffect(() => {
@@ -339,7 +388,7 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
   }, [id, book, fill, trades])
 
   const bar = hover && hover.t !== last?.t ? hover : last // the running candle: always as it is now
-  const n = (x: number) => price(x, inst.priceDecimals)
+  const n = (x: number) => price(x, decimals)
   return (
     <section className="lv-chart" aria-label={`${inst.name} chart`}>
       <div className="tools">
@@ -373,35 +422,44 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
           ))}
         </div>
       </div>
-      <div className="plot" aria-busy={busy}>
-        <div ref={box} className="canvas" role="img" aria-label={`${inst.name}, ${timeframe} ${style}`} />
-        {bar && !error && (
-          <div className="ohlc m">
-            {style === 'candles' && (
-              <>
-                O <b>{n(bar.o)}</b> H <b>{n(bar.h)}</b> L <b>{n(bar.l)}</b>{' '}
-              </>
-            )}
-            C <b>{n(bar.c)}</b>{' '}
-            <span className={bar.c < bar.o ? 'neg' : 'pos'}>{signed(bar.c - bar.o, inst.priceDecimals)}</span>
-          </div>
-        )}
-        {busy && <i className="load" />}
-        {error && (
-          <div className="err" role="alert">
-            <p>Could not load the chart. {error}</p>
-            <button
-              type="button"
-              className="btn2"
-              onClick={() => {
-                setFailed(null)
-                setAttempt((a) => a + 1)
-              }}
-            >
-              Load again
-            </button>
-          </div>
-        )}
+      <div className="stage">
+        <DrawTools
+          inst={inst}
+          zoomOut={() => {
+            draw.current?.zoomOut()
+          }}
+        />
+        <div className="plot" aria-busy={busy}>
+          <div ref={box} className="canvas" role="img" aria-label={`${inst.name}, ${timeframe} ${style}`} />
+          {bar && !error && (
+            <div className="ohlc m">
+              {style === 'candles' && (
+                <>
+                  O <b>{n(bar.o)}</b> H <b>{n(bar.h)}</b> L <b>{n(bar.l)}</b>{' '}
+                </>
+              )}
+              C <b>{n(bar.c)}</b>{' '}
+              <span className={bar.c < bar.o ? 'neg' : 'pos'}>{signed(bar.c - bar.o, decimals)}</span>
+            </div>
+          )}
+          <DrawOver inst={inst} control={() => draw.current} />
+          {busy && <i className="load" />}
+          {error && (
+            <div className="err" role="alert">
+              <p>Could not load the chart. {error}</p>
+              <button
+                type="button"
+                className="btn2"
+                onClick={() => {
+                  setFailed(null)
+                  setAttempt((a) => a + 1)
+                }}
+              >
+                Load again
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       {until !== null && (
         <p className="note">
