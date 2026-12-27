@@ -13,9 +13,11 @@ export type JournalTrade = Schemas['JournalTrade']
 export type UserSettings = Schemas['UserSettings']
 export type UserSettingsIn = Schemas['UserSettingsIn']
 export type KillSwitchPreview = Schemas['KillSwitchPreview']
+export type StrategySummary = Schemas['StrategySummary']
 
 export const keys = {
   me: ['me'] as const,
+  strategies: ['strategies'] as const,
   backtests: ['backtests'] as const,
   backtest: (id: string) => ['backtest', id] as const,
   trades: (id: string, offset: number, limit: number) => ['backtest-trades', id, offset, limit] as const,
@@ -30,6 +32,15 @@ export function useMe() {
     queryKey: keys.me,
     queryFn: () => api<User>('/api/auth/me'),
     retry: false,
+    staleTime: 60_000,
+  })
+}
+
+/** The backend's strategies, by `key`: a backtest run names its strategy only by that key. */
+export function useStrategies() {
+  return useQuery({
+    queryKey: keys.strategies,
+    queryFn: () => api<StrategySummary[]>('/api/strategies'),
     staleTime: 60_000,
   })
 }
