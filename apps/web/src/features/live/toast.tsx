@@ -1,0 +1,53 @@
+import { useEffect } from 'react'
+
+import { Ico } from '@desk/ui-kit'
+import { useToast } from './toastStore'
+
+export function ToastView() {
+  const toast = useToast((s) => s.toast)
+  const dismiss = useToast((s) => s.dismiss)
+  useEffect(() => {
+    if (!toast?.ms) return
+    const id = setTimeout(dismiss, toast.ms)
+    return () => {
+      clearTimeout(id)
+    }
+  }, [toast, dismiss])
+  return (
+    <>
+      <div className="sr-only" role="status" aria-live="polite">
+        {toast?.text ?? ''}
+      </div>
+      {toast && (
+        <div className="lv-toast" key={toast.id}>
+          <span className={toast.tone}>
+            <Ico name={toast.icon} size={18} />
+          </span>
+          <span style={{ flex: 1 }}>{toast.text}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="btn2"
+              onClick={() => {
+                const run = toast.action?.run
+                dismiss()
+                run?.()
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+          <button
+            type="button"
+            className="lv-ib"
+            aria-label="Dismiss"
+            onClick={dismiss}
+            style={{ border: 0, background: 'none' }}
+          >
+            <Ico name="x" size={14} />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}

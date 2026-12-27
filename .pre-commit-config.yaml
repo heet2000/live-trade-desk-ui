@@ -1,0 +1,27 @@
+# Install once: make hooks (uvx pre-commit install). Hooks run the project's own pinned tools (pnpm).
+repos:
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint
+        entry: bash -c 'TURBO_TELEMETRY_DISABLED=1 npx -y pnpm@12.30.1 turbo run lint --output-logs=errors-only'
+        language: system
+        files: ^(apps|packages)/.*\.(ts|tsx|js)$
+        pass_filenames: false
+      - id: prettier
+        name: prettier
+        entry: bash -c 'npx -y pnpm@12.30.1 -s format'
+        language: system
+        files: ^(apps|packages)/
+        pass_filenames: false
+      - id: tsc
+        name: tsc --noEmit
+        entry: bash -c 'TURBO_TELEMETRY_DISABLED=1 npx -y pnpm@12.30.1 turbo run check-types --output-logs=errors-only'
+        language: system
+        files: ^(apps|packages)/.*\.(ts|tsx)$
+        pass_filenames: false
+      - id: vitest-related
+        name: vitest related
+        entry: bash -c 'cd apps/web && npx -y pnpm@12.30.1 exec vitest related --run --passWithNoTests "${@/#/../../}"' --
+        language: system
+        files: ^apps/web/src/.*\.(ts|tsx)$

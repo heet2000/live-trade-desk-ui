@@ -1,0 +1,561 @@
+/* App shell: the design's 76 px left rail and the page. Pages scroll inside .main; Live fills it. */
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  overflow: hidden;
+}
+.rail {
+  background: var(--strip);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.rail-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  flex: none;
+}
+.rail-nav {
+  width: 68px;
+  min-height: 58px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--muted);
+  position: relative;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.15s;
+}
+.rail-nav:hover {
+  background: var(--panel);
+  color: var(--text-2);
+}
+.rail-nav[aria-current='page'] {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.rail-nav[aria-current='page'] svg {
+  color: var(--act);
+}
+.rail-badge {
+  position: absolute;
+  left: 40px;
+  top: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 1px 5px;
+}
+.rail-theme {
+  margin-top: auto;
+}
+.rail-paper {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--info);
+  background: var(--info-bg);
+  border-radius: 10px;
+  padding: 2px 8px;
+  flex: none;
+}
+.rail-kill {
+  background: var(--neg-bg);
+  color: var(--neg);
+  border: 1px solid var(--neg-border);
+}
+.rail-kill:hover {
+  background: var(--neg-bg);
+  color: var(--neg);
+  border-color: var(--neg);
+}
+.main {
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Live Trades uses the whole page: no padding, no page scroll (its list scrolls) */
+.main:has(> .lv) {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+.main > .lv {
+  flex: 1;
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 60px;
+  }
+  .rail {
+    order: 2;
+    flex-direction: row;
+    justify-content: space-around;
+    border: 0;
+    border-top: 1px solid var(--border);
+    padding: 0 4px;
+    overflow: visible;
+  }
+  .rail-logo,
+  .rail-paper,
+  .rail-wide {
+    display: none;
+  }
+  .rail-nav {
+    min-height: 56px;
+    width: auto;
+    flex: 1;
+  }
+  .rail-theme {
+    margin-top: 0;
+  }
+  .rail-kill {
+    border: 0;
+    background: none;
+  }
+  .main {
+    padding: 12px;
+  }
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+}
+@media (max-width: 1100px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  gap: 16px;
+}
+@media (max-width: 1000px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+dialog.modal {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 24px;
+  width: min(520px, calc(100vw - 32px));
+}
+dialog.modal::backdrop {
+  background: rgba(5, 8, 15, 0.7);
+}
+
+.journal-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .journal-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Backtest lab */
+.lab-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.lab-fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+
+.lab-2col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+}
+
+.lab-kpis {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .lab-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.lab-months td {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+.lab-hist {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 160px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lab-hist span {
+  flex: 1;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+}
+
+/* Rule Review */
+.review-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* the PDF stays beside the rules while you scroll them */
+.review-split > :first-child {
+  position: sticky;
+  top: 16px;
+}
+
+@media (max-width: 1200px) {
+  .review-split {
+    grid-template-columns: 1fr;
+  }
+
+  .review-split > :first-child {
+    position: static;
+  }
+}
+
+.review-pdf {
+  width: 100%;
+  height: 78vh;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.review-text {
+  max-height: 78vh;
+  overflow: auto;
+}
+
+.review-text pre,
+.review-preview {
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.review-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--panel-2);
+}
+
+.review-rule.status-found {
+  border-left-color: var(--pos);
+}
+
+.review-rule.status-unclear {
+  border-left-color: var(--warn);
+}
+
+.review-quote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+  font-style: italic;
+}
+
+.chip.warn {
+  color: var(--warn);
+}
+
+/* Lifecycle and approval (Phase 9) */
+.lc-steps {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 8px 4px 0;
+  overflow-x: auto;
+}
+
+.lc-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* the line to the next step */
+.lc-step::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 12px);
+  right: calc(-50% + 12px);
+  height: 2px;
+  background: var(--border);
+}
+
+.lc-step:last-of-type::after {
+  display: none;
+}
+
+.lc-step.done::after {
+  background: var(--accent);
+}
+
+.lc-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--bg);
+}
+
+.lc-step.done .lc-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.lc-step.current .lc-dot {
+  border-color: var(--accent);
+  border-width: 3px;
+}
+
+.lc-step.current .lc-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.lc-step.locked .lc-dot {
+  border-color: var(--neg);
+}
+
+.lc-step.locked .lc-name {
+  color: var(--neg);
+}
+
+.lc-badge {
+  align-self: center;
+  margin-left: 8px;
+}
+
+.lc-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .lc-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gate {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.4fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.gate-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--warn);
+}
+
+.gate.pass .gate-dot {
+  background: var(--pos);
+  border-color: var(--pos);
+}
+
+.gate.fail .gate-dot {
+  background: var(--neg);
+  border-color: var(--neg);
+}
+
+.gate.wait .gate-actual {
+  color: var(--warn);
+}
+
+.gate.fail .gate-actual {
+  color: var(--neg);
+}
+
+.gate .gate-actual {
+  text-align: right;
+  font-weight: 600;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.gate > * {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.lc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  /* inputs line up even when a label wraps to two lines */
+  align-items: end;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+@media (max-width: 1100px) {
+  .filter-grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+}
+
+/* section labels inside panels line up with the fields (the sidebar keeps its own inset) */
+.main .nav-title {
+  padding: 0;
+}
+
+.lc-alloc {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.lc-alloc > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+}
+
+.lc-alloc dd {
+  margin: 0;
+  text-align: right;
+}
+
+.blockers {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+}
+
+li.warn,
+.drift-alert {
+  color: var(--warn);
+}
+
+.drift-alert {
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+/* Phase 10: shown on every screen while real-money trading is switched on */
+.live-band {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: -24px -24px 0;
+  padding: 8px 24px;
+  background: var(--neg);
+  color: var(--on-neg);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+/* Live Trades has no page padding to undo */
+.main:has(> .lv) > .live-band {
+  margin: 0;
+}
+
+/* a table whose long cells wrap instead of scrolling sideways */
+table.data.wrap-cells td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* a button label never breaks onto two lines */
+.main .btn,
+.main .btn2,
+.main .btn-danger {
+  white-space: nowrap;
+}
+
+/* The first page of a visit is still loading (React Router's HydrateFallback) */
+.app-loading {
+  padding: 24px;
+}

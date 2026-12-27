@@ -1,0 +1,24 @@
+{
+  "name": "@desk/live-stream",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@desk/api-client": "workspace:*",
+    "@msgpack/msgpack": "^3.1.3",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@desk/config": "workspace:*"
+  }
+}

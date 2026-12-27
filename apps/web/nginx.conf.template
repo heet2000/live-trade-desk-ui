@@ -1,0 +1,47 @@
+# Serves the built React app and proxies the API and WebSocket to the backend.
+# Template: the nginx image fills ${BACKEND_URL} at start (NGINX_ENVSUBST_FILTER keeps nginx's own $vars).
+# BACKEND_URL defaults to http://host.docker.internal:8000, the backend of the Live-Trading-Dashboard repo
+# on this Mac (docker-compose.yml).
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+
+  gzip on;
+  gzip_types application/json application/javascript text/css image/svg+xml;
+
+  location /api/ {
+    proxy_pass ${BACKEND_URL};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 300s;
+  }
+
+  # WebSockets: the XAU/USD replay stream (/api/ws/stream) and the desk channels (/api/v1/ws).
+  # Upgrade/Connection are hop-by-hop headers, so pass them explicitly.
+  location ~ ^/api/(v1/)?ws(/|$) {
+    proxy_pass ${BACKEND_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_read_timeout 3600s;
+  }
+
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+
+  location / {
+    # index.html names the hashed assets: re-check it every time so a rebuild shows at once
+    add_header Cache-Control "no-cache";
+    try_files $uri /index.html;
+  }
+}

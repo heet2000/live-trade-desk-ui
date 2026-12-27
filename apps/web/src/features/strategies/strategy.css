@@ -1,0 +1,122 @@
+/* Strategies: one banner per registered strategy, and the page with its rules PDF. */
+.st-list {
+  container: st-list / inline-size;
+}
+.st-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+@container st-list (max-width: 520px) {
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.st-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+.st-card:hover {
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+}
+.st-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.st-card[data-state='PAUSED'] {
+  border-left-color: var(--warn);
+}
+.st-card[data-state='PAPER_TRADING'] {
+  border-left-color: var(--pos);
+}
+.st-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.st-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.st-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.st-facts dt {
+  color: var(--muted);
+}
+.st-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.st-open {
+  margin-top: auto;
+  color: var(--act);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* the rules PDF fills the space under the header */
+.st-pdf {
+  width: 100%;
+  height: calc(100dvh - 180px);
+  min-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.st-back {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.st-back:hover {
+  color: var(--text);
+}
+.st-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Header of one strategy: long names and ids wrap at phone width instead of running off the screen */
+.st-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.st-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.st-title .h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.st-meta {
+  font-size: 13px;
+  /* .num keeps one number on one line; this line holds several values, so it may wrap */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
