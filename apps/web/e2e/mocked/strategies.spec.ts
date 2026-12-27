@@ -6,16 +6,11 @@ import { expect, test, type Page } from '@playwright/test'
 const detail = {
   strategyId: 'gold-petal-plan-b-with-a-long-identifier',
   name: 'Gold Petal Plan B with a long name for a narrow screen',
-  engine: 'gold-petal',
   state: 'PAPER_TRADING',
   version: 12,
   instruments: ['MCX:GOLDPETAL', 'MCX:GOLDGUINEA', 'MCX:GOLDM'],
   timeframe: '1m',
-  codeModule: 'app.gold_petal',
-  lastBacktest: null,
   updatedAt: '2026-12-26T09:15:00Z',
-  pausedFrom: null,
-  spec: null,
 }
 
 // the smallest valid PDF with one page

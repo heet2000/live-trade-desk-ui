@@ -15,7 +15,6 @@
   --text: light-dark(#111a2b, #e6ebf2);
   --text-2: light-dark(#36435a, #c9d3e1);
   --muted: light-dark(#4f5b71, #8b98ad);
-  --muted-2: light-dark(#5f6b80, #6f7c92);
   /* accent (amber): live price, focus, primary buttons */
   --accent: light-dark(#d79a1c, #e0b455);
   --accent-hover: light-dark(#c48a12, #eac46c);
@@ -28,22 +27,12 @@
   --neg-bg: light-dark(#fde5e7, #2a1217);
   --neg-border: light-dark(#e9a3a9, #7a2e35);
   --on-neg: light-dark(#ffffff, #0a101c);
-  --buy-bg: var(--info-bg);
-  --buy-fg: var(--info);
-  --sell-bg: var(--panel-2);
-  --sell-fg: var(--text-2);
-  --danger: var(--neg);
-  --danger-border: var(--neg-border);
   /* information and warnings */
   --info: light-dark(#1d5fd0, #6ea8fe);
   --info-bg: light-dark(#dfeaff, #13233f);
-  --blue: var(--info);
   --warn: light-dark(#8a5a00, #f5b74e);
   --warn-bg: light-dark(#fff1d3, #2a2210);
   --warn-border: light-dark(#e6c378, #5c4613);
-  --ok-bg: var(--pos-bg);
-  --ok-border: light-dark(#9fd9bd, #1e3a2f);
-  --chart-grid: var(--border-soft);
   /* layers */
   --scrim: light-dark(rgb(17 26 43 / 0.45), rgb(5 9 17 / 0.74));
   --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
@@ -164,11 +153,6 @@ textarea {
   gap: 12px;
   flex-wrap: wrap;
 }
-.grid-kpi {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
 .btn,
 .btn2,
 .btn-danger {
@@ -226,11 +210,6 @@ textarea {
   cursor: not-allowed;
   transform: none;
 }
-.btn.lg,
-.btn2.lg,
-.btn-danger.lg {
-  min-height: 40px;
-}
 @media (pointer: coarse) {
   .btn,
   .btn2,
@@ -250,27 +229,6 @@ textarea {
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-}
-.buy,
-.sell {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.sell {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.buy {
-  background: var(--buy-bg);
-  color: var(--buy-fg);
-}
-.sell {
-  background: var(--sell-bg);
-  color: var(--sell-fg);
 }
 .table-wrap {
   overflow-x: auto;
@@ -296,16 +254,6 @@ table.data td {
   color: var(--text);
   border-bottom: 1px solid var(--border-soft);
   white-space: nowrap;
-}
-table.data tr.selectable {
-  cursor: pointer;
-}
-table.data tr.selectable:hover td,
-table.data tr[aria-selected='true'] td {
-  background: var(--panel);
-}
-table.data tr[aria-selected='true'] td {
-  background: var(--panel-2);
 }
 table.data td.right,
 table.data th.right {
@@ -337,27 +285,6 @@ table.data th.right {
 }
 .input[aria-invalid='true'] {
   border-color: var(--neg);
-}
-textarea.input {
-  padding: 10px 12px;
-  min-height: 96px;
-  resize: vertical;
-}
-.input-group {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.input-group .input {
-  border: 0;
-  background: transparent;
-}
-.input-group .unit {
-  padding: 0 12px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .seg {
   display: inline-flex;
@@ -430,14 +357,6 @@ textarea.input {
   color: var(--neg);
   font-size: 13px;
 }
-.warning {
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--warn-border);
-  background: var(--warn-bg);
-  color: var(--text);
-  font-size: 13px;
-}
 .notice {
   padding: 10px 14px;
   border-radius: 8px;
@@ -466,18 +385,4 @@ textarea.input {
   100% {
     background-position: -200% 0;
   }
-}
-
-/* one select look everywhere: own chevron, room for it, long text ends in "…" */
-select.input {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 36px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px;
 }

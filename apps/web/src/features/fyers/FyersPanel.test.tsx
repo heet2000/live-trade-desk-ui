@@ -3,30 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { mockApi, renderPage } from '../../test/utils'
 import { FyersPanel } from './FyersPanel'
-import { daysBefore, defaultRedirect, type FyersStatus } from './fyers'
-
-const instruments = [
-  {
-    instrumentId: 'MCX:GOLDM',
-    name: 'Gold Mini futures, continuous (front month)',
-    dataSymbol: 'GOLDM',
-    suggestedSymbol: '',
-    kind: 'future' as const,
-    candles: 0,
-    first: null,
-    last: null,
-  },
-  {
-    instrumentId: 'NSE:NIFTY',
-    name: 'NIFTY 50 futures, continuous',
-    dataSymbol: 'NIFTY',
-    suggestedSymbol: 'NSE:NIFTY50-INDEX',
-    kind: 'index' as const,
-    candles: 37_500,
-    first: '2026-09-01T03:45:00Z',
-    last: '2026-12-18T10:00:00Z',
-  },
-]
+import { defaultRedirect, type FyersStatus } from './fyers'
 
 const empty: FyersStatus = {
   appId: null,
@@ -35,8 +12,6 @@ const empty: FyersStatus = {
   loggedIn: false,
   tokenDay: null,
   readOnly: true,
-  instruments,
-  jobs: [],
   autoSync: false,
   includeNifty500: true,
   syncTimes: ['16:15', '23:45'],
@@ -44,9 +19,8 @@ const empty: FyersStatus = {
 }
 
 describe('helpers', () => {
-  it('suggests this desk as the redirect and dates for the form', () => {
+  it('suggests this desk as the redirect', () => {
     expect(defaultRedirect('http://localhost:8080')).toBe('http://localhost:8080/api/v1/fyers/callback')
-    expect(daysBefore(new Date('2026-12-21T12:00:00Z'), 90)).toBe('2026-09-22')
   })
 })
 
@@ -83,7 +57,7 @@ describe('FYERS panel', () => {
     )
   })
 
-  it('takes a pasted address, and imports candles once logged in', async () => {
+  it('takes a pasted address', async () => {
     const ready = {
       ...empty,
       appId: 'XC4AB12CD-100',
@@ -98,11 +72,9 @@ describe('FYERS panel', () => {
         now = loggedIn
         return loggedIn
       },
-      'POST /api/v1/fyers/imports': { jobId: 'j1', status: 'queued' },
     })
     renderPage(<FyersPanel />)
-    expect(await screen.findByRole('button', { name: 'Import candles' })).toBeDisabled()
-    expect(screen.getByRole('table', { name: 'Stored candles' })).toHaveTextContent('37,500')
+    expect(await screen.findByRole('button', { name: 'Sync now' })).toBeDisabled()
     fireEvent.click(screen.getByText('Your FYERS app uses another redirect page?'))
     fireEvent.change(screen.getByLabelText('Auth code or the address FYERS sent you to'), {
       target: { value: 'https://trade.fyers.in/x?s=ok&auth_code=eyJabc' },
@@ -112,35 +84,7 @@ describe('FYERS panel', () => {
     expect(calls.find((c) => c.url === '/api/v1/fyers/token')?.body).toEqual({
       code: 'https://trade.fyers.in/x?s=ok&auth_code=eyJabc',
     })
-    // GOLDM: all history with the front month found by the server
-    const importBtn = screen.getByRole('button', { name: 'Import candles' })
-    expect(importBtn).toBeEnabled()
-    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
-    fireEvent.click(importBtn)
-    await waitFor(() => {
-      expect(calls.find((c) => c.url === '/api/v1/fyers/imports')?.body).toEqual({
-        instrumentId: 'MCX:GOLDM',
-      })
-    })
-    // or a given contract between two dates
-    fireEvent.change(screen.getByLabelText('FYERS symbol'), { target: { value: 'mcx:goldm27febfut' } })
-    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'dates' } })
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } })
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-18' } })
-    await waitFor(() => {
-      expect(importBtn).toBeEnabled()
-    })
-    fireEvent.click(importBtn)
-    await waitFor(() => {
-      expect(calls.filter((c) => c.url === '/api/v1/fyers/imports')[1]?.body).toEqual({
-        instrumentId: 'MCX:GOLDM',
-        symbol: 'MCX:GOLDM27FEBFUT',
-        from: '2026-10-01',
-        to: '2026-12-18',
-      })
-    })
-    fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'NSE:NIFTY' } })
-    expect(screen.getByLabelText('FYERS symbol')).toHaveValue('NSE:NIFTY50-INDEX')
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled()
   })
 
   it('says how the FYERS login ended when it comes back', async () => {

@@ -84,14 +84,3 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 export async function apiBlob(path: string): Promise<Blob> {
   return (await request(path)).blob()
 }
-
-/** Download a server-side CSV export as a file. */
-export async function downloadFile(path: string, filename: string): Promise<void> {
-  const text = await api<string>(path)
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}

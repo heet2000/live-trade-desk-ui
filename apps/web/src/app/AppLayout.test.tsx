@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
 import { snapshot } from '../test/liveData'
-import { detailOf, ROWS } from '../test/strategyData'
+import { PLAN_B } from '../test/strategyData'
 import { mockApi } from '../test/utils'
+import { useUi } from '../lib/ui'
 import { createRoutes } from './router'
 
 /** A WebSocket that never connects: the rail and the pages must work without frames. */
@@ -49,8 +50,8 @@ describe('left rail', () => {
     mockApi({ 'GET /api/auth/me': me, 'GET /api/v1/live': snapshot() })
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
-    for (const name of ['Strategies', 'Backtests', 'Journal', 'Markets', 'Risk', 'Settings'])
-      expect(within(rail).getByRole('link', { name })).toBeInTheDocument()
+    const pages = within(rail).getAllByRole('link')
+    expect(pages.map((a) => a.getAttribute('href'))).toEqual(['/', '/strategies', '/settings'])
     expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -70,6 +71,48 @@ describe('left rail', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
+  it('saves the theme picked in the rail with the other settings', async () => {
+    const saved = {
+      display: { timezone: 'UTC', theme: 'system' },
+      alerts: { telegram: true, telegram_fills: true, telegram_stops: true, telegram_limits: false },
+    }
+    const calls = mockApi({
+      'GET /api/auth/me': me,
+      'GET /api/settings': saved,
+      'PUT /api/settings': { ...saved, display: { timezone: 'UTC', theme: 'light' } },
+    })
+    const user = userEvent.setup()
+    open('/')
+    await vi.waitFor(() => {
+      expect(useUi.getState().tz).toBe('UTC')
+    })
+    await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Light' }))
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      display: { timezone: 'UTC', theme: 'light' },
+      alerts: saved.alerts,
+    })
+  })
+
+  it('opens one WebSocket', async () => {
+    const opened: string[] = []
+    vi.stubGlobal(
+      'WebSocket',
+      class extends QuietSocket {
+        constructor(url: string) {
+          super()
+          opened.push(new URL(url).pathname)
+        }
+      },
+    )
+    mockApi({ 'GET /api/auth/me': me })
+    open('/')
+    await screen.findByRole('navigation', { name: 'Pages' })
+    await vi.waitFor(() => {
+      expect(opened).toEqual(['/api/v1/ws'])
+    })
+  })
+
   it('sends you to sign in when the session is gone', async () => {
     mockApi({})
     const router = open('/')
@@ -84,22 +127,20 @@ describe('old addresses', () => {
     ['/terminal', '/', 'Live paper trades'],
     ['/registry', '/strategies', 'Strategies'],
     ['/gold-petal', '/strategies', 'Strategies'],
-    ['/instruments', '/markets', 'Instruments'],
-    ['/s/xau-ema-trend-15m', '/strategies/xau-ema-trend-15m', 'XAU/USD EMA trend, 15 minutes (demo)'],
+    ['/s/gold-petal-plan-b', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B'],
     ['/strategies/gold-petal-plan-b/engine', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B'],
-    [
-      '/strategies/gold-dual-regime/backtests/1',
-      '/strategies/gold-dual-regime',
-      'Gold A+B (session breakout + trend)',
-    ],
+    ['/s/gold-dual-regime', '/strategies/gold-dual-regime', 'No such strategy'],
+    ['/backtests', '/', 'Live paper trades'],
+    ['/journal/gold', '/', 'Live paper trades'],
+    ['/markets', '/', 'Live paper trades'],
+    ['/instruments', '/', 'Live paper trades'],
+    ['/risk', '/', 'Live paper trades'],
     ['/no-such-page', '/', 'Live paper trades'],
   ])('%s goes to %s and shows its page', async (from, to, heading) => {
     mockApi({
       'GET /api/auth/me': me,
-      'GET /api/v1/strategies': ROWS,
-      ...Object.fromEntries(
-        ROWS.map((r) => [`GET /api/v1/strategies/${r.strategyId}`, detailOf(r.strategyId)]),
-      ),
+      'GET /api/v1/strategies': [PLAN_B],
+      'GET /api/v1/strategies/gold-petal-plan-b': PLAN_B,
     })
     const router = open(from)
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()

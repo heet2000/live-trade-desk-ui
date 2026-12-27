@@ -8,7 +8,6 @@ import { CloseTradeDialog } from './Dialogs'
 const xau = (open: number) => {
   const t = trade({
     tradeKey: 'xr-1',
-    engine: 'xau-replay',
     qty: open,
     qtyOpened: open,
     entry: 4200,

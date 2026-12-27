@@ -3,15 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from '@desk/api-client'
 
 export type FyersStatus = Schemas['FyersStatus']
-export type FyersJob = Schemas['FyersJob']
 export type FyersConfigIn = Schemas['FyersConfigIn']
 export type FyersDatasets = Schemas['FyersDatasets']
 export type FyersSyncRun = Schemas['FyersSyncRun']
 
 const KEY = ['fyers'] as const
-const active = (jobs: FyersJob[] | undefined) =>
-  (jobs ?? []).some((j) => j.status === 'queued' || j.status === 'running')
-
 const syncing = (run: FyersSyncRun | null | undefined) =>
   run?.status === 'queued' || run?.status === 'running'
 
@@ -19,7 +15,7 @@ export function useFyers() {
   return useQuery({
     queryKey: KEY,
     queryFn: () => api<FyersStatus>('/api/v1/fyers'),
-    refetchInterval: (q) => (active(q.state.data?.jobs) || syncing(q.state.data?.sync) ? 2000 : false),
+    refetchInterval: (q) => (syncing(q.state.data?.sync) ? 2000 : false),
   })
 }
 
@@ -65,24 +61,9 @@ export function useFyersLogout() {
   })
 }
 
-export function useFyersImport() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { instrumentId: string; symbol?: string; from?: string; to?: string }) =>
-      api<FyersJob>('/api/v1/fyers/imports', { method: 'POST', json: body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
-  })
-}
-
 /** The redirect address to register in the FYERS app: this desk's callback. */
 export function defaultRedirect(origin: string): string {
   return `${origin}/api/v1/fyers/callback`
-}
-
-/** yyyy-mm-dd of a date `days` before `today` (India time is close enough for a form default). */
-export function daysBefore(today: Date, days: number): string {
-  const d = new Date(today.getTime() - days * 86_400_000)
-  return d.toISOString().slice(0, 10)
 }
 
 /** What is in the data folder; refreshed while a sync runs. */

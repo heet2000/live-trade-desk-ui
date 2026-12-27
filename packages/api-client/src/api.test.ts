@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { api, ApiError, apiBlob, downloadFile, errorMessage } from './api'
+import { api, ApiError, apiBlob, errorMessage } from './api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -108,22 +108,5 @@ describe('answers', () => {
     answer(401, { detail: 'Wrong password' })
     await expect(api('/api/auth/login')).rejects.toBeInstanceOf(ApiError)
     expect(seen).toHaveBeenCalledTimes(1)
-  })
-
-  it('downloads a CSV export as a file', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response('a,b\n1,2', { status: 200 }))),
-    )
-    const link = { href: '', download: '', click: vi.fn() }
-    vi.stubGlobal('document', { createElement: vi.fn(() => link) })
-    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv')
-    const revoked = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
-    await downloadFile('/api/journal/trades.csv', 'trades.csv')
-    expect(link).toMatchObject({ href: 'blob:csv', download: 'trades.csv' })
-    expect(link.click).toHaveBeenCalled()
-    expect(revoked).toHaveBeenCalledWith('blob:csv')
-    created.mockRestore()
-    revoked.mockRestore()
   })
 })

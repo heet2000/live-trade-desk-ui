@@ -4,12 +4,12 @@ import { Link, useParams } from 'react-router'
 
 import { ApiError, apiBlob, errorMessage } from '@desk/api-client'
 import { ErrorBanner, Ico, Loading } from '@desk/ui-kit'
-import { ENGINE_LABEL, registryKeys, useRegistryDetail, type RegistryDetail } from '../../shared/registry'
+import { registryKeys, useRegistryDetail, type Strategy } from '../../shared/registry'
 import { noPdfApi, rulesPdfPath } from './rulesPdf'
 import { StateChip } from './StateChip'
 import './strategy.css'
 
-/** One strategy: its rules, as the PDF the backend makes from the registered rules. View only. */
+/** One strategy: its rules, as the owner's rule book (PDF) from the backend. View only. */
 export function StrategyRulesPage() {
   const { strategyId = '' } = useParams()
   const detail = useRegistryDetail(strategyId)
@@ -39,9 +39,7 @@ export function StrategyRulesPage() {
           <StateChip state={d.state} />
         </div>
         <span className="st-meta muted num">
-          {d.strategyId}
-          {d.version === null ? '' : ` · v${String(d.version)}`} · {ENGINE_LABEL[d.engine]} ·{' '}
-          {d.instruments.join(', ')} · {d.timeframe}
+          {d.strategyId} · v{d.version} · {d.instruments.join(', ')} · {d.timeframe}
         </span>
       </header>
       <RulesPdf detail={d} />
@@ -57,7 +55,7 @@ function Back() {
   )
 }
 
-function RulesPdf({ detail: d }: { detail: RegistryDetail }) {
+function RulesPdf({ detail: d }: { detail: Strategy }) {
   const pdf = useQuery({
     queryKey: registryKeys.rulesPdf(d.strategyId, d.version),
     queryFn: () => apiBlob(rulesPdfPath(d.strategyId)),
@@ -89,7 +87,7 @@ function RulesPdf({ detail: d }: { detail: RegistryDetail }) {
       key={String(d.version)}
       blob={pdf.data}
       name={d.name}
-      file={`${d.strategyId}${d.version === null ? '' : `-v${String(d.version)}`}-rules.pdf`}
+      file={`${d.strategyId}-v${String(d.version)}-rules.pdf`}
     />
   )
 }

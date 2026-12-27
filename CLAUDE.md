@@ -1,13 +1,13 @@
 # Live Trade Desk UI — rules for Claude Code
 
-The frontend of the XAU/USD paper trading desk. The backend (FastAPI, WebSocket, database, engines, Docker
-stack) lives in the **Live-Trading-Dashboard** repository; this repo only talks to it over `/api`.
+The frontend of the Gold Petal Plan B paper trading desk: Live paper trade, Strategies, Settings. The backend
+(FastAPI, WebSocket, database, trading engine, Docker stack) lives in the **Live-Trading-Dashboard** repository; this repo only talks to it over `/api`.
 
 After any code change, use the regression-tests skill before you commit. A commit with failing or skipped tests is not allowed.
 
 ## Hard rules
 
-- **Paper trading only.** The UI never offers real-money trading. Live trading stays a plug-in point that is OFF.
+- **Paper trading only.** The UI never offers real-money trading.
 - **The backend is the source of truth.** Never compute or invent trading numbers the API does not give; P&L at a
   price uses the API's `pointValue` and is labelled "about" where it is an estimate.
 - **Times:** the API sends UTC; the UI shows New York time by default and can switch to UTC or IST.
@@ -17,7 +17,7 @@ After any code change, use the regression-tests skill before you commit. A commi
   only (never a raw colour in a component), light and dark from the same token, the left rail, container queries
   for phone width, visible focus, `prefers-reduced-motion` respected, a sign or word next to every colour.
 - **API contract first.** A screen that needs an endpoint the backend does not have yet uses the contract in
-  `docs/api/backend-contract.md` (PDF next to it) and shows a clear "not available yet" state on 404/501.
+  `docs/api/backend-contract.md` and shows a clear "not available yet" state on 404/501.
 - **Every new piece of work goes on its own branch.** Create a custom branch from `main` first, then do all
   the work and commits there; never work on `main`.
 - **Ask before every pull request.** When work is done, ask the owner whether to open a PR for it; never
@@ -35,8 +35,8 @@ After any code change, use the regression-tests skill before you commit. A commi
 ## Where things are
 
 - pnpm + Turborepo workspace. App `apps/web` (React, TypeScript, Vite, TanStack Query, React Router); packages
-  `packages/ui-kit` (tokens, components), `charts` (Lightweight Charts), `api-client` (OpenAPI types),
-  `live-stream` (WebSockets), `config`. A feature folder never imports another feature.
+  `packages/ui-kit` (tokens, components), `api-client` (OpenAPI types),
+  `live-stream` (WebSocket), `config`. A feature folder never imports another feature.
 - Screens: `apps/web/src/features/*` and `apps/web/src/pages/*`; routes in `apps/web/src/app/router.tsx`.
 - Runs on http://localhost:3000 (`make dev` or `make up`); the backend on http://localhost:8000.
 - Commands: `make help`. Types from the backend: `make gen-types` (needs `BACKEND_REPO` in `.env`).

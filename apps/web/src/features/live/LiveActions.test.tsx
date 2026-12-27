@@ -278,8 +278,9 @@ describe('Live page: closing', () => {
       ]),
     )
     await toastText('Closed 2 Gold Petal trades. Booked +₹110.')
-    await user.click(screen.getByRole('button', { name: 'See in Journal' }))
-    expect(await screen.findByText('other page')).toBeInTheDocument()
+    // the trades stay on this page, under Closed today
+    expect(screen.getByText('No open trades in Gold Petal')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Journal/ })).toBeNull()
   })
 
   it('a refused close-all shows the reason and sends nothing more', async () => {

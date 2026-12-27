@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { mockApi, renderPage, reply } from '../../test/utils'
 import { StrategyRulesPage } from './StrategyRulesPage'
-import { detailOf } from '../../test/strategyData'
+import { PLAN_B } from '../../test/strategyData'
 
 const ID = 'gold-petal-plan-b'
 const PDF = `/api/v1/strategies/${ID}/rules.pdf`
@@ -44,13 +44,11 @@ afterEach(() => {
 
 describe('a strategy', () => {
   it('shows its rules PDF from the backend, with open and save links', async () => {
-    const calls = withPdf({ [`GET /api/v1/strategies/${ID}`]: detailOf(ID) }, pdfBytes)
+    const calls = withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, pdfBytes)
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'Gold Petal Plan B' })).toBeInTheDocument()
     expect(screen.getByText('Paper trading')).toBeInTheDocument()
-    expect(
-      screen.getByText(/gold-petal-plan-b · v1 · Gold Petal engine · MCX:GOLDPETAL · 1m/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/gold-petal-plan-b · v1 · MCX:GOLDPETAL · 1m/)).toBeInTheDocument()
 
     const frame = await screen.findByTitle('Rules of Gold Petal Plan B (PDF)')
     expect(frame).toHaveAttribute('src', 'blob:rules')
@@ -67,7 +65,7 @@ describe('a strategy', () => {
   })
 
   it('frees the PDF when the page closes', async () => {
-    withPdf({ [`GET /api/v1/strategies/${ID}`]: detailOf(ID) }, pdfBytes)
+    withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, pdfBytes)
     const { unmount } = renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${ID}`)
     await screen.findByTitle('Rules of Gold Petal Plan B (PDF)')
     unmount()
@@ -78,7 +76,7 @@ describe('a strategy', () => {
 
   it('says the PDF is not available yet when this backend has no rules PDF API', async () => {
     withPdf(
-      { [`GET /api/v1/strategies/${ID}`]: detailOf(ID) },
+      { [`GET /api/v1/strategies/${ID}`]: PLAN_B },
       () => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
     )
     open()
@@ -90,11 +88,11 @@ describe('a strategy', () => {
 
   it("shows the backend's own message when it cannot make the PDF, and can try again", async () => {
     let answer = 0
-    withPdf({ [`GET /api/v1/strategies/${ID}`]: detailOf(ID) }, () =>
+    withPdf({ [`GET /api/v1/strategies/${ID}`]: PLAN_B }, () =>
       ++answer === 1
         ? new Response(
             JSON.stringify({
-              detail: { code: 'NO_RULES', message: 'This strategy has no registered rules.' },
+              detail: { code: 'RULES_MISSING', message: 'The file of the rules is missing.' },
             }),
             { status: 409 },
           )
@@ -103,7 +101,7 @@ describe('a strategy', () => {
     const user = userEvent.setup()
     open()
     const note = await screen.findByRole('status')
-    expect(note).toHaveTextContent('Could not load the rules PDF. This strategy has no registered rules.')
+    expect(note).toHaveTextContent('Could not load the rules PDF. The file of the rules is missing.')
     await user.click(within(note).getByRole('button', { name: 'Try again' }))
     expect(await screen.findByTitle('Rules of Gold Petal Plan B (PDF)')).toBeInTheDocument()
   })
