@@ -1,6 +1,7 @@
 import {
   CandlestickSeries,
   createChart,
+  CrosshairMode,
   HistogramSeries,
   LineSeries,
   TickMarkType,
@@ -79,13 +80,13 @@ function formats(tf: Timeframe, tz: string) {
   return {
     full,
     mark: (t: number, type: TickMarkType) =>
-      type === TickMarkType.Year
-        ? year(t)
-        : type === TickMarkType.Month
-          ? month(t)
-          : type === TickMarkType.DayOfMonth
-            ? day(t)
-            : time(t),
+      type === TickMarkType.Time || type === TickMarkType.TimeWithSeconds
+        ? time(t)
+        : !isDaily(tf) || type === TickMarkType.DayOfMonth
+          ? day(t) // the library's months begin in UTC: in New York it can still be the 30th
+          : type === TickMarkType.Month
+            ? month(t)
+            : year(t),
   }
 }
 
@@ -204,7 +205,8 @@ export default function PriceChart({ inst, tz }: { inst: LiveInstrument; tz: str
     p.chart.applyOptions({
       layout: { background: { color: c.bg }, textColor: c.text, fontFamily: 'Inter, system-ui, sans-serif' },
       grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
-      crosshair: { vertLine: { color: c.cross }, horzLine: { color: c.cross } },
+      // the price line follows the mouse; the library's own default pulls it to the candle's close
+      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: c.cross }, horzLine: { color: c.cross } },
     })
     const priceFormat = {
       type: 'price' as const,

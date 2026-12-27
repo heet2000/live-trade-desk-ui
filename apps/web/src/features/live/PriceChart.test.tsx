@@ -204,6 +204,37 @@ describe('the live chart', () => {
     expect(legend()).toHaveTextContent('C 95 −5')
   })
 
+  it('the cross follows the mouse, not the close of the candle', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(FakeChart.last?.options.crosshair).toMatchObject({ mode: 0 })
+  })
+
+  it('names the days in the chosen time zone, also where a month begins in UTC', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    const label = (at: string, type: number) => {
+      const o = FakeChart.last?.options.timeScale as {
+        tickMarkFormatter: (t: number, type: number) => string
+      }
+      return o.tickMarkFormatter(Date.parse(at) / 1000, type)
+    }
+    await waitFor(() => {
+      expect(label('2026-12-01T03:30:00Z', 1)).toBe('30 Nov') // 22:30 in New York
+    })
+    expect(label('2026-12-02T03:30:00Z', 2)).toBe('1 Dec')
+    expect(label('2026-12-02T03:30:00Z', 3)).toBe('22:30')
+    await userEvent.click(screen.getByRole('button', { name: '1d' }))
+    await ready('Gold Petal, 1d candles')
+    await waitFor(() => {
+      expect(label('2026-12-01T00:00:00Z', 1)).toBe('Dec')
+    })
+    expect(label('2027-01-01T00:00:00Z', 0)).toBe('2027')
+    expect(label('2026-12-02T00:00:00Z', 2)).toBe('2 Dec')
+  })
+
   it('market closed and not logged in: past candles, and until when they are', async () => {
     mockApi(
       routes({

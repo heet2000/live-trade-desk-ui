@@ -83,4 +83,5 @@ export const createChart = () => new FakeChart()
 export const CandlestickSeries = 'candles'
 export const LineSeries = 'line'
 export const HistogramSeries = 'volume'
+export const CrosshairMode = { Normal: 0, Magnet: 1 }
 export const TickMarkType = { Year: 0, Month: 1, DayOfMonth: 2, Time: 3, TimeWithSeconds: 4 }
