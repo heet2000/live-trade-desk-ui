@@ -6,6 +6,10 @@ export default defineConfig({
     setupFiles: [],
     include: ['src/**/*.test.{ts,tsx}'],
     passWithNoTests: true,
-    coverage: { provider: 'v8', reporter: ['text-summary', 'lcov'], exclude: ['src/**/*.test.{ts,tsx}'] },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', ['lcov', { projectRoot: '../..' }]],
+      exclude: ['src/**/*.test.{ts,tsx}'],
+    },
   },
 })

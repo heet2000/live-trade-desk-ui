@@ -13,7 +13,6 @@ export type JournalTrade = Schemas['JournalTrade']
 export type UserSettings = Schemas['UserSettings']
 export type UserSettingsIn = Schemas['UserSettingsIn']
 export type KillSwitchPreview = Schemas['KillSwitchPreview']
-export type CandlesOut = Schemas['CandlesOut']
 
 export const keys = {
   me: ['me'] as const,
@@ -24,7 +23,6 @@ export const keys = {
   journal: (q: string) => ['journal', q] as const,
   settings: ['settings'] as const,
   killSwitch: ['kill-switch'] as const,
-  candles: (tf: string, end: number | null) => ['candles', tf, end] as const,
 }
 
 export function useMe() {

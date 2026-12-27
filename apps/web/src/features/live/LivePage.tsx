@@ -34,8 +34,6 @@ import { ALL, hide, move, reconcile, show, useTabs } from './tabs'
 import { useToast } from './toastStore'
 import './live.css'
 
-/** No price for this long and the page says prices stopped (design: "After 5 s without a price"). */
-
 type MenuState =
   | { type: 'tab'; id: string; at: MenuAt }
   | { type: 'row'; trade: LiveTrade; at: MenuAt }

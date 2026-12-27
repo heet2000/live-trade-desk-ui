@@ -32,6 +32,8 @@ jobs:
       - name: Generated StrategySpec Zod schema is up to date
         run: pnpm --filter @desk/strategy-spec gen:check
       - run: pnpm turbo run test:coverage
+      - name: Coverage reports name files from the repository root (or diff-cover measures nothing)
+        run: node scripts/check-coverage-paths.mjs
       - name: Coverage on changed lines (at least 80 %)
         if: github.event_name == 'pull_request'
         run: pipx run diff-cover apps/web/coverage/lcov.info packages/*/coverage/lcov.info --compare-branch=origin/${{ github.base_ref }} --fail-under=80

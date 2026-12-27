@@ -11,7 +11,7 @@ export VITE_BACKEND_URL WEB_PORT
 export TURBO_TELEMETRY_DISABLED := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env install dev build preview up down restart logs ps test test-coverage e2e e2e-mocked e2e-install \
+.PHONY: help env install dev build preview up down restart logs ps test test-coverage coverage-changed e2e e2e-mocked e2e-install \
         lint typecheck fmt check gen-types hooks clean
 
 help: ## Show this help
@@ -52,6 +52,10 @@ test: ## Unit and component tests (every workspace package)
 
 test-coverage: ## Tests with coverage (apps/web/coverage, packages/*/coverage)
 	$(PNPM) turbo run test:coverage
+
+coverage-changed: test-coverage ## CI's check: at least 80 % of the lines changed since origin/main are tested (commit first)
+	node scripts/check-coverage-paths.mjs
+	uvx diff-cover apps/web/coverage/lcov.info packages/*/coverage/lcov.info --compare-branch=origin/main --fail-under=80
 
 e2e: ## Playwright tests against http://localhost:3000 with the real backend (first time: make e2e-install)
 	E2E_BASE_URL=$${E2E_BASE_URL:-http://localhost:3000} $(PNPM) --filter web e2e

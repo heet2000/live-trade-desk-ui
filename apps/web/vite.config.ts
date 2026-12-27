@@ -29,10 +29,10 @@ export default defineConfig({
     css: false,
     coverage: {
       provider: 'v8',
-      reporter: ['text-summary', 'lcov'],
+      reporter: ['text-summary', ['lcov', { projectRoot: '../..' }]],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
       // Floors at today's level: coverage may go up, never down. Changed lines need 80 % (CI, diff-cover).
-      thresholds: { lines: 75, statements: 75, functions: 65, branches: 60 },
+      thresholds: { lines: 88, statements: 87, functions: 84, branches: 78 },
     },
   },
 })
