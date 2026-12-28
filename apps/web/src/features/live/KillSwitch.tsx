@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 
-import { errorMessage } from '@desk/api-client'
+import { errorMessage, isMissingApi } from '@desk/api-client'
 import { useDesk } from '@desk/live-stream'
 import { Icon } from '@desk/ui-kit'
 import { StopEverythingDialog } from './Dialogs'
-import { notBuilt, useStopEverything } from './liveQueries'
+import { useStopEverything } from './liveQueries'
 import { inr, total } from './tradeNumbers'
 import { useToast } from './toastStore'
 
@@ -39,7 +39,7 @@ export function KillSwitchButton({ className }: { className: string }) {
           busy={busy}
           error={
             stop.error
-              ? notBuilt(stop.error)
+              ? isMissingApi(stop.error)
                 ? 'The kill switch needs a newer backend. Update the backend and restart it.'
                 : errorMessage(stop.error)
               : null

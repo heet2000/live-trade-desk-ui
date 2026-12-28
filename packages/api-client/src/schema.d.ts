@@ -748,7 +748,7 @@ export interface components {
             key: string;
             /**
              * Kind
-             * @description day, levels, signal, skip, entry, exit, stop_moved, limit, alert, paused or paper_trading
+             * @description day, levels, signal, skip, entry, exit, stop_moved, limit, alert, paused, paper_trading
              */
             kind: string;
             /** Message */

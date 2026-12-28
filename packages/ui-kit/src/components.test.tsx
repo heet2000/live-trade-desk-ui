@@ -8,9 +8,11 @@ import {
   Chip,
   Dialog,
   DialogButtons,
+  Figures,
   IconButton,
   Menu,
   MenuItem,
+  MoreButton,
   ProgressBar,
   SelectField,
   TextField,
@@ -141,5 +143,25 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Move left' })).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     expect(close).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('long lists and numbers', () => {
+  it('loads more once per click, and goes when that was all', async () => {
+    const fetchNextPage = vi.fn()
+    const query = { hasNextPage: true, isFetchingNextPage: false, fetchNextPage }
+    const { rerender } = render(<MoreButton query={query} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+    rerender(<MoreButton query={{ ...query, isFetchingNextPage: true }} />)
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled()
+    rerender(<MoreButton query={{ ...query, hasNextPage: false }} />)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('puts each number under its name', () => {
+    render(<Figures items={[{ label: 'Total', value: '−₹40', tone: 'negative' }]} />)
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('−₹40')
+    expect(screen.getByText('−₹40')).toHaveClass('number', 'negative')
   })
 })

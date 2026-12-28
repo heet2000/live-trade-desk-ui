@@ -1,10 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 import { Button, Chip, ErrorBanner, Notice, Stack, TextField } from '@desk/ui-kit'
 import { keys, type User } from '../shared/queries'
-import { api } from '@desk/api-client'
+import { api, type Schemas } from '@desk/api-client'
 import './login.css'
 
 const POINTS = [
@@ -21,6 +21,15 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // an older backend has no such address (404): its demo is always on
+  const options = useQuery({
+    queryKey: ['sign-in options'],
+    queryFn: () => api<Schemas['SignInOptions']>('/api/auth/options'),
+    retry: false,
+    staleTime: Infinity,
+  })
+  const hasDemo = !options.isPending && options.data?.demo !== false
 
   const done = async (user: User) => {
     queryClient.setQueryData(keys.account, user)
@@ -58,8 +67,12 @@ export function LoginPage() {
       setNotice('Enter your email first.')
       return
     }
-    const response = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
-    setNotice(response.message)
+    try {
+      const answer = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
+      setNotice(answer.message)
+    } catch (error) {
+      setError(error)
+    }
   }
 
   return (
@@ -116,10 +129,14 @@ export function LoginPage() {
           <Button kind="primary" type="submit" disabled={busy}>
             Sign in
           </Button>
-          <span className="muted login-center">or</span>
-          <Button onClick={() => void demo()} disabled={busy}>
-            Open demo workspace
-          </Button>
+          {hasDemo && (
+            <>
+              <span className="muted login-center">or</span>
+              <Button onClick={() => void demo()} disabled={busy}>
+                Open demo workspace
+              </Button>
+            </>
+          )}
           <span className="muted login-center">You are signed out after 12 hours without activity.</span>
         </form>
       </section>

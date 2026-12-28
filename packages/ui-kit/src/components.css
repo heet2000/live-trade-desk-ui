@@ -387,6 +387,24 @@ input[type='radio'] {
   color: var(--text-2);
   font-size: var(--font-body);
 }
+.more-button {
+  align-self: center;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0;
+}
+.figures dt {
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.figures dd {
+  margin: 0;
+  font-size: var(--font-title);
+  font-weight: var(--weight-semibold);
+}
 .empty-state {
   flex: 1;
   display: flex;

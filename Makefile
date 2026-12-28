@@ -5,13 +5,13 @@ SHELL := /bin/bash
 PNPM := $(shell command -v pnpm >/dev/null 2>&1 && echo pnpm || echo npx -y pnpm@12.30.1)
 COMPOSE := docker compose --env-file .env
 -include .env
-BACKEND_REPO ?= ../live trading dashboard
+BACKEND_REPO ?= ../Live-trade-desk-BE
 # The Vite dev server reads these from the environment (vite.config.ts).
 export VITE_BACKEND_URL WEB_PORT
 export TURBO_TELEMETRY_DISABLED := 1
 
 .DEFAULT_GOAL := help
-.PHONY: help env install dev build preview up down restart logs ps test test-coverage coverage-changed e2e e2e-mocked e2e-install \
+.PHONY: help env install dev build preview up up-https down restart logs ps test test-coverage coverage-changed e2e e2e-mocked e2e-install \
         lint typecheck fmt check gen-types hooks clean
 
 help: ## Show this help
@@ -35,6 +35,9 @@ preview: build ## Serve the production build on http://localhost:3000 (no API pr
 up: env ## Build and start the frontend in Docker on http://localhost:3000
 	$(COMPOSE) up -d --build
 	@echo "Open http://localhost:3000  (the backend must run from the Live-Trading-Dashboard repo)"
+
+up-https: env ## The same, also over HTTPS (TLS_CERTIFICATE_DIR in .env)
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.https.yml up -d --build
 
 down: ## Stop the frontend container
 	$(COMPOSE) down

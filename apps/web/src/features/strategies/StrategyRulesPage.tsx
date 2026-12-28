@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
-import { ApiError, apiBlob, errorMessage } from '@desk/api-client'
+import { ApiError, apiBlob, errorMessage, isMissingApi } from '@desk/api-client'
 import { Button, ButtonLink, ErrorBanner, Icon, Loading, Notice, Row, Stack } from '@desk/ui-kit'
 import { registryKeys, useRegistryDetail, type Strategy } from '../../shared/registry'
-import { noPdfApi, rulesPdfPath } from './rulesPdf'
+import { rulesPdfPath } from './rulesPdf'
 import { StateChip } from './StateChip'
 import './strategy.css'
 
@@ -67,7 +67,7 @@ function RulesPdf({ detail: strategy }: { detail: Strategy }) {
   if (pdf.isError) {
     return (
       <Notice>
-        {noPdfApi(pdf.error) ? (
+        {isMissingApi(pdf.error) ? (
           <>
             <strong>The rules PDF needs a newer backend.</strong> Update the backend and restart it.
           </>

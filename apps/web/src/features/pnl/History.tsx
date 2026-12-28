@@ -1,39 +1,44 @@
-import { Button, DataTable, Stack } from '@desk/ui-kit'
-import { useState } from 'react'
+import { isMissingApi } from '@desk/api-client'
+import { Button, DataTable, ErrorBanner, Loading, MoreButton, Notice, Stack } from '@desk/ui-kit'
 
 import { EXIT_WORD, inr, price, tone, trades, when } from '../../shared/trading'
-import { dayName, type PnlTrade } from './pnlCalendar'
-
-const PAGE = 50
+import { dayName, useClosedTrades } from './pnlCalendar'
 
 /** Every closed trade, newest first, or those of one day. */
 export function History({
-  rows,
+  strategyId,
+  count,
   day,
   timeZone,
   onAll,
 }: {
-  rows: PnlTrade[]
+  strategyId: string
+  /** How many there are, also those that are not loaded yet. */
+  count: number
   day: string | null
   timeZone: string
   onAll: () => void
 }) {
-  const [shown, setShown] = useState(PAGE)
-  const list = day ? rows.filter((trade) => trade.day === day) : rows
+  const history = useClosedTrades(strategyId, day)
+  const list = history.data?.pages.flatMap((page) => page.trades)
   return (
     <section className="panel" aria-label="Trade history">
       <div className="panel-head">
         <Stack gap="tiny">
           <h2 className="section-title">Trade history</h2>
           <span className="muted">
-            {day
-              ? `${trades(list.length)} closed on ${dayName(day)}`
-              : `${trades(list.length)}, newest first`}
+            {day ? `${trades(count)} closed on ${dayName(day)}` : `${trades(count)}, newest first`}
           </span>
         </Stack>
         {day && <Button onClick={onAll}>Show all days</Button>}
       </div>
-      {list.length ? (
+      {isMissingApi(history.error) ? (
+        <Notice>The list of trades needs a newer backend. Update the backend and restart it.</Notice>
+      ) : (
+        <ErrorBanner error={history.error} />
+      )}
+      {history.isPending && <Loading />}
+      {list && list.length > 0 && (
         <DataTable label="Closed trades">
           <thead>
             <tr>
@@ -57,7 +62,7 @@ export function History({
             </tr>
           </thead>
           <tbody>
-            {list.slice(0, shown).map((trade) => (
+            {list.map((trade) => (
               <tr key={trade.tradeKey}>
                 <td className="number">{when(trade.closedAt, timeZone)}</td>
                 <td>
@@ -74,19 +79,11 @@ export function History({
             ))}
           </tbody>
         </DataTable>
-      ) : (
+      )}
+      {list?.length === 0 && (
         <p className="muted">No closed trades yet. Each one shows here when it closes.</p>
       )}
-      {list.length > shown && (
-        <Button
-          className="pnl-more"
-          onClick={() => {
-            setShown((count) => count + PAGE)
-          }}
-        >
-          Show {Math.min(PAGE, list.length - shown)} more
-        </Button>
-      )}
+      <MoreButton query={history} />
     </section>
   )
 }

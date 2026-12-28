@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import nginxConfig from '../../nginx.conf.template?raw'
+import nginxHttps from '../../nginx.https.conf.template?raw'
 
 /**
  * Every WebSocket this app opens must get nginx's Upgrade headers, or the Docker frontend forwards the
@@ -32,6 +33,13 @@ describe('nginx config of the Docker frontend', () => {
     const upgrades = upgradeLocations()
     for (const path of ['/api/v1/live', '/api/v1/strategies', '/api/ws/stream', '/api/v1/wsx'])
       expect(upgrades.some((pattern) => pattern.test(path))).toBe(false)
+  })
+
+  it('HTTPS passes everything on, the WebSocket too', () => {
+    expect(nginxHttps).toMatch(/listen 443 ssl;/)
+    expect(nginxHttps).toMatch(/proxy_pass http:\/\/127\.0\.0\.1:80;/)
+    expect(nginxHttps).toMatch(/proxy_set_header Upgrade \$http_upgrade;/)
+    expect(nginxHttps).toMatch(/proxy_set_header Connection \$connection_upgrade;/)
   })
 
   it('the backend address is filled in at start, never written in', () => {

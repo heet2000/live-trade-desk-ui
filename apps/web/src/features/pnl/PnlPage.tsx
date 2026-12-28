@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { ApiError } from '@desk/api-client'
-import { ErrorBanner, Loading, Notice, PageHeader, SelectField } from '@desk/ui-kit'
+import { isMissingApi } from '@desk/api-client'
+import { ErrorBanner, Figures, Loading, Notice, PageHeader, SelectField } from '@desk/ui-kit'
 import { useDisplaySettings } from '../../lib/displaySettings'
 import { useRegistry } from '../../shared/registry'
 import { inr, tone } from '../../shared/trading'
@@ -18,7 +18,6 @@ export function PnlPage() {
   const rows = registry.data ?? []
   const picked = rows.find((strategy) => strategy.strategyId === params.get('strategy')) ?? rows[0]
   const pnl = useStrategyPnl(picked?.strategyId)
-  const missing = pnl.error instanceof ApiError && [404, 501].includes(pnl.error.status)
 
   return (
     <div className="stack pnl">
@@ -44,7 +43,7 @@ export function PnlPage() {
         }
       />
       <ErrorBanner error={registry.error} />
-      {missing ? (
+      {isMissingApi(pnl.error) ? (
         <Notice>P&L needs a newer backend. Update the backend and restart it.</Notice>
       ) : (
         <ErrorBanner error={pnl.error} />
@@ -68,24 +67,14 @@ function Results({ data }: { data: StrategyPnl }) {
   const { total } = data
   return (
     <>
-      <dl className="pnl-total">
-        <div>
-          <dt>Total P&L</dt>
-          <dd className={`number ${tone(total.pnl)}`}>{inr(total.pnl)}</dd>
-        </div>
-        <div>
-          <dt>Closed trades</dt>
-          <dd className="number">{total.trades}</dd>
-        </div>
-        <div>
-          <dt>Won</dt>
-          <dd className="number">{total.won}</dd>
-        </div>
-        <div>
-          <dt>Lost</dt>
-          <dd className="number">{total.lost}</dd>
-        </div>
-      </dl>
+      <Figures
+        items={[
+          { label: 'Total P&L', value: inr(total.pnl), tone: tone(total.pnl) },
+          { label: 'Closed trades', value: total.trades },
+          { label: 'Won', value: total.won },
+          { label: 'Lost', value: total.lost },
+        ]}
+      />
       <Calendar
         data={data}
         today={today}
@@ -99,7 +88,8 @@ function Results({ data }: { data: StrategyPnl }) {
       />
       <History
         key={day}
-        rows={data.trades}
+        strategyId={data.strategyId}
+        count={(day ? data.days.find((result) => result.day === day) : total)?.trades ?? 0}
         day={day}
         timeZone={timeZone}
         onAll={() => {

@@ -1198,6 +1198,7 @@
   align-items: center;
   gap: var(--gap-medium);
   padding: 8px 24px;
+  flex-wrap: wrap;
   font-weight: var(--weight-medium);
   flex: none;
 }
@@ -1417,7 +1418,6 @@
   }
   .live-banner {
     padding: 8px 16px;
-    flex-wrap: wrap;
   }
 }
 @media (max-width: 760px) {

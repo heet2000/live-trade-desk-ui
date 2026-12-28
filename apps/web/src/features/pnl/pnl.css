@@ -5,21 +5,6 @@
 .pnl .page-header .field {
   min-width: 240px;
 }
-.pnl-total {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 40px;
-  margin: 0;
-}
-.pnl-total dt {
-  font-size: var(--font-small);
-  color: var(--muted);
-}
-.pnl-total dd {
-  margin: 0;
-  font-size: var(--font-title);
-  font-weight: var(--weight-semibold);
-}
 .pnl-month {
   display: flex;
   align-items: center;
@@ -164,7 +149,4 @@ button.pnl-day {
     font-size: var(--font-tiny);
     letter-spacing: -0.03em;
   }
-}
-.pnl-more {
-  align-self: center;
 }

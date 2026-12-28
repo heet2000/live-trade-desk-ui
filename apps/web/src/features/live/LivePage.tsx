@@ -2,12 +2,13 @@ import { Button, EmptyState, Menu, menuAt, type MenuAt, MenuItem } from '@desk/u
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { errorMessage } from '@desk/api-client'
+import { errorMessage, isMissingApi } from '@desk/api-client'
 import { LIVE_CHANNEL, ticksChannel, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
 import { useDisplaySettings } from '../../lib/displaySettings'
 import { tradedInstruments, useRegistry } from '../../shared/registry'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
+import { useNow } from '../../shared/useNow'
 import { AllView } from './AllView'
 import { Chart } from './Chart'
 import { asInstrument, useChartInstruments } from './chartApi'
@@ -16,7 +17,7 @@ import { diff, openCounts } from './liveEvents'
 import { checkEdit, editFor, type Edit } from './levelEdit'
 import { InstrumentView } from './InstrumentView'
 import { LiveTape } from './LivePrice'
-import { closeInstrument, closeTrade, notBuilt, setLevels, useLiveSnapshot } from './liveQueries'
+import { closeInstrument, closeTrade, setLevels, useLiveSnapshot } from './liveQueries'
 import {
   atTicks,
   canStopToEntry,
@@ -69,7 +70,7 @@ function LiveBody() {
   const status = useDesk((state) => state.status)
   const snapshot = live ?? query.data ?? null
   if (!snapshot) {
-    if (query.isError && notBuilt(query.error)) {
+    if (query.isError && isMissingApi(query.error)) {
       return (
         <div className="live">
           <EmptyState title="Live trades need a newer backend">
@@ -102,19 +103,6 @@ function LiveBody() {
 function TickChannel({ instrumentId }: { instrumentId: string }) {
   useChannels([ticksChannel(instrumentId)])
   return null
-}
-
-function useNow(durationMs: number): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => {
-      setNow(Date.now())
-    }, durationMs)
-    return () => {
-      clearInterval(id)
-    }
-  }, [durationMs])
-  return now
 }
 
 function Desk({
@@ -370,7 +358,7 @@ function Desk({
     tell({
       icon: 'warn',
       tone: 'negative',
-      text: notBuilt(error)
+      text: isMissingApi(error)
         ? `${what} needs a newer backend. Update the backend and restart it.`
         : `${what} failed. ${errorMessage(error)}`,
       durationMs: 0,

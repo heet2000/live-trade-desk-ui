@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,7 +50,13 @@ describe('left rail', () => {
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     const pages = within(rail).getAllByRole('link')
-    expect(pages.map((link) => link.getAttribute('href'))).toEqual(['/', '/strategies', '/pnl', '/settings'])
+    expect(pages.map((link) => link.getAttribute('href'))).toEqual([
+      '/',
+      '/strategies',
+      '/pnl',
+      '/desk',
+      '/settings',
+    ])
     expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -92,6 +99,51 @@ describe('left rail', () => {
     await vi.waitFor(() => {
       expect(router.state.location.pathname).toBe('/login')
     })
+  })
+})
+
+describe('connection notice', () => {
+  const routes = { 'GET /api/auth/me': account, 'GET /api/v1/strategies': [PLAN_B] }
+
+  it('says on every page that the engine does not run, and goes when it is back', async () => {
+    mockApi(routes)
+    open('/strategies')
+    await screen.findByRole('heading', { level: 1, name: 'Strategies' })
+    expect(screen.queryByText(/engine is not running/)).toBeNull()
+    act(() => {
+      useDesk.setState({
+        status: 'live',
+        live: snapshot([], { feed: { status: 'offline', lastTickAt: null } }),
+      })
+    })
+    expect(await screen.findByText(/^The trading engine is not running/)).toBeInTheDocument()
+    act(() => {
+      useDesk.setState({ live: snapshot([]) })
+    })
+    expect(screen.queryByText(/engine is not running/)).toBeNull()
+  })
+
+  it('says that the connection is lost, and connects again on a click', async () => {
+    const opened = vi.fn()
+    vi.stubGlobal(
+      'WebSocket',
+      class extends QuietSocket {
+        constructor() {
+          super()
+          opened()
+        }
+      },
+    )
+    mockApi(routes)
+    open('/strategies')
+    await screen.findByRole('heading', { level: 1, name: 'Strategies' })
+    act(() => {
+      useDesk.setState({ status: 'reconnecting' })
+    })
+    expect(await screen.findByText('Trying again…')).toBeInTheDocument()
+    const before = opened.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect now' }))
+    expect(opened.mock.calls.length).toBe(before + 1)
   })
 })
 

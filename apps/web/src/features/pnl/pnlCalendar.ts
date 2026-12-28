@@ -1,18 +1,36 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { api, type Schemas } from '@desk/api-client'
 
 export type StrategyPnl = Schemas['StrategyPnl']
 export type PnlDay = Schemas['PnlDay']
-export type PnlTrade = Schemas['PnlTrade']
 
-/** Closed trades of one strategy (contract: docs/api/backend-contract.md, section 2). A trade can close at
- * any moment while the market is open, so the page asks again every half minute. */
+/** The result of one strategy by day and month (contract: docs/api/backend-contract.md, section 2). A trade can close
+ * at any moment while the market is open, so the page asks again every half minute. */
 export function useStrategyPnl(id: string | undefined) {
   return useQuery({
     queryKey: ['pnl', id],
     queryFn: () => api<StrategyPnl>(`/api/v1/strategies/${encodeURIComponent(id ?? '')}/pnl`),
     enabled: id !== undefined,
+    refetchInterval: 30_000,
+  })
+}
+
+/** Its closed trades, newest first, a page at a time; of one day when `day` is set. The pages follow a cursor, so a
+ * trade that closes in between moves nothing. */
+export function useClosedTrades(id: string, day: string | null) {
+  return useInfiniteQuery({
+    queryKey: ['pnl', id, 'trades', day],
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams()
+      if (day) query.set('day', day)
+      if (pageParam) query.set('cursor', pageParam)
+      return api<Schemas['TradePage']>(
+        `/api/v1/strategies/${encodeURIComponent(id)}/trades?${query.toString()}`,
+      )
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
     refetchInterval: 30_000,
   })
 }

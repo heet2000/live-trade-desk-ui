@@ -18,6 +18,7 @@ import { keys, useMe, useSettings, type UserSettings } from '../shared/queries'
 import { api } from '@desk/api-client'
 import { useDisplaySettings } from '../lib/displaySettings'
 import { FyersPanel } from '../features/fyers/FyersPanel'
+import { RiskPanel } from '../features/risk/RiskPanel'
 import './settings.css'
 
 export function SettingsPage() {
@@ -32,7 +33,12 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
   const navigate = useNavigate()
   const account = useMe()
   const signOut = async () => {
-    await api('/api/auth/logout', { method: 'POST' })
+    try {
+      await api('/api/auth/logout', { method: 'POST' })
+    } catch (error) {
+      setError(error) // still signed in
+      return
+    }
     queryClient.clear()
     await navigate('/login')
   }
@@ -68,7 +74,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Display, alerts and your broker login"
+        subtitle="Display, alerts, risk limits and your broker login"
         actions={
           <>
             <span className="muted">{account.data?.display_name}</span>
@@ -156,6 +162,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
           )}
         </Panel>
       </div>
+      <RiskPanel />
       <FyersPanel />
     </>
   )

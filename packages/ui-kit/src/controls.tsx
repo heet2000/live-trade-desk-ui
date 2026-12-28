@@ -102,6 +102,47 @@ export function Chip({
   )
 }
 
+/** Loads the next page of a long list. Not there when that was all. */
+export function MoreButton({
+  query,
+}: {
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown }
+}) {
+  if (!query.hasNextPage) return null
+  return (
+    <Button
+      className="more-button"
+      disabled={query.isFetchingNextPage}
+      onClick={() => {
+        query.fetchNextPage()
+      }}
+    >
+      {query.isFetchingNextPage ? 'Loading…' : 'Show more'}
+    </Button>
+  )
+}
+
+export interface Figure {
+  label: string
+  value: string | number
+  /** "positive" or "negative". */
+  tone?: string
+}
+
+/** Numbers beside each other, each one under its name. */
+export function Figures({ items }: { items: Figure[] }) {
+  return (
+    <dl className="figures">
+      {items.map((item) => (
+        <div key={item.label}>
+          <dt>{item.label}</dt>
+          <dd className={words('number', item.tone)}>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /** Something to know. `role="status"`: a screen reader reads it when it appears. */
 export function Notice({ children }: { children: ReactNode }) {
   return (

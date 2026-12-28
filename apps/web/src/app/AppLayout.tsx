@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { NavLink, Navigate, Outlet, useNavigate } from 'react-router'
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { Icon, Loading, type IconName } from '@desk/ui-kit'
 import { DeskStream, LIVE_CHANNEL } from '@desk/live-stream'
 import { useMe, useSettings } from '../shared/queries'
 import { useDisplaySettings } from '../lib/displaySettings'
 import { DeskStreamContext, useChannels } from '../shared/stream'
+import { ConnectionNotice } from '../features/live/ConnectionNotice'
 import { KillSwitchButton } from '../features/live/KillSwitch'
 import { useOpenTradeCount } from '../features/live/liveQueries'
 import { syncDrawings } from '../features/live/drawingSync'
@@ -19,6 +20,7 @@ const LINKS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
   { to: '/pnl', label: 'P&L', icon: 'calendar' },
+  { to: '/desk', label: 'Desk health', icon: 'pulse' },
   { to: '/settings', label: 'Settings', icon: 'gear' },
 ]
 
@@ -35,6 +37,7 @@ export function AppLayout() {
   const account = useMe()
   const settings = useSettings()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const queryClient = useQueryClient()
   const { setTimeZone, setTheme } = useDisplaySettings()
 
@@ -83,6 +86,7 @@ export function AppLayout() {
       <div className="app">
         <Rail />
         <main className="main">
+          {pathname !== '/' && <ConnectionNotice />}
           <Outlet />
         </main>
         <ToastView />

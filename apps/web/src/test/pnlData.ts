@@ -2,7 +2,7 @@ import type { Schemas } from '@desk/api-client'
 
 type Trade = Schemas['PnlTrade']
 
-/** Test data of GET /api/v1/strategies/{id}/pnl. Only tests import this. */
+/** Test data of GET /api/v1/strategies/{id}/pnl and /trades. Only tests import this. */
 export function pnlTrade(number: number, day: string, pnl: number, over: Partial<Trade> = {}): Trade {
   return {
     tradeKey: `gp-${String(number)}`,
@@ -32,7 +32,7 @@ const total = (list: Trade[]) => ({
 })
 
 /** The answer as the backend builds it from these trades (given oldest first). */
-export function strategyPnl(trades: Trade[], strategyId = 'gold-petal-plan-b'): Schemas['StrategyPnl'] {
+function strategyPnl(trades: Trade[], strategyId = 'gold-petal-plan-b'): Schemas['StrategyPnl'] {
   const groupBy = (key: (trade: Trade) => string) =>
     [...new Set(trades.map(key))].map((group) => ({
       kind: group,
@@ -47,6 +47,23 @@ export function strategyPnl(trades: Trade[], strategyId = 'gold-petal-plan-b'): 
       ...result,
     })),
     days: groupBy((trade) => trade.day).map(({ kind: group, ...result }) => ({ day: group, ...result })),
-    trades: [...trades].reverse(),
+  }
+}
+
+const PAGE = 50
+
+/** The answers of the two addresses: the result, and its trades (given oldest first) in pages of 50. */
+export function pnlRoutes(trades: Trade[], strategyId = 'gold-petal-plan-b'): Record<string, unknown> {
+  const address = `GET /api/v1/strategies/${strategyId}`
+  return {
+    [`${address}/pnl`]: strategyPnl(trades, strategyId),
+    [`${address}/trades`]: (url: string): Schemas['TradePage'] => {
+      const query = new URL(url, 'http://test').searchParams
+      const day = query.get('day')
+      const start = Number(query.get('cursor') ?? 0)
+      const list = [...trades].reverse().filter((trade) => !day || trade.day === day)
+      const end = start + PAGE
+      return { trades: list.slice(start, end), nextCursor: end < list.length ? String(end) : null }
+    },
   }
 }

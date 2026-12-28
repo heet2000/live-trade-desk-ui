@@ -1,8 +1,8 @@
 # Live Trade Desk UI
 
-The frontend of a trading desk that runs strategies on paper, at live market prices. Four pages: **Live paper trade** (with
+The frontend of a trading desk that runs strategies on paper, at live market prices. Five pages: **Live paper trade** (with
 a live chart and drawing tools), **Strategies** (with the rule book as a PDF), **P&L** (a calendar and the trade
-history) and **Settings**. **Paper trading only.**
+history), **Desk health** and **Settings**. **Paper trading only.**
 
 On the live chart:
 
@@ -10,6 +10,21 @@ On the live chart:
   drawing also works while the backend is away.
 - **Zoom the prices** with the wheel on the price axis; a double click there fits them again. **Reset view** goes
   back to the newest candles.
+
+- **Next entries**: the price at which a rule buys or sells next is a line on the chart ("Buys above 12,450"). It moves
+  when the backend moves it, for every strategy.
+- **Best 5 bids and asks** of any instrument, live, beside its ticks.
+
+Around it:
+
+- **Desk health**: whether the engine, the database, the price history and the backups work, and a list of what happened
+  and who did it.
+- **Risk limits** (in Settings): a daily loss limit, a drawdown limit and the most open trades. All are off until you set
+  one, and they only stop new trades.
+- Every page says when prices stopped, the connection is lost or the engine does not run. A request that gets no answer
+  ends after 30 seconds.
+
+Pages are built from the shared components in `packages/ui-kit`; sizes and colours are variables in its `theme.css`.
 
 The backend (FastAPI, WebSocket, database, trading engine, Docker stack) is the
 [Live-Trading-Dashboard](https://github.com/heet2000/Live-Trading-Dashboard) repository. This app only talks to
@@ -72,6 +87,9 @@ run `make login` in the backend folder first.
 | Frontend, for development | `cd live-trade-desk-ui && make dev` | Ctrl+C |
 | Frontend, in Docker | `cd live-trade-desk-ui && make up` | `make down` |
 
+To serve the desk over HTTPS, put the certificate's folder in `TLS_CERTIFICATE_DIR` and run `make up-https`. In the backend's
+`.env` set `COOKIE_SECURE=true` and the address in `CORS_ORIGINS`; `APP_ENV=prod` refuses to start without them.
+
 Use **either** `make dev` **or** `make up` for the frontend: both use port 3000. Start the backend first.
 
 ## Settings (`.env`)
@@ -81,7 +99,10 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 | `WEB_PORT` | `3000` | port of the frontend |
 | `VITE_BACKEND_URL` | `http://localhost:8000` | backend, as `make dev` sees it |
 | `BACKEND_URL` | `http://host.docker.internal:8000` | backend, as the Docker container sees it |
-| `BACKEND_REPO` | `../live trading dashboard` | backend folder, for `make gen-types` |
+| `BACKEND_REPO` | `../Live-trade-desk-BE` | backend folder, for `make gen-types` |
+| `TLS_CERTIFICATE_DIR` | none | folder with `fullchain.pem` and `privkey.pem`, for `make up-https` |
+| `HTTPS_ADDRESS` | `127.0.0.1` | `0.0.0.0` lets other devices reach the desk |
+| `HTTPS_PORT` | `443` | port of HTTPS |
 
 `.env` is never committed; only `.env.example` is.
 

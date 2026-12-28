@@ -153,6 +153,11 @@
   /* inputs line up even when a label wraps to two lines */
   align-items: end;
 }
+/* a sentence under each input: the lengths differ, so the tops line up */
+.form-grid.with-notes {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: start;
+}
 
 /* The first page of a visit is still loading (React Router's HydrateFallback) */
 .app-loading {

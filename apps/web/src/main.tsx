@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import '@desk/ui-kit/theme.css'
 import '@desk/ui-kit/components.css'
 import { router } from './app/router'
-import { ApiError } from '@desk/api-client'
+import { canRetry } from '@desk/api-client'
 import { applyTheme, useDisplaySettings, watchSystemTheme } from './lib/displaySettings'
 
 applyTheme(useDisplaySettings.getState().theme)
@@ -17,8 +17,7 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 5_000,
       refetchOnWindowFocus: false,
-      // Do not retry client errors (401/404/422); retry network and server errors twice.
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+      retry: (count, error) => canRetry(error) && count < 2,
     },
   },
 })

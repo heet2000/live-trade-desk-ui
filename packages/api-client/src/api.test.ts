@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { api, ApiError, apiBlob, errorMessage } from './api'
+import { api, ApiError, apiBlob, canRetry, errorMessage, isMissingApi, TIME_LIMIT_MS } from './api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 const answer = (status: number, body: unknown) => {
@@ -119,5 +120,70 @@ describe('answers', () => {
     answer(401, { detail: 'Wrong password' })
     await expect(api('/api/auth/login')).rejects.toBeInstanceOf(ApiError)
     expect(seen).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('no answer', () => {
+  /** A server that takes the request and then says nothing. */
+  const silent = () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_path: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              reject(new DOMException('aborted', 'AbortError'))
+            })
+          }),
+      ),
+    )
+  }
+
+  it('stops waiting after the time limit and says what to do', async () => {
+    silent()
+    const reading = expect(api('/api/v1/live')).rejects.toMatchObject({
+      code: 'TIMEOUT',
+      message: 'The desk did not answer in time. Try again.',
+    })
+    const changing = expect(api('/api/v1/live/kill-switch', { method: 'POST' })).rejects.toMatchObject({
+      code: 'TIMEOUT',
+      message: 'The desk did not answer in time. Check if it was done before you try again.',
+    })
+    await vi.advanceTimersByTimeAsync(TIME_LIMIT_MS)
+    await Promise.all([reading, changing])
+  })
+
+  it('leaves no timer behind once the answer is there', async () => {
+    vi.useFakeTimers()
+    answer(200, {})
+    await api('/api/x')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('says that the desk cannot be reached, not "Failed to fetch"', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    await expect(api('/api/x')).rejects.toMatchObject({
+      code: 'NO_CONNECTION',
+      message: 'The desk cannot be reached. Is it running?',
+    })
+  })
+
+  it('tries again after a server error or no connection, not after a refusal or a long wait', () => {
+    expect(canRetry(new ApiError(503, 'down'))).toBe(true)
+    expect(canRetry(new ApiError(0, { code: 'NO_CONNECTION', message: '' }))).toBe(true)
+    expect(canRetry(new Error('other'))).toBe(true)
+    expect(canRetry(new ApiError(0, { code: 'TIMEOUT', message: '' }))).toBe(false)
+    expect(canRetry(new ApiError(404, 'Not Found'))).toBe(false)
+  })
+
+  it('knows an older backend from an answer of the API', () => {
+    expect(isMissingApi(new ApiError(404, 'Not Found'))).toBe(true)
+    expect(isMissingApi(new ApiError(501, 'Not Implemented'))).toBe(true)
+    expect(isMissingApi(new ApiError(404, { code: 'STRATEGY_NOT_FOUND', message: 'No.' }))).toBe(false)
+    expect(isMissingApi(new Error('other'))).toBe(false)
   })
 })

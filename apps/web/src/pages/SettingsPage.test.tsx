@@ -22,13 +22,14 @@ const pick = async (group: string, button: string) =>
   within(await screen.findByRole('group', { name: group })).getByRole('button', { name: button })
 
 describe('Settings', () => {
-  it('has the display, the alerts and the broker, and nothing else', async () => {
+  it('has the display, the alerts, the risk limits and the broker, and nothing else', async () => {
     mockApi(routes())
     renderPage(<SettingsPage />)
     await screen.findByRole('group', { name: 'Time zone' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Display',
       'Alerts',
+      'Risk limits',
       'Broker and market data',
     ])
   })
@@ -78,6 +79,14 @@ describe('Settings', () => {
     await waitFor(() => {
       expect(calls.some((call) => call.method === 'POST' && call.url === '/api/auth/logout')).toBe(true)
     })
+  })
+
+  it('stays here and says so when signing out fails', async () => {
+    mockApi(routes({ 'POST /api/auth/logout': reply(500, { detail: 'not now' }) }))
+    renderPage(<SettingsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('not now')).toBeInTheDocument()
+    expect(screen.queryByText('other page')).toBeNull()
   })
 
   it('says why the settings could not be loaded', async () => {
