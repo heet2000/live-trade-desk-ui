@@ -22,7 +22,7 @@ const ownValues = (css: string) =>
         /^font-size: [\d.]+px/.test(line) ||
         /^font-weight: \d/.test(line) ||
         /^border-radius: [\d.]+px/.test(line) ||
-        (/#[\da-f]{3,8}\b|\brgba?\(/i.test(line) && !/^box-shadow:/.test(line)),
+        (/#[\da-f]{3,8}\b|\brgba?\(/i.test(line) && !line.startsWith('box-shadow:')),
     )
 
 /** Buttons and fields that are written by hand although packages/ui-kit has them. */
