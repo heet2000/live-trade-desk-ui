@@ -1493,6 +1493,11 @@ export interface components {
             closedToday: components["schemas"]["LiveClosedTrade"][];
             /** Description */
             description: string;
+            /**
+             * Entriesnote
+             * @description a sentence to show beside `planned_entries`: why they can not trade now, or why there are none. Null: nothing to say
+             */
+            entriesNote?: string | null;
             /** Exchange */
             exchange: string;
             /**
@@ -1508,7 +1513,7 @@ export interface components {
             name: string;
             /**
              * Plannedentries
-             * @description the next entry of each rule and side, now. Empty while the market is closed, new trades are held back or the engine is not running
+             * @description the next entry of each rule and side, now. Empty while the market is closed or the engine is not running
              */
             plannedEntries?: components["schemas"]["LivePlannedEntry"][];
             /**
@@ -1560,6 +1565,11 @@ export interface components {
              * @description the candle that must close there, e.g. 5m
              */
             candle: string | null;
+            /**
+             * Heldback
+             * @description true: only to look at, no new trade may open now; `entriesNote` says why
+             */
+            heldBack?: boolean;
             /**
              * Note
              * @description where the price comes from; may be empty
@@ -1637,6 +1647,11 @@ export interface components {
              * @description only goes up
              */
             id: number;
+            /**
+             * Marketopen
+             * @description false: the exchange is closed and the broker sent its last value again; not a live price and not part of any candle
+             */
+            marketOpen?: boolean;
             /** Price */
             price: number;
             /**

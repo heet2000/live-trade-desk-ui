@@ -86,6 +86,15 @@ describe('live ticks', () => {
     expect(addTicks(ticks, gold(tick(1)))?.last.id).toBe(2) // an old tick again
   })
 
+  it('the last value of a closed market is the newest price but no trade', () => {
+    const ticks = addTicks(
+      addTicks(undefined, gold(tick(1))),
+      gold(tick(2, { qty: 0, volume: null, price: 9810, marketOpen: false })),
+    )
+    expect(ticks?.last).toMatchObject({ id: 2, price: 9810 })
+    expect(ticks?.trades.map((trade) => trade.id)).toEqual([1])
+  })
+
   it('an empty frame changes nothing, and the list has an end', () => {
     expect(addTicks(undefined, gold())).toBeUndefined()
     const many = addTicks(

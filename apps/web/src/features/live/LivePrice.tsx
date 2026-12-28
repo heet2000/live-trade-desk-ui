@@ -79,7 +79,9 @@ export function LiveTape({
   const last = ticks?.last
   const shownPrice = (value: number | null | undefined) =>
     value ? price(value, instrument.priceDecimals) : '–'
-  const live = !!last && now - last.at < QUIET_MS
+  // the broker sends its last value again after the close: it arrives now, but it is an old price
+  const closed = last?.marketOpen === false
+  const live = !!last && !closed && now - last.at < QUIET_MS
   const rows = ticks?.trades ?? []
   const today = new Date(now)
   return (
@@ -89,7 +91,11 @@ export function LiveTape({
         {last && (
           <span className="live-status">
             <StatusDot tone={live ? 'positive' : 'muted'} />
-            {live ? 'Live' : `Last tick ${tickTime(last.at, timeZone, today).slice(0, -4)}`}
+            {live
+              ? 'Live'
+              : closed
+                ? `Market closed, last price ${tickTime(last.time * 1000, timeZone, today).slice(0, -4)}`
+                : `Last tick ${tickTime(last.at, timeZone, today).slice(0, -4)}`}
           </span>
         )}
         <span className="grow" />
