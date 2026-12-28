@@ -1,4 +1,4 @@
 {
   "extends": "@desk/config/tsconfig.json",
-  "include": ["src"]
+  "include": ["src", "../config/vitest-setup.ts"]
 }
