@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { KillSwitchButton } from './KillSwitch'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'

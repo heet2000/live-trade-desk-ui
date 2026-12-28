@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Demo
-         * @description Open the demo workspace (no password).
+         * @description Open the demo workspace (no password). Only where DEMO_WORKSPACE allows it.
          */
         post: operations["demo_api_auth_demo_post"];
         delete?: never;
@@ -95,6 +95,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Options
+         * @description What the sign-in page may offer.
+         */
+        get: operations["options_api_auth_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -146,6 +166,23 @@ export interface paths {
         get: operations["get_settings_api_settings_get"];
         /** Put Settings */
         put: operations["put_settings_api_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Activity */
+        get: operations["list_activity_api_v1_activity_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -293,6 +330,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fyers/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candle Gaps
+         * @description Holes in the candle files: days on which another instrument of the exchange traded, but this one has
+         *     none, and recent days that end early. Nothing is filled in.
+         */
+        get: operations["candle_gaps_api_v1_fyers_gaps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fyers/login": {
         parameters: {
             query?: never;
@@ -366,6 +424,26 @@ export interface paths {
         post: operations["token_api_v1_fyers_token_post"];
         /** Logout */
         delete: operations["logout_api_v1_fyers_token_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Desk Health
+         * @description Which parts are well, which wait, and which are down.
+         */
+        get: operations["desk_health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -491,6 +569,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Risk
+         * @description The limits, and where the account stands.
+         */
+        get: operations["get_risk_api_v1_risk_get"];
+        /**
+         * Put Risk
+         * @description Set all limits at once; one that is left out or null is off.
+         */
+        put: operations["put_risk_api_v1_risk_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/strategies": {
         parameters: {
             query?: never;
@@ -534,7 +636,7 @@ export interface paths {
         };
         /**
          * Strategy Pnl
-         * @description Every closed paper trade of the strategy, with the result of each day and month.
+         * @description What the strategy booked: in all, by month and by day. The trades themselves: `/trades`.
          */
         get: operations["strategy_pnl_api_v1_strategies__strategy_id__pnl_get"];
         put?: never;
@@ -557,6 +659,26 @@ export interface paths {
          * @description The strategy's rule book, to show in the page.
          */
         get: operations["rules_pdf_api_v1_strategies__strategy_id__rules_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies/{strategy_id}/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Strategy Trades
+         * @description The closed paper trades, newest first, in pages.
+         */
+        get: operations["strategy_trades_api_v1_strategies__strategy_id__trades_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -610,6 +732,41 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        /** ActivityItem */
+        ActivityItem: {
+            /**
+             * Actor
+             * @description the email of the person who did it; null: the desk itself
+             */
+            actor: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @description day, levels, signal, skip, entry, exit, stop_moved, limit, alert, paused or paper_trading
+             */
+            kind: string;
+            /** Message */
+            message: string;
+        };
+        /** ActivityPage */
+        ActivityPage: {
+            /**
+             * Items
+             * @description newest first
+             */
+            items: components["schemas"]["ActivityItem"][];
+            /**
+             * Nextcursor
+             * @description ask with this for the older ones; null: that was all
+             */
+            nextCursor: string | null;
+        };
         /** AlertSettings */
         AlertSettings: {
             /**
@@ -632,6 +789,40 @@ export interface components {
              * @default true
              */
             telegram_stops: boolean;
+        };
+        /** CandleGaps */
+        CandleGaps: {
+            /** Description */
+            description: string;
+            /** Early */
+            early: string[];
+            /**
+             * Earlycount
+             * @description recent days that end long before the others of the exchange
+             */
+            earlyCount: number;
+            /**
+             * First
+             * @description first day in the file
+             */
+            first: string | null;
+            /**
+             * Last
+             * @description last day in the file
+             */
+            last: string | null;
+            /**
+             * Missing
+             * @description the newest of them, oldest first
+             */
+            missing: string[];
+            /**
+             * Missingcount
+             * @description days without a candle on which the exchange traded
+             */
+            missingCount: number;
+            /** Name */
+            name: string;
         };
         /** Candles */
         Candles: {
@@ -987,6 +1178,12 @@ export interface components {
         };
         /** FyersSyncRun */
         FyersSyncRun: {
+            /**
+             * Attempt
+             * @description a sync that fails is tried again by itself, up to 3 times
+             * @default 1
+             */
+            attempt: number;
             /** Current */
             current?: string | null;
             /**
@@ -1065,6 +1262,72 @@ export interface components {
              */
             status: "ok" | "degraded";
         };
+        /**
+         * HealthNumbers
+         * @description Since the API started, or now. null: not known.
+         */
+        HealthNumbers: {
+            /**
+             * Alertslost
+             * @description in the last day
+             */
+            alertsLost: number;
+            /** Enginestepms */
+            engineStepMs: number | null;
+            /**
+             * Failedrequests
+             * @description answers with a status of 500 or more
+             */
+            failedRequests: number;
+            /** Jobsgivenup */
+            jobsGivenUp: number | null;
+            /** Jobswaiting */
+            jobsWaiting: number | null;
+            /** Lastpriceages */
+            lastPriceAgeS: number | null;
+            /** Oldestjobs */
+            oldestJobS: number | null;
+            /** Openpages */
+            openPages: number;
+            /**
+             * Priceswaiting
+             * @description live prices that wait to be shown
+             */
+            pricesWaiting: number | null;
+            /**
+             * Queryp95Ms
+             * @description 95 of 100 database statements took at most this long
+             */
+            queryP95Ms: number | null;
+            /**
+             * Requestp95Ms
+             * @description 95 of 100 requests took at most this long
+             */
+            requestP95Ms: number | null;
+            /** Requests */
+            requests: number;
+            /** Taskrestarts */
+            taskRestarts: number;
+        };
+        /** HealthPart */
+        HealthPart: {
+            /** Key */
+            key: string;
+            /**
+             * Lastseen
+             * @description of the engine, the worker and the backup
+             */
+            lastSeen: string | null;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warning" | "down";
+        };
         /** InstrumentDrawings */
         InstrumentDrawings: {
             /** Instrumentid */
@@ -1135,6 +1398,36 @@ export interface components {
             strategyName: string;
             /** Tradekey */
             tradeKey: string;
+        };
+        /** LiveDepth */
+        LiveDepth: {
+            /**
+             * Asks
+             * @description the best (lowest) first, at most 8; your broker decides
+             */
+            asks: components["schemas"]["LiveDepthLevel"][];
+            /**
+             * At
+             * @description when it reached the desk, milliseconds since 1970, UTC
+             */
+            at: number;
+            /**
+             * Bids
+             * @description the best (highest) first, at most 8; your broker decides
+             */
+            bids: components["schemas"]["LiveDepthLevel"][];
+        };
+        /** LiveDepthLevel */
+        LiveDepthLevel: {
+            /**
+             * Orders
+             * @description how many orders wait at this price; null: not known
+             */
+            orders: number | null;
+            /** Price */
+            price: number;
+            /** Qty */
+            qty: number;
         };
         /** LiveErrorDetail */
         LiveErrorDetail: {
@@ -1214,6 +1507,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Plannedentries
+             * @description the next entry of each rule and side, now. Empty while the market is closed, new trades are held back or the engine is not running
+             */
+            plannedEntries?: components["schemas"]["LivePlannedEntry"][];
+            /**
              * Pointvalue
              * @description rupees per 1.0 price move per 1 unit of qty
              */
@@ -1251,6 +1549,43 @@ export interface components {
              * @description null: no target
              */
             target: number | null;
+        };
+        /**
+         * LivePlannedEntry
+         * @description A trade that a rule opens when the price gets there. The same for every strategy.
+         */
+        LivePlannedEntry: {
+            /**
+             * Candle
+             * @description the candle that must close there, e.g. 5m
+             */
+            candle: string | null;
+            /**
+             * Note
+             * @description where the price comes from; may be empty
+             */
+            note: string;
+            /** Price */
+            price: number;
+            /**
+             * Side
+             * @description buy: above the price; sell: below it
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** Strategyid */
+            strategyId: string;
+            /**
+             * Strategyname
+             * @description short label of the rule, as in `trades`
+             */
+            strategyName: string;
+            /**
+             * Trigger
+             * @description touch: as soon as the price is there; candle_close: when a candle closes beyond it
+             * @enum {string}
+             */
+            trigger: "touch" | "candle_close";
         };
         /** LivePricePoint */
         LivePricePoint: {
@@ -1322,6 +1657,8 @@ export interface components {
         };
         /** LiveTicksFrame */
         LiveTicksFrame: {
+            /** @description all levels, each time one changed; left out: they did not change */
+            depth?: components["schemas"]["LiveDepth"] | null;
             /** Instrumentid */
             instrumentId: string;
             /**
@@ -1539,6 +1876,96 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /**
+         * RiskAccount
+         * @description At the last finished candle, in rupees.
+         */
+        RiskAccount: {
+            /** Drawdown */
+            drawdown: number;
+            /** Drawdownpercent */
+            drawdownPercent: number;
+            /**
+             * Enginerunning
+             * @description false: these are the engine's last numbers
+             */
+            engineRunning: boolean;
+            /**
+             * Heldback
+             * @description why no new trade may open now
+             */
+            heldBack: string | null;
+            /** Losttoday */
+            lostToday: number;
+            /** Losttodaypercent */
+            lostTodayPercent: number;
+            /** Opentrades */
+            openTrades: number;
+            /** Value */
+            value: number;
+        };
+        /** RiskIn */
+        RiskIn: {
+            /**
+             * Countdrawdownafresh
+             * @description count the drawdown from the account value of now; this lets new trades open again
+             * @default false
+             */
+            countDrawdownAfresh: boolean;
+            /**
+             * Dailylosspercent
+             * @description no new trades today once the account value (balance and open profit) is down this much since the day began; null: off
+             */
+            dailyLossPercent?: number | null;
+            /**
+             * Maxdrawdownpercent
+             * @description no new trades once the account value is this much below its highest; stays until the drawdown is counted afresh; null: off
+             */
+            maxDrawdownPercent?: number | null;
+            /**
+             * Maxopentrades
+             * @description over all rules together; null: off
+             */
+            maxOpenTrades?: number | null;
+            /**
+             * Trendriskpercent
+             * @description the most that the Trend rule may lose at its stop, share of the balance; null: the size of the rule book
+             */
+            trendRiskPercent?: number | null;
+        };
+        /** RiskOut */
+        RiskOut: {
+            /** @description null: the engine has not run yet */
+            account: components["schemas"]["RiskAccount"] | null;
+            /**
+             * Dailylosspercent
+             * @description no new trades today once the account value (balance and open profit) is down this much since the day began; null: off
+             */
+            dailyLossPercent?: number | null;
+            /**
+             * Maxdrawdownpercent
+             * @description no new trades once the account value is this much below its highest; stays until the drawdown is counted afresh; null: off
+             */
+            maxDrawdownPercent?: number | null;
+            /**
+             * Maxopentrades
+             * @description over all rules together; null: off
+             */
+            maxOpenTrades?: number | null;
+            /**
+             * Trendriskpercent
+             * @description the most that the Trend rule may lose at its stop, share of the balance; null: the size of the rule book
+             */
+            trendRiskPercent?: number | null;
+        };
+        /** SignInOptions */
+        SignInOptions: {
+            /**
+             * Demo
+             * @description the demo workspace opens without a password
+             */
+            demo: boolean;
+        };
         /** StrategyOut */
         StrategyOut: {
             /** Instruments */
@@ -1579,9 +2006,34 @@ export interface components {
             /** Strategyid */
             strategyId: string;
             total: components["schemas"]["PnlTotal"];
+        };
+        /** SystemHealth */
+        SystemHealth: {
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+            numbers: components["schemas"]["HealthNumbers"];
+            /** Parts */
+            parts: components["schemas"]["HealthPart"][];
+            /**
+             * Status
+             * @description the worst of the parts
+             * @enum {string}
+             */
+            status: "ok" | "warning" | "down";
+        };
+        /** TradePage */
+        TradePage: {
+            /**
+             * Nextcursor
+             * @description ask with this for the older ones; null: that was all
+             */
+            nextCursor: string | null;
             /**
              * Trades
-             * @description every closed trade, newest first
+             * @description closed trades, newest first
              */
             trades: components["schemas"]["PnlTrade"][];
         };
@@ -1658,6 +2110,15 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
+            /** @description DEMO_OFF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
         };
     };
     forgot_api_auth_forgot_post: {
@@ -1724,6 +2185,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description TOO_MANY_TRIES: see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
         };
     };
     logout_api_auth_logout_post: {
@@ -1762,6 +2232,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    options_api_auth_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
                 };
             };
         };
@@ -1855,6 +2345,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_activity_api_v1_activity_get: {
+        parameters: {
+            query?: {
+                /** @description people: only what a person did */
+                who?: "everyone" | "people" | "rules";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description BAD_CURSOR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
                 };
             };
         };
@@ -2061,6 +2585,26 @@ export interface operations {
             };
         };
     };
+    candle_gaps_api_v1_fyers_gaps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandleGaps"][];
+                };
+            };
+        };
+    };
     login_api_v1_fyers_login_post: {
         parameters: {
             query?: never;
@@ -2182,6 +2726,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    desk_health_api_v1_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHealth"];
+                };
             };
         };
     };
@@ -2541,6 +3105,59 @@ export interface operations {
             };
         };
     };
+    get_risk_api_v1_risk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+        };
+    };
+    put_risk_api_v1_risk_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_strategies_api_v1_strategies_get: {
         parameters: {
             query?: never;
@@ -2677,6 +3294,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strategy_trades_api_v1_strategies__strategy_id__trades_get: {
+        parameters: {
+            query?: {
+                /** @description only the trades closed on this trading date */
+                day?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradePage"];
+                };
+            };
+            /** @description STRATEGY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description BAD_CURSOR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
                 };
             };
         };

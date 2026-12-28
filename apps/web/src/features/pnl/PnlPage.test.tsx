@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useUi } from '../../lib/ui'
+import { useDisplaySettings } from '../../lib/displaySettings'
 import { pnlTrade, strategyPnl } from '../../test/pnlData'
 import { PLAN_B } from '../../test/strategyData'
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { PnlPage } from './PnlPage'
 
 const URL_B = 'GET /api/v1/strategies/gold-petal-plan-b/pnl'
@@ -30,7 +30,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T10:00:00Z') })
-  useUi.setState({ timeZone: 'Asia/Kolkata' })
+  useDisplaySettings.setState({ timeZone: 'Asia/Kolkata' })
 })
 afterEach(() => {
   vi.useRealTimers()

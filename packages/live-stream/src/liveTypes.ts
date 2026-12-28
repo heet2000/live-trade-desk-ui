@@ -13,4 +13,6 @@ export type LiveClosedTrade = Schemas['LiveClosedTrade']
 export type LivePrices = Schemas['LivePrices']
 /** One update from the exchange (channels ticks:<instrumentId>, docs/api/backend-contract.md section 4). */
 export type LiveTick = Schemas['LiveTick']
+/** The best bids and asks: all levels, each time one changed. */
+export type LiveDepth = Schemas['LiveDepth']
 export type LiveTicksFrame = Schemas['LiveTicksFrame']

@@ -1,7 +1,7 @@
 import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 
 import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
-import { Ico } from '@desk/ui-kit'
+import { Button, EmptyState, Icon, IconButton, StatusDot } from '@desk/ui-kit'
 import {
   axisStep,
   closedRows,
@@ -22,14 +22,14 @@ import {
   trades,
   when,
   type SortOrder,
-} from './model'
-import type { Edit } from './edit'
+} from './tradeNumbers'
+import type { Edit } from './levelEdit'
 import { PriceFact } from './LivePrice'
-import { ClosedToday, Empty, Fact, Head } from './parts'
+import { ClosedToday, Fact, Head } from './liveParts'
 
 export const Side = ({ trade }: { trade: Pick<LiveTrade, 'side'> }) => (
   <span className={`live-side-badge${trade.side === 'sell' ? ' sell-side' : ''}`}>
-    <Ico name={trade.side === 'buy' ? 'arrowUp' : 'arrowDown'} size={12} />
+    <Icon name={trade.side === 'buy' ? 'arrowUp' : 'arrowDown'} size={12} />
     {trade.side === 'buy' ? 'Buy' : 'Sell'}
   </span>
 )
@@ -96,7 +96,7 @@ export function InstrumentView(props: Props) {
         <div className="live-body">
           <div className="live-scroll">
             {props.chart}
-            <Empty title={`No open trades in ${instrument.name}`} slim>
+            <EmptyState title={`No open trades in ${instrument.name}`} slim>
               <p>
                 {instrument.closedToday.length
                   ? `You booked ${inr(instrument.bookedToday)} here today. `
@@ -106,12 +106,8 @@ export function InstrumentView(props: Props) {
                   : 'New trades show up here when a strategy opens one.'}{' '}
                 You can hide the tab when you are done.
               </p>
-              <span style={{ display: 'flex', gap: 12 }}>
-                <button type="button" className="button-secondary" onClick={props.onHide}>
-                  Hide tab
-                </button>
-              </span>
-            </Empty>
+              <Button onClick={props.onHide}>Hide tab</Button>
+            </EmptyState>
             {props.tape}
             {instrument.closedToday.length > 0 && (
               <ClosedToday rows={closedRows(instrument, false)} timeZone={props.timeZone} />
@@ -183,13 +179,13 @@ export function InstrumentView(props: Props) {
         stale={stale}
         action={
           label ? (
-            <button type="button" className="button-danger" disabled>
+            <Button kind="danger" disabled>
               {label}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="button-danger" onClick={props.onCloseAll}>
+            <Button kind="danger" onClick={props.onCloseAll}>
               {tradeCount > 1 ? `Close all ${String(tradeCount)} trades` : 'Close trade'}
-            </button>
+            </Button>
           )
         }
       >
@@ -246,7 +242,7 @@ export function InstrumentView(props: Props) {
             })}
             <span className="grow" />
             <span className="live-feed">
-              <i className="live-dot" />
+              <StatusDot tone={stale ? 'warn' : 'positive'} />
               {stale ? 'Prices stopped' : 'Live prices'}
             </span>
             <button
@@ -256,7 +252,7 @@ export function InstrumentView(props: Props) {
               aria-label={`Sort: ${SORT_LABEL[props.sort]}`}
             >
               {SORT_LABEL[props.sort]}
-              <Ico name="down" size={14} />
+              <Icon name="down" size={14} />
             </button>
           </div>
           <div className="live-grid live-column-heads">
@@ -276,9 +272,7 @@ export function InstrumentView(props: Props) {
               </span>
             </div>
             <i />
-            <span className="align-end" style={{ paddingRight: 6 }}>
-              Live P&amp;L
-            </span>
+            <span className="align-end result-head">Live P&amp;L</span>
             <span className="align-end">R</span>
             <i className="wide-only" />
           </div>
@@ -404,13 +398,9 @@ export function InstrumentView(props: Props) {
                   </span>
                   <div className="live-actions wide-only">
                     {closing ? (
-                      <span className="button-secondary" style={{ opacity: 0.7 }}>
-                        Closing
-                      </span>
+                      <Button disabled>Closing</Button>
                     ) : trade.can.close ? (
-                      <button
-                        type="button"
-                        className="button-secondary"
+                      <Button
                         aria-label={`Close ${tradeName(instrument, trade)}`}
                         onClick={(event) => {
                           event.stopPropagation()
@@ -418,20 +408,17 @@ export function InstrumentView(props: Props) {
                         }}
                       >
                         {bad ? 'Retry' : 'Close'}
-                      </button>
+                      </Button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="live-icon-button"
-                      aria-label={`More for ${tradeName(instrument, trade)}`}
+                    <IconButton
+                      label={`More for ${tradeName(instrument, trade)}`}
+                      icon="dots"
                       aria-haspopup="menu"
                       onClick={(event) => {
                         event.stopPropagation()
                         props.onRowMenu(trade, event.currentTarget)
                       }}
-                    >
-                      <Ico name="dots" />
-                    </button>
+                    />
                   </div>
                 </div>
               )

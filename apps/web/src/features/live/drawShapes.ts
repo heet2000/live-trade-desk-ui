@@ -1,6 +1,6 @@
 import { isDaily, stepOf, type Bar, type Timeframe } from './candles'
 import type { Colour, Mode, Point } from './drawings'
-import { price, signed } from './model'
+import { price, signed } from './tradeNumbers'
 
 // Drawings as plain shapes in pixels: one description to paint them and to find the one under the mouse.
 

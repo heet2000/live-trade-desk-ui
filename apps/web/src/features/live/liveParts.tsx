@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { Ico } from '@desk/ui-kit'
-import { clock, EXIT_WORD, inr, tone, type ClosedRow } from './model'
+import { Button, Icon, Skeleton } from '@desk/ui-kit'
+import { clock, EXIT_WORD, inr, tone, type ClosedRow } from './tradeNumbers'
 
 export function Head({
   label,
@@ -66,7 +66,7 @@ export function StaleBanner({
 }) {
   return (
     <div className="live-banner" role="alert">
-      <Ico name="wifi" size={18} />
+      <Icon name="wifi" size={18} />
       {engineOff ? (
         <span className="live-banner-text">
           The trading engine is not running, so nothing checks your stops and targets now
@@ -79,11 +79,7 @@ export function StaleBanner({
         </span>
       )}
       {reconnecting && <span className="muted">Trying again…</span>}
-      {!engineOff && (
-        <button type="button" className="button-secondary" onClick={onReconnect}>
-          Reconnect now
-        </button>
-      )}
+      {!engineOff && <Button onClick={onReconnect}>Reconnect now</Button>}
     </div>
   )
 }
@@ -97,7 +93,7 @@ export function ClosedToday({ rows, timeZone }: { rows: ClosedRow[]; timeZone: s
           <div className="closed-row" key={row.key}>
             <span>{row.what}</span>
             <span className="dimmed phone-hidden">{row.closed.strategyName}</span>
-            <span className="number dimmed phone-hidden" style={{ fontSize: 12 }}>
+            <span className="number dimmed phone-hidden small-text">
               {clock(row.closed.closedAt, timeZone)}
             </span>
             <span className="dimmed phone-hidden">{EXIT_WORD[row.closed.reason] ?? 'Closed'}</span>
@@ -111,57 +107,21 @@ export function ClosedToday({ rows, timeZone }: { rows: ClosedRow[]; timeZone: s
   )
 }
 
-/** `slim`: a line or two under the chart, not the whole page. */
-export function Empty({
-  title,
-  slim = false,
-  children,
-}: {
-  title: string
-  slim?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div className={`live-empty${slim ? ' slim' : ''}`}>
-      <h2>{title}</h2>
-      {children}
-    </div>
-  )
-}
-
 /** Grey shapes in the final layout, so nothing jumps when the data comes. */
 export function LoadingShapes() {
   return (
     <div aria-busy="true" aria-label="Loading live trades">
       <div className="live-head">
-        {[190, 120, 120].map((width, index) => (
-          <i
-            key={width + index}
-            className="live-skeleton"
-            style={{
-              width,
-              height: index ? 18 : 34,
-              background: 'var(--border-strong)',
-              marginRight: 36,
-            }}
-          />
-        ))}
+        <Skeleton width={190} height={34} />
+        <Skeleton width={120} height={18} />
+        <Skeleton width={120} height={18} />
       </div>
-      <div style={{ paddingTop: 56 }}>
+      <div className="live-loading-rows">
         {[320, 260, 380, 220, 300, 340, 240, 280].map((width, index) => (
-          <div
-            key={String(index)}
-            style={{
-              height: 52,
-              borderBottom: '1px solid var(--border-soft)',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0 24px',
-            }}
-          >
-            <i className="live-skeleton" style={{ width: 150 }} />
-            <i className="live-skeleton" style={{ width, marginLeft: 300, height: 6 }} />
-            <i className="live-skeleton" style={{ width: 70, marginLeft: 'auto' }} />
+          <div key={String(index)}>
+            <Skeleton width={150} />
+            <Skeleton width={width} height={6} />
+            <Skeleton width={70} />
           </div>
         ))}
       </div>

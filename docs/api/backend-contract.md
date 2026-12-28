@@ -62,7 +62,7 @@ Live Trades is the home page: every **open paper trade**, grouped by instrument 
 live P&L in rupees. Today that is one instrument, MCX Gold Petal, traded by the parts of Plan B (HAB, MRB, Trend
 Trade). The shapes allow more instruments, so the page does not need to change for them.
 
-The frontend types are in `packages/live-stream/src/live-types.ts`; they come from the
+The frontend types are in `packages/live-stream/src/liveTypes.ts`; they come from the
 backend's OpenAPI schema (`make gen-types`) and match this section.
 
 ### 3.1 Common rules
@@ -108,7 +108,13 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 | `lastPriceAt` | string \| null | time of `last` |
 | `bookedToday` | number | rupees booked today in this instrument, after costs |
 | `trades` | `LiveTrade[]` | open trades, oldest first |
+| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each and the text under it says it in words. Sent again with every snapshot, so a new price shows at once. Empty while the market is closed, new trades are held back or the engine is not running. An older backend leaves it out: no lines |
 | `closedToday` | `LiveClosedTrade[]` | trades closed today (India trading day), newest first |
+
+`LivePlannedEntry`: `{strategyId, strategyName, side: "buy" | "sell", price, trigger: "touch" | "candle_close",
+candle: string | null, note}`. `buy` opens above `price`, `sell` below it; with `candle_close` a candle of the length
+`candle` ("5m") must close beyond it first. `note` says where the price comes from ("Checkpoint 10:30"). A strategy
+without a price to wait for sends nothing.
 
 `LiveTrade`
 
@@ -240,6 +246,10 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
   `time` is the exchange's time of the trade in epoch **seconds**: it decides the candle. `qty` is
   the quantity traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and
   `ask` can be `null`. An index has `volume: null` and `qty: 0` in every tick: each one is a new value.
+- `depth` is in a frame when the bids or the asks changed (then `ticks` may be `[]`), and in the `snapshot` when the
+  backend knows them: `{"at", "bids": [{"price", "qty", "orders"}, ...], "asks": [...]}`, the best price first, always
+  **all** levels, so the newest replaces the one before. The page shows up to 8; the broker decides how many come (5 for
+  MCX). `orders` can be `null`. An index and an older backend send none.
 - The frontend shows the price and the P&L at the newest tick. Trades still open and close on `live:summary`.
 - A backend without this channel answers `BAD_CHANNEL`; the page then works with `live:summary` alone.
 

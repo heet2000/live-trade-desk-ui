@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkEdit, editFor, parsePrice } from './edit'
+import { checkEdit, editFor, parsePrice } from './levelEdit'
 import { instrument, trade } from '../../test/liveData'
 
 describe('stop and target edit', () => {

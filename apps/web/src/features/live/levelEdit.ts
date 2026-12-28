@@ -1,5 +1,5 @@
 import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
-import { price, stopOk, targetOk } from './model'
+import { price, stopOk, targetOk } from './tradeNumbers'
 
 /** The stop and target fields of the trade being edited, as typed. */
 export interface Edit {

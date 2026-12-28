@@ -1,3 +1,4 @@
+import { Button, Segmented } from '@desk/ui-kit'
 import {
   CandlestickSeries,
   createChart,
@@ -14,14 +15,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { errorMessage } from '@desk/api-client'
 import { useDesk, type LiveInstrument } from '@desk/live-stream'
-import { useUi } from '../../lib/ui'
-import { price, signed } from './model'
+import { useDisplaySettings } from '../../lib/displaySettings'
+import { price, signed } from './tradeNumbers'
 import { wheelOnPrices } from './priceZoom'
 import { fetchCandles } from './chartApi'
 import { CandleBook, isDaily, TIMEFRAMES, type Bar, type Timeframe } from './candles'
 import { useChartView, type ChartStyle } from './chartView'
 import { DrawControl } from './drawControl'
 import { DrawOver, DrawTools } from './DrawTools'
+import { NextEntries } from './NextEntries'
+import { PriceLines } from './priceLines'
+import { tradeLines } from './tradeLines'
 
 /** Load older candles when fewer than this are left of the screen. */
 const NEAR_THE_START = 80
@@ -43,6 +47,7 @@ interface Parts {
   candles: ISeriesApi<'Candlestick'>
   line: ISeriesApi<'Line'>
   volume: ISeriesApi<'Histogram'>
+  priceLines: PriceLines
 }
 
 const toChartTime = (time: number) => time as UTCTimestamp
@@ -129,12 +134,18 @@ function fadeFrom(chart: IChartApi, box: HTMLElement) {
 export default function PriceChart({
   instrument,
   timeZone,
+  chosen = null,
+  stale = false,
 }: {
   instrument: LiveInstrument
   timeZone: string
+  /** The trade that is open in the side panel: its stop and target are drawn too. */
+  chosen?: string | null
+  /** The snapshot is old: what comes next is not known. */
+  stale?: boolean
 }) {
   const { instrumentId: id, name, priceDecimals: decimals } = instrument
-  const theme = useUi((state) => state.theme)
+  const theme = useDisplaySettings((state) => state.theme)
   const { timeframe, style, set } = useChartView()
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
@@ -224,6 +235,7 @@ export default function PriceChart({
       }),
       candles: chart.addSeries(CandlestickSeries),
       line: chart.addSeries(LineSeries, { lineWidth: 2 }),
+      priceLines: new PriceLines(),
     }
     chartParts.volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
     parts.current = chartParts
@@ -329,6 +341,20 @@ export default function PriceChart({
     chartParts.candles.applyOptions({ visible: style === 'candles' })
     chartParts.line.applyOptions({ visible: style === 'line' })
   }, [style])
+
+  // ------------------------------------------------------------ open trades and next entries, as the backend sends them
+  const now = stale ? { ...instrument, plannedEntries: [] } : instrument
+  const lines = JSON.stringify(tradeLines(now, chosen)) // a snapshot without news draws nothing
+  useEffect(() => {
+    const chartParts = parts.current
+    if (!chartParts || !box.current) return
+    const palette = colours(box.current)
+    chartParts.priceLines.show(
+      style === 'line' ? chartParts.line : chartParts.candles,
+      JSON.parse(lines) as ReturnType<typeof tradeLines>,
+      { buy: palette.info, sell: palette.text, stop: palette.neg, target: palette.pos },
+    )
+  }, [lines, style, theme])
 
   // ------------------------------------------------------------ the time frame
   useEffect(() => {
@@ -456,44 +482,35 @@ export default function PriceChart({
   return (
     <section className="live-chart" aria-label={`${instrument.name} chart`}>
       <div className="tools">
-        <div role="group" aria-label="Time frame" className="button-group">
-          {TIMEFRAMES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === timeframe}
-              onClick={() => {
-                set({ timeframe: option })
-              }}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          slim
+          label="Time frame"
+          value={timeframe}
+          options={TIMEFRAMES.map((option) => ({ value: option, label: option }))}
+          onChange={(option) => {
+            set({ timeframe: option })
+          }}
+        />
         <span className="grow" />
-        <div className="button-group">
-          <button
-            type="button"
-            title="Back to the newest candles. A double click on the prices resets only the prices."
-            onClick={resetView}
-          >
-            Reset view
-          </button>
-        </div>
-        <div role="group" aria-label="Chart style" className="button-group">
-          {(['candles', 'line'] as const).map((chartStyle) => (
-            <button
-              key={chartStyle}
-              type="button"
-              aria-pressed={chartStyle === style}
-              onClick={() => {
-                set({ style: chartStyle })
-              }}
-            >
-              {chartStyle === 'candles' ? 'Candles' : 'Line'}
-            </button>
-          ))}
-        </div>
+        <Button
+          kind="quiet"
+          title="Back to the newest candles. A double click on the prices resets only the prices."
+          onClick={resetView}
+        >
+          Reset view
+        </Button>
+        <Segmented
+          slim
+          label="Chart style"
+          value={style}
+          options={[
+            { value: 'candles' as const, label: 'Candles' },
+            { value: 'line' as const, label: 'Line' },
+          ]}
+          onChange={(chartStyle) => {
+            set({ style: chartStyle })
+          }}
+        />
       </div>
       <div className="stage">
         <DrawTools
@@ -528,20 +545,19 @@ export default function PriceChart({
           {error && (
             <div className="chart-error" role="alert">
               <p>Could not load the chart. {error}</p>
-              <button
-                type="button"
-                className="button-secondary"
+              <Button
                 onClick={() => {
                   setFailed(null)
                   setAttempt((previous) => previous + 1)
                 }}
               >
                 Load again
-              </button>
+              </Button>
             </div>
           )}
         </div>
       </div>
+      <NextEntries instrument={now} />
       {until !== null && (
         <p className="note">
           Candles up to {formats(timeframe, timeZone).full(until)}. Log in to your broker in Settings to get

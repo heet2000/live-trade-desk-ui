@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import type { LiveSnapshot, LiveTick, LiveTicksFrame } from './live-types'
+import type { LiveDepth, LiveSnapshot, LiveTick, LiveTicksFrame } from './liveTypes'
 
 export interface DeskStats {
   gaps: number
@@ -18,6 +18,8 @@ export interface DeskData {
   liveAt: number
   /** Every price update, by instrument (channels ticks:<instrumentId>). */
   ticks: Record<string, LiveTicks>
+  /** The newest bids and asks, by instrument (same channels). */
+  depth: Record<string, LiveDepth>
   /** Date.now() when the socket last said anything: a frame, a heartbeat or an answer to a ping.
    * The backend sends live:summary only when something changed, so a quiet page is not a dead one. */
   heardAt: number
@@ -47,7 +49,7 @@ interface DeskState extends DeskData {
   reset: () => void
 }
 
-const EMPTY: DeskData = { live: null, liveAt: 0, ticks: {}, heardAt: 0 }
+const EMPTY: DeskData = { live: null, liveAt: 0, ticks: {}, depth: {}, heardAt: 0 }
 const NO_STATS: DeskStats = {
   gaps: 0,
   resyncs: 0,
@@ -70,6 +72,7 @@ const isTrade = (tick: LiveTick) => tick.qty > 0 || tick.volume === null
 
 /** The ticks after one more frame. Snapshots repeat ticks this page has: `id` tells which ones. */
 export function addTicks(old: LiveTicks | undefined, frame: LiveTicksFrame): LiveTicks | undefined {
+  if (!frame.ticks.length) return old
   const known = new Set(old?.trades.map((tick) => tick.id))
   const trades = [
     ...(old?.trades ?? []),
@@ -88,8 +91,13 @@ export function addTicks(old: LiveTicks | undefined, frame: LiveTicksFrame): Liv
 export function reduceFrame(state: DeskData, ch: string, data: unknown, now = Date.now()): DeskData {
   if (ch.startsWith(TICKS)) {
     const id = ch.slice(TICKS.length)
-    const next = addTicks(state.ticks[id], data as LiveTicksFrame)
-    return next ? { ...state, ticks: { ...state.ticks, [id]: next } } : state
+    const frame = data as LiveTicksFrame
+    const next = addTicks(state.ticks[id], frame)
+    const ticks = next && next !== state.ticks[id] ? { ...state.ticks, [id]: next } : state.ticks
+    // a frame without depth: the bids and asks did not change
+    const newer = frame.depth && frame.depth.at >= (state.depth[id]?.at ?? 0)
+    const depth = newer && frame.depth ? { ...state.depth, [id]: frame.depth } : state.depth
+    return ticks === state.ticks && depth === state.depth ? state : { ...state, ticks, depth }
   }
   if (ch !== LIVE_CHANNEL) return state
   return { ...state, live: data as LiveSnapshot, liveAt: now }

@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { useUi } from '../lib/ui'
-import { mockApi, renderPage, reply } from '../test/utils'
+import { useDisplaySettings } from '../lib/displaySettings'
+import { mockApi, renderPage, reply } from '../test/mockPage'
 import { SettingsPage } from './SettingsPage'
 
 const settings = {
@@ -54,8 +54,8 @@ describe('Settings', () => {
       display: { timezone: 'UTC', theme: 'light' },
       alerts: { telegram: true, telegram_fills: false, telegram_stops: false, telegram_limits: false },
     })
-    expect(useUi.getState().timeZone).toBe('UTC')
-    expect(useUi.getState().themePreference).toBe('light')
+    expect(useDisplaySettings.getState().timeZone).toBe('UTC')
+    expect(useDisplaySettings.getState().themePreference).toBe('light')
   })
 
   it('a refused save shows the reason and keeps the draft', async () => {

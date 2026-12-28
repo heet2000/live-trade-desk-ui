@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react'
 
 import { api } from '@desk/api-client'
 import type { LiveInstrument, LivePrices, LiveTrade } from '@desk/live-stream'
-import { Ico } from '@desk/ui-kit'
-import { checkEdit, editFor, type Edit } from './edit'
+import { Button, Columns, IconButton, TextField } from '@desk/ui-kit'
+import { checkEdit, editFor, type Edit } from './levelEdit'
 import { Side } from './InstrumentView'
-import { historyText, inr, pnl, pnlAt, price, qty, riskMultiple, tone, when } from './model'
+import { historyText, inr, pnl, pnlAt, price, qty, riskMultiple, tone, when } from './tradeNumbers'
 
 /** Price of the instrument since the trade opened (GET /api/v1/live/trades/{key}/prices); optional: without it no line. */
 function usePrices(tradeKey: string, tick: number) {
@@ -130,15 +130,7 @@ export function SidePanel({
           {qty(instrument, trade.qty)}, {trade.strategyName}
         </h2>
         <span className="grow" />
-        <button
-          type="button"
-          className="live-icon-button"
-          data-close-panel
-          aria-label="Close panel"
-          onClick={onDismiss}
-        >
-          <Ico name="x" />
-        </button>
+        <IconButton label="Close panel" icon="x" data-close-panel onClick={onDismiss} />
       </header>
       <div className="live-panel-total">
         <span className={`number ${tone(value)}`}>{inr(value)}</span>
@@ -172,90 +164,67 @@ export function SidePanel({
           )
         })}
       </div>
-      <div className="live-two-columns">
-        <div className="live-field">
-          <label htmlFor="live-stop">Stop</label>
-          <input
-            id="live-stop"
-            className="number"
-            inputMode="decimal"
-            autoComplete="off"
-            disabled={!trade.can.editLevels}
-            aria-invalid={check ? !check.stopOk : false}
-            aria-describedby="live-stop-note"
-            value={current.stopText}
-            onChange={(event) => {
-              onEdit({ ...current, stopText: event.target.value })
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
-            }}
-          />
-          <p id="live-stop-note" className={stopHint.className}>
-            {stopHint.text}
-          </p>
-        </div>
-        <div className="live-field">
-          <label htmlFor="live-target">Target</label>
-          <input
-            id="live-target"
-            className="number"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="Trailing"
-            disabled={!trade.can.editLevels}
-            aria-invalid={check ? !check.targetOk : false}
-            aria-describedby="live-target-note"
-            value={current.targetText}
-            onChange={(event) => {
-              onEdit({ ...current, targetText: event.target.value })
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
-            }}
-          />
-          <p id="live-target-note" className={targetHint.className}>
-            {targetHint.text}
-          </p>
-        </div>
-      </div>
-      {!trade.can.editLevels && (
-        <p className="muted" style={{ margin: 0 }}>
-          This strategy sets its own stop and target.
-        </p>
-      )}
-      <div className="live-two-columns">
+      <Columns>
+        <TextField
+          label="Stop"
+          mono
+          inputMode="decimal"
+          autoComplete="off"
+          disabled={!trade.can.editLevels}
+          invalid={check ? !check.stopOk : false}
+          note={stopHint.text}
+          noteTone={stopHint.className}
+          value={current.stopText}
+          onChange={(event) => {
+            onEdit({ ...current, stopText: event.target.value })
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
+          }}
+        />
+        <TextField
+          label="Target"
+          mono
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="Trailing"
+          disabled={!trade.can.editLevels}
+          invalid={check ? !check.targetOk : false}
+          note={targetHint.text}
+          noteTone={targetHint.className}
+          value={current.targetText}
+          onChange={(event) => {
+            onEdit({ ...current, targetText: event.target.value })
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && dirty && check.stopOk && check.targetOk) onSave()
+          }}
+        />
+      </Columns>
+      {!trade.can.editLevels && <p className="muted">This strategy sets its own stop and target.</p>}
+      <Columns>
         {edit && dirty ? (
           <>
-            <button type="button" className="button-secondary" onClick={onCancelEdit}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={!check.stopOk || !check.targetOk || saving}
-              onClick={onSave}
-            >
+            <Button onClick={onCancelEdit}>Cancel</Button>
+            <Button kind="primary" disabled={!check.stopOk || !check.targetOk || saving} onClick={onSave}>
               {saving ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className="button-secondary"
+            <Button
               disabled={trade.qty <= 1 || !trade.can.closePart}
               title={trade.qty <= 1 ? 'Only 1 unit is open' : undefined}
               onClick={onClosePart}
             >
               Close part
-            </button>
-            <button type="button" className="button-danger" disabled={!trade.can.close} onClick={onClose}>
+            </Button>
+            <Button kind="danger" disabled={!trade.can.close} onClick={onClose}>
               Close trade
-            </button>
+            </Button>
           </>
         )}
-      </div>
+      </Columns>
       <div className="live-history">
         <h3>History</h3>
         {trade.history

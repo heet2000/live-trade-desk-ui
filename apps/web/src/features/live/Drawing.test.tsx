@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDesk } from '@desk/live-stream'
 import { FakeChart } from '../../test/fakeChart'
 import { instrument } from '../../test/liveData'
-import { mockApi, renderPage } from '../../test/utils'
+import { mockApi, renderPage } from '../../test/mockPage'
 import { useChartView } from './chartView'
 import { movePoint } from './drawControl'
 import type { DrawLayer, Scene } from './drawLayer'
@@ -18,7 +18,7 @@ import {
   type Drawing,
 } from './drawings'
 import PriceChart from './PriceChart'
-import { ToastView } from './toast'
+import { ToastView } from './ToastView'
 import { useToast } from './toastStore'
 
 // The stand-in chart: a candle every 10 px from 0, the price is 200 - y. 30 candles of one minute.

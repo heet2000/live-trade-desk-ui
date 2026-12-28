@@ -1,0 +1,32 @@
+/* Settings: the panels beside each other while there is room. */
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--gap-large);
+}
+.settings-inset {
+  padding-left: 16px;
+}
+/* the steps of the broker login */
+.step-title {
+  margin: 0;
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+}
+.step-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.step-code {
+  display: flex;
+  gap: var(--gap-small);
+  margin-top: 8px;
+}
+.step-code .input {
+  flex: 1;
+}
+.step ul,
+.step p {
+  margin: 0;
+  line-height: 1.7;
+}

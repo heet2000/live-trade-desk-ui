@@ -2,11 +2,11 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { ticksChannel, useDesk, type LiveSnapshot, type LiveTick } from '@desk/live-stream'
-import { instrument, snapshot, tick } from '../../test/liveData'
-import { mockApi, renderPage } from '../../test/utils'
+import { ticksChannel, useDesk, type LiveDepth, type LiveSnapshot, type LiveTick } from '@desk/live-stream'
+import { depth, instrument, snapshot, tick } from '../../test/liveData'
+import { mockApi, renderPage } from '../../test/mockPage'
 import { LivePage } from './LivePage'
-import { atTicks, tickTime } from './model'
+import { atTicks, tickTime } from './tradeNumbers'
 import { EMPTY_TABS, useTabs } from './tabs'
 
 const quiet = snapshot([instrument({ trades: [] })])
@@ -18,6 +18,17 @@ const send = (...ticks: LiveTick[]) => {
       .applyFrames([
         { ch: ticksChannel('MCX-GOLDPETAL'), type: 'delta', data: { instrumentId: 'MCX-GOLDPETAL', ticks } },
       ])
+  })
+}
+const sendDepth = (newest: LiveDepth, ...ticks: LiveTick[]) => {
+  act(() => {
+    useDesk.getState().applyFrames([
+      {
+        ch: ticksChannel('MCX-GOLDPETAL'),
+        type: 'delta',
+        data: { instrumentId: 'MCX-GOLDPETAL', ticks, depth: newest },
+      },
+    ])
   })
 }
 const rows = () =>
@@ -82,6 +93,45 @@ describe('live ticks', () => {
     send(tick(2, 9810))
     expect(screen.getByRole('button', { name: 'Buy 3 g, HAB, +₹30' })).toBeInTheDocument()
     expect(screen.getByText('+₹30', { selector: '.live-profit' }).className).toMatch(/fall-(even|odd)/)
+  })
+})
+
+describe('the best bids and asks beside the ticks', () => {
+  const depthRows = () =>
+    within(screen.getByRole('table', { name: /bids and asks/ }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => [...row.children].map((cell) => cell.textContent))
+
+  it('shows every level the broker sends, and each change at once, also without a trade', async () => {
+    await open(quiet)
+    expect(screen.getByRole('region', { name: 'Bids and asks' })).toHaveTextContent('No bids and asks yet')
+    sendDepth(depth(12396))
+    expect(screen.getByRole('table', { name: 'Best 5 bids and asks' })).toBeInTheDocument()
+    expect(depthRows()).toHaveLength(5)
+    expect(depthRows()[0]).toEqual(['1', '10', '12,396', '12,399', '10', '1'])
+    expect(depthRows()[4]).toEqual(['5', '14', '12,392', '12,403', '14', '5'])
+    sendDepth(depth(12397))
+    expect(depthRows()[0]?.[2]).toBe('12,397')
+    send(tick(1, 9823)) // a tick alone leaves them as they are
+    expect(depthRows()[0]?.[2]).toBe('12,397')
+  })
+
+  it('shows 8 at most, and a dash where one side is shorter', async () => {
+    await open(quiet)
+    sendDepth(depth(12396, {}, 20))
+    expect(depthRows()).toHaveLength(8)
+    sendDepth(depth(12396, { asks: [{ price: 12399, qty: 1500, orders: null }] }))
+    expect(depthRows()[0]?.slice(3)).toEqual(['12,399', '1,500', '–'])
+    expect(depthRows()[1]?.slice(3)).toEqual(['–', '–', '–'])
+  })
+
+  it('says when they last changed, and that an index has none', async () => {
+    await open(quiet)
+    sendDepth(depth(12396, { at: Date.now() - 60_000 }))
+    expect(screen.getByRole('table', { name: /last change/ })).toBeInTheDocument()
+    sendDepth(depth(1, { bids: [], asks: [] }), tick(1, 25000, { volume: null, bid: null, ask: null }))
+    expect(screen.getByText('An index has no bids and asks.')).toBeInTheDocument()
   })
 })
 

@@ -1,8 +1,8 @@
 import type { LiveInstrument, LiveSnapshot } from '@desk/live-stream'
-import { Ico } from '@desk/ui-kit'
-import { closedRows, ifStopsHit, inr, pnl, price, tone, total, trades } from './model'
+import { Button, EmptyState, Icon } from '@desk/ui-kit'
+import { closedRows, ifStopsHit, inr, pnl, price, tone, total, trades } from './tradeNumbers'
 import { PriceFact } from './LivePrice'
-import { ClosedToday, Empty, Fact, Head } from './parts'
+import { ClosedToday, Fact, Head } from './liveParts'
 
 /** The pinned "All live" tab: every instrument with open trades, its total and one small bar per trade. */
 export function AllView({
@@ -24,7 +24,7 @@ export function AllView({
   stale: boolean
   timeZone: string
   banner: React.ReactNode
-  /** The live chart, for a page without a trade. */
+  /** The live chart: of the first instrument without a trade, else of the only instrument. */
   chart: React.ReactNode
   /** The live ticks. */
   tape: React.ReactNode
@@ -61,17 +61,15 @@ export function AllView({
         <div className="live-body">
           <div className="live-scroll">
             {chart}
-            <Empty title="No open trades" slim={chart !== null}>
+            <EmptyState title="No open trades" slim={chart !== null}>
               <p>
                 {snapshot.strategiesRunning > 0
                   ? `${String(snapshot.strategiesRunning)} ${snapshot.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running and waiting for a signal. `
                   : 'No strategy is paper trading right now. '}
                 The first trade opens its own tab here.
               </p>
-              <button type="button" className="button-secondary" onClick={onStrategies}>
-                See strategies
-              </button>
-            </Empty>
+              <Button onClick={onStrategies}>See strategies</Button>
+            </EmptyState>
             {tape}
           </div>
         </div>
@@ -94,7 +92,7 @@ export function AllView({
       {banner}
       <div className="live-body">
         <div className="live-scroll">
-          <div className="live-overview overview-head live-column-heads" style={{ position: 'static' }}>
+          <div className="live-overview overview-head live-column-heads">
             <span>Instrument</span>
             <span className="align-end">Live price</span>
             <i />
@@ -118,12 +116,12 @@ export function AllView({
               >
                 <span>
                   <b>{instrument.name}</b>
-                  <span className="dimmed" style={{ fontSize: 12 }}>
+                  <span className="dimmed small-text">
                     {instrument.trades.length} open {instrument.trades.length > 1 ? 'trades' : 'trade'}
                     {hidden.has(instrument.instrumentId) ? ', tab hidden' : ''}
                   </span>
                 </span>
-                <span className="number align-end phone-hidden" style={{ fontSize: 14 }}>
+                <span className="number align-end phone-hidden medium-text">
                   {price(instrument.last, instrument.priceDecimals)}
                 </span>
                 <i className="phone-hidden" />
@@ -158,21 +156,19 @@ export function AllView({
                     </>
                   )}
                 </span>
-                <span
-                  className={`number align-end phone-hidden ${tone(instrument.bookedToday)}`}
-                  style={{ fontSize: 14 }}
-                >
+                <span className={`number align-end phone-hidden medium-text ${tone(instrument.bookedToday)}`}>
                   {inr(instrument.bookedToday)}
                 </span>
                 <span className={`number align-end big ${stale ? 'dimmed' : tone(openPnl)}`}>
                   {inr(openPnl)}
                 </span>
-                <span className="dimmed" style={{ justifySelf: 'end' }}>
-                  <Ico name="right" size={18} />
+                <span className="dimmed open-mark">
+                  <Icon name="right" size={18} />
                 </span>
               </button>
             )
           })}
+          {only && chart}
           {tape}
           <ClosedToday rows={closed} timeZone={timeZone} />
         </div>

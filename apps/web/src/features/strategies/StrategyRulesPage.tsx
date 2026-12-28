@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { ApiError, apiBlob, errorMessage } from '@desk/api-client'
-import { ErrorBanner, Ico, Loading } from '@desk/ui-kit'
+import { Button, ButtonLink, ErrorBanner, Icon, Loading, Notice, Row, Stack } from '@desk/ui-kit'
 import { registryKeys, useRegistryDetail, type Strategy } from '../../shared/registry'
 import { noPdfApi, rulesPdfPath } from './rulesPdf'
 import { StateChip } from './StateChip'
@@ -19,7 +19,7 @@ export function StrategyRulesPage() {
   if (!strategy) {
     const missing = detail.error instanceof ApiError && detail.error.status === 404
     return (
-      <div className="stack" style={{ gap: 16 }}>
+      <Stack>
         <Back />
         <h1 className="page-title">{missing ? 'No such strategy' : 'Could not load the strategy'}</h1>
         {missing ? (
@@ -27,31 +27,31 @@ export function StrategyRulesPage() {
         ) : (
           <ErrorBanner error={detail.error} />
         )}
-      </div>
+      </Stack>
     )
   }
   return (
-    <div className="stack" style={{ gap: 12 }}>
+    <Stack gap="medium">
       <Back />
       <header className="strategy-head">
         <div className="strategy-title">
           <h1 className="page-title">{strategy.name}</h1>
           <StateChip state={strategy.state} />
         </div>
-        <span className="strategy-meta muted numeric">
+        <span className="strategy-meta muted number">
           {strategy.strategyId} · v{strategy.version} · {strategy.instruments.join(', ')} ·{' '}
           {strategy.timeframe}
         </span>
       </header>
       <RulesPdf detail={strategy} />
-    </div>
+    </Stack>
   )
 }
 
 function Back() {
   return (
     <Link className="strategy-back" to="/strategies">
-      <Ico name="left" /> All strategies
+      <Icon name="left" /> All strategies
     </Link>
   )
 }
@@ -66,7 +66,7 @@ function RulesPdf({ detail: strategy }: { detail: Strategy }) {
   if (pdf.isPending) return <Loading height={480} />
   if (pdf.isError) {
     return (
-      <div className="notice" role="status">
+      <Notice>
         {noPdfApi(pdf.error) ? (
           <>
             <strong>The rules PDF needs a newer backend.</strong> Update the backend and restart it.
@@ -74,12 +74,10 @@ function RulesPdf({ detail: strategy }: { detail: Strategy }) {
         ) : (
           <>
             <strong>Could not load the rules PDF.</strong> {errorMessage(pdf.error)}{' '}
-            <button type="button" className="button-secondary" onClick={() => void pdf.refetch()}>
-              Try again
-            </button>
+            <Button onClick={() => void pdf.refetch()}>Try again</Button>
           </>
         )}
-      </div>
+      </Notice>
     )
   }
   return (
@@ -108,14 +106,14 @@ function PdfFrame({ blob, name, file }: { blob: Blob; name: string; file: string
   }, [url])
   return (
     <>
-      <div className="row" style={{ gap: 8 }}>
-        <a className="button-secondary" href={url} target="_blank" rel="noreferrer">
+      <Row gap="small">
+        <ButtonLink href={url} target="_blank" rel="noreferrer">
           Open the PDF
-        </a>
-        <a className="button-secondary" href={url} download={file}>
+        </ButtonLink>
+        <ButtonLink href={url} download={file}>
           Save the PDF
-        </a>
-      </div>
+        </ButtonLink>
+      </Row>
       <iframe className="strategy-pdf" src={url} title={`Rules of ${name} (PDF)`} />
     </>
   )

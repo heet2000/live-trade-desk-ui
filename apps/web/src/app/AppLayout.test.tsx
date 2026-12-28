@@ -1,14 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
 import { snapshot } from '../test/liveData'
 import { PLAN_B } from '../test/strategyData'
-import { mockApi } from '../test/utils'
-import { useUi } from '../lib/ui'
+import { mockApi } from '../test/mockPage'
 import { createRoutes } from './router'
 
 /** A WebSocket that never connects: the rail and the pages must work without frames. */
@@ -61,37 +59,12 @@ describe('left rail', () => {
     expect(within(rail).getByRole('button', { name: /Kill switch/ })).toBeInTheDocument()
   })
 
-  it('switches the theme from the rail', async () => {
+  it('has no theme button: the theme is in Settings only', async () => {
     mockApi({ 'GET /api/auth/me': account })
-    const user = userEvent.setup()
     open('/')
-    await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
-    await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }))
-    expect(screen.getByRole('button', { name: 'Theme, now dark' })).toBeInTheDocument()
-    expect(document.documentElement.dataset.theme).toBe('dark')
-  })
-
-  it('saves the theme picked in the rail with the other settings', async () => {
-    const saved = {
-      display: { timezone: 'UTC', theme: 'system' },
-      alerts: { telegram: true, telegram_fills: true, telegram_stops: true, telegram_limits: false },
-    }
-    const calls = mockApi({
-      'GET /api/auth/me': account,
-      'GET /api/settings': saved,
-      'PUT /api/settings': { ...saved, display: { timezone: 'UTC', theme: 'light' } },
-    })
-    const user = userEvent.setup()
-    open('/')
-    await vi.waitFor(() => {
-      expect(useUi.getState().timeZone).toBe('UTC')
-    })
-    await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
-    await user.click(screen.getByRole('menuitemradio', { name: 'Light' }))
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-      display: { timezone: 'UTC', theme: 'light' },
-      alerts: saved.alerts,
-    })
+    const rail = await screen.findByRole('navigation', { name: 'Pages' })
+    expect(within(rail).queryByText(/theme/i)).toBeNull()
+    expect(within(rail).getAllByRole('button')).toHaveLength(1) // the kill switch
   })
 
   it('opens one WebSocket', async () => {

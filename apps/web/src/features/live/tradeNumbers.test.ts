@@ -28,7 +28,7 @@ import {
   tradeName,
   trades,
   when,
-} from './model'
+} from './tradeNumbers'
 import { instrument, trade } from '../../test/liveData'
 
 describe('Live Trades P&L (gross, from the API pointValue)', () => {

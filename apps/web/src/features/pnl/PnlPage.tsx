@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { ApiError } from '@desk/api-client'
-import { ErrorBanner, Loading, PageHeader } from '@desk/ui-kit'
-import { useUi } from '../../lib/ui'
+import { ErrorBanner, Loading, Notice, PageHeader, SelectField } from '@desk/ui-kit'
+import { useDisplaySettings } from '../../lib/displaySettings'
 import { useRegistry } from '../../shared/registry'
 import { inr, tone } from '../../shared/trading'
 import { Calendar } from './Calendar'
 import { History } from './History'
-import { todayInIndia, useStrategyPnl, type StrategyPnl } from './pnl'
+import { todayInIndia, useStrategyPnl, type StrategyPnl } from './pnlCalendar'
 import './pnl.css'
 
 /** Profit and loss of one strategy's closed paper trades: a month by day, and every trade. */
@@ -27,28 +27,25 @@ export function PnlPage() {
         subtitle="Closed paper trades, after costs"
         actions={
           rows.length > 0 && (
-            <label className="field pnl-pick">
-              <span className="field-label">Strategy</span>
-              <select
-                className="input"
-                value={picked?.strategyId}
-                onChange={(event) => {
-                  setParams({ strategy: event.target.value }, { replace: true })
-                }}
-              >
-                {rows.map((strategy) => (
-                  <option key={strategy.strategyId} value={strategy.strategyId}>
-                    {strategy.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label="Strategy"
+              value={picked?.strategyId}
+              onChange={(event) => {
+                setParams({ strategy: event.target.value }, { replace: true })
+              }}
+            >
+              {rows.map((strategy) => (
+                <option key={strategy.strategyId} value={strategy.strategyId}>
+                  {strategy.name}
+                </option>
+              ))}
+            </SelectField>
           )
         }
       />
       <ErrorBanner error={registry.error} />
       {missing ? (
-        <p className="notice">P&L needs a newer backend. Update the backend and restart it.</p>
+        <Notice>P&L needs a newer backend. Update the backend and restart it.</Notice>
       ) : (
         <ErrorBanner error={pnl.error} />
       )}
@@ -64,7 +61,7 @@ export function PnlPage() {
 
 /** One strategy. It is made new for another one: its month and day begin again. */
 function Results({ data }: { data: StrategyPnl }) {
-  const timeZone = useUi((state) => state.timeZone)
+  const timeZone = useDisplaySettings((state) => state.timeZone)
   const today = todayInIndia()
   const [month, setMonth] = useState(today.slice(0, 7))
   const [day, setDay] = useState<string | null>(null)
@@ -74,19 +71,19 @@ function Results({ data }: { data: StrategyPnl }) {
       <dl className="pnl-total">
         <div>
           <dt>Total P&L</dt>
-          <dd className={`numeric ${tone(total.pnl)}`}>{inr(total.pnl)}</dd>
+          <dd className={`number ${tone(total.pnl)}`}>{inr(total.pnl)}</dd>
         </div>
         <div>
           <dt>Closed trades</dt>
-          <dd className="numeric">{total.trades}</dd>
+          <dd className="number">{total.trades}</dd>
         </div>
         <div>
           <dt>Won</dt>
-          <dd className="numeric">{total.won}</dd>
+          <dd className="number">{total.won}</dd>
         </div>
         <div>
           <dt>Lost</dt>
-          <dd className="numeric">{total.lost}</dd>
+          <dd className="number">{total.lost}</dd>
         </div>
       </dl>
       <Calendar

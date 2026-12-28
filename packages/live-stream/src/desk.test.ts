@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { addTicks, KEEP_TICKS, LIVE_CHANNEL, reduceFrame, ticksChannel, useDesk } from './desk-store'
-import { DeskStream } from './desk-stream'
-import type { LiveSnapshot, LiveTick } from './live-types'
+import { addTicks, KEEP_TICKS, LIVE_CHANNEL, reduceFrame, ticksChannel, useDesk } from './deskStore'
+import { DeskStream } from './deskStream'
+import type { LiveSnapshot, LiveTick } from './liveTypes'
 import { FakeSocket } from './testing'
 
 function stream() {

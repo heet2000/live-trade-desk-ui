@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { mockApi, renderPage } from '../test/utils'
+import { mockApi, renderPage } from '../test/mockPage'
 import { LoginPage } from './LoginPage'
 
 const user = {

@@ -1,23 +1,22 @@
+import { Button, EmptyState, Menu, menuAt, type MenuAt, MenuItem } from '@desk/ui-kit'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { errorMessage } from '@desk/api-client'
 import { LIVE_CHANNEL, ticksChannel, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
-import { useUi } from '../../lib/ui'
+import { useDisplaySettings } from '../../lib/displaySettings'
 import { tradedInstruments, useRegistry } from '../../shared/registry'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
 import { AllView } from './AllView'
 import { Chart } from './Chart'
 import { asInstrument, useChartInstruments } from './chartApi'
 import { CloseAllDialog, CloseTradeDialog } from './Dialogs'
-import { diff, openCounts } from './events'
-import { checkEdit, editFor, type Edit } from './edit'
+import { diff, openCounts } from './liveEvents'
+import { checkEdit, editFor, type Edit } from './levelEdit'
 import { InstrumentView } from './InstrumentView'
 import { LiveTape } from './LivePrice'
-import { closeInstrument, closeTrade, notBuilt, setLevels, useLiveSnapshot } from './live'
-import { Menu } from './Menu'
-import { menuAt, type MenuAt } from './menuPlace'
+import { closeInstrument, closeTrade, notBuilt, setLevels, useLiveSnapshot } from './liveQueries'
 import {
   atTicks,
   canStopToEntry,
@@ -32,8 +31,8 @@ import {
   tradeName,
   trades,
   type SortOrder,
-} from './model'
-import { Empty, LoadingShapes, StaleBanner } from './parts'
+} from './tradeNumbers'
+import { LoadingShapes, StaleBanner } from './liveParts'
 import { SidePanel } from './SidePanel'
 import { TabStrip } from './TabStrip'
 import { ALL, hide, move, reconcile, show, useTabs } from './tabs'
@@ -73,21 +72,19 @@ function LiveBody() {
     if (query.isError && notBuilt(query.error)) {
       return (
         <div className="live">
-          <Empty title="Live trades need a newer backend">
+          <EmptyState title="Live trades need a newer backend">
             <p>Update the backend and restart it. Every other page works.</p>
-          </Empty>
+          </EmptyState>
         </div>
       )
     }
     if (query.isError) {
       return (
         <div className="live">
-          <Empty title="Could not load live trades">
+          <EmptyState title="Could not load live trades">
             <p>{errorMessage(query.error)}</p>
-            <button type="button" className="button-secondary" onClick={() => void query.refetch()}>
-              Try again
-            </button>
-          </Empty>
+            <Button onClick={() => void query.refetch()}>Try again</Button>
+          </EmptyState>
         </div>
       )
     }
@@ -132,7 +129,7 @@ function Desk({
   status: DeskStatus
 }) {
   const navigate = useNavigate()
-  const timeZone = useUi((state) => state.timeZone)
+  const timeZone = useDisplaySettings((state) => state.timeZone)
   const stream = useContext(DeskStreamContext)
   const tell = useToast((state) => state.tell)
   const { tabs, hidden, active, set } = useTabs()
@@ -154,6 +151,7 @@ function Desk({
 
   // what is on screen: the snapshot at the price of the newest tick
   const ticks = useDesk((state) => state.ticks)
+  const depth = useDesk((state) => state.depth)
   const shown = useMemo(() => atTicks(snapshot, ticks), [snapshot, ticks])
   // and every other instrument that has a chart
   const charts = useChartInstruments()
@@ -472,6 +470,7 @@ function Desk({
       <LiveTape
         instrument={instrument}
         ticks={ticks[instrument.instrumentId]}
+        depth={depth[instrument.instrumentId]}
         timeZone={timeZone}
         now={now}
       />
@@ -532,7 +531,7 @@ function Desk({
           stale={stale}
           timeZone={timeZone}
           banner={banner}
-          chart={home ? <Chart instrument={home} timeZone={timeZone} /> : null}
+          chart={home ? <Chart instrument={home} timeZone={timeZone} stale={stale} /> : null}
           tape={tapeOf(shown.instruments.length > 1 ? undefined : home)}
           onShow={select}
           onStrategies={() => void navigate('/strategies')}
@@ -556,7 +555,7 @@ function Desk({
               (listedInstrument) => listedInstrument.instrumentId === instrument.instrumentId,
             )
           }
-          chart={<Chart instrument={instrument} timeZone={timeZone} />}
+          chart={<Chart instrument={instrument} timeZone={timeZone} chosen={selected} stale={stale} />}
           tape={tapeOf(instrument)}
           onFilter={setFilter}
           onSort={() => {
@@ -640,52 +639,45 @@ function Desk({
             setMenu(null)
           }}
         >
-          <button
-            type="button"
-            role="menuitem"
+          <MenuItem
+            shortcut="⌥ ←"
             onClick={() => {
               set((state) => move(state, menu.id, -1))
               setMenu(null)
             }}
           >
-            Move left<kbd>⌥ ←</kbd>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
+            Move left
+          </MenuItem>
+          <MenuItem
+            shortcut="⌥ →"
             onClick={() => {
               set((state) => move(state, menu.id, 1))
               setMenu(null)
             }}
           >
-            Move right<kbd>⌥ →</kbd>
-          </button>
+            Move right
+          </MenuItem>
           <hr />
-          <button
-            type="button"
-            role="menuitem"
+          <MenuItem
+            shortcut="⌥ W"
             onClick={() => {
               hideTabs([menu.id])
             }}
           >
-            Hide tab<kbd>⌥ W</kbd>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
+            Hide tab
+          </MenuItem>
+          <MenuItem
             onClick={() => {
               hideTabs(tabs.filter((instrumentId) => instrumentId !== menu.id))
             }}
           >
             Hide other tabs
-          </button>
+          </MenuItem>
           {(byId.get(menu.id)?.trades.length ?? 0) > 0 && (
             <>
               <hr />
-              <button
-                type="button"
-                role="menuitem"
-                className="negative"
+              <MenuItem
+                danger
                 onClick={() => {
                   select(menu.id)
                   setDialog({ type: 'all', instrumentId: menu.id })
@@ -695,7 +687,7 @@ function Desk({
                   const tradeCount = byId.get(menu.id)?.trades.length ?? 0
                   return tradeCount > 1 ? `Close all ${String(tradeCount)} trades` : 'Close the trade'
                 })()}
-              </button>
+              </MenuItem>
             </>
           )}
         </Menu>
@@ -709,9 +701,7 @@ function Desk({
           }}
         >
           {menu.trade.can.editLevels && (
-            <button
-              type="button"
-              role="menuitem"
+            <MenuItem
               onClick={() => {
                 setMenu(null)
                 setSelected(menu.trade.tradeKey)
@@ -719,24 +709,20 @@ function Desk({
               }}
             >
               Change stop or target
-            </button>
+            </MenuItem>
           )}
           {canStopToEntry(instrument, menu.trade) && (
-            <button
-              type="button"
-              role="menuitem"
+            <MenuItem
               onClick={() => {
                 setMenu(null)
                 void saveLevels(instrument, menu.trade, menu.trade.entry, menu.trade.target, true)
               }}
             >
               Move stop to entry
-            </button>
+            </MenuItem>
           )}
           {menu.trade.qty > 1 && menu.trade.can.closePart && (
-            <button
-              type="button"
-              role="menuitem"
+            <MenuItem
               onClick={() => {
                 setMenu(null)
                 setDialog({
@@ -747,15 +733,13 @@ function Desk({
               }}
             >
               Close part
-            </button>
+            </MenuItem>
           )}
           {menu.trade.can.close && (
             <>
               <hr />
-              <button
-                type="button"
-                role="menuitem"
-                className="negative"
+              <MenuItem
+                danger
                 onClick={() => {
                   setMenu(null)
                   setDialog({
@@ -766,7 +750,7 @@ function Desk({
                 }}
               >
                 Close trade
-              </button>
+              </MenuItem>
             </>
           )}
         </Menu>
@@ -808,6 +792,7 @@ function Desk({
           }}
         >
           <input
+            className="input"
             type="search"
             placeholder="Find an instrument"
             aria-label="Find an instrument"

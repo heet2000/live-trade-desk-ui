@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--gap-tiny);
   padding: 8px 4px 12px;
   overflow-y: auto;
   scrollbar-width: none;
@@ -19,10 +19,10 @@
 .rail-logo {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   display: grid;
   place-items: center;
   margin-bottom: 8px;
@@ -31,14 +31,14 @@
 .rail-nav {
   width: 68px;
   min-height: 58px;
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-tiny);
+  font-weight: var(--weight-medium);
   line-height: 1.15;
   text-align: center;
   color: var(--muted);
@@ -67,20 +67,18 @@
   top: 4px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 8px;
+  font-size: var(--font-mini);
+  font-weight: var(--weight-bold);
+  border-radius: var(--radius-large);
   padding: 1px 5px;
 }
-.rail-theme {
-  margin-top: auto;
-}
 .rail-paper {
-  font-size: 11px;
-  font-weight: 500;
+  margin-top: auto;
+  font-size: var(--font-tiny);
+  font-weight: var(--weight-medium);
   color: var(--info);
   background: var(--info-bg);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   padding: 2px 8px;
   flex: none;
 }
@@ -101,7 +99,7 @@
   padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--gap-large);
 }
 /* Live Trades uses the whole page: no padding, no page scroll (its list scrolls) */
 .main:has(> .live) {
@@ -137,10 +135,7 @@
     min-width: 0;
     flex: 1 1 auto;
     padding: 0 5px;
-    font-size: 10.5px;
-  }
-  .rail-theme {
-    margin-top: 0;
+    font-size: var(--font-mini);
   }
   .rail-kill {
     border: 0;
@@ -150,35 +145,13 @@
     padding: 12px;
   }
 }
-.two-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
-  gap: 16px;
-}
-@media (max-width: 1000px) {
-  .two-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  gap: var(--gap-medium);
   /* inputs line up even when a label wraps to two lines */
   align-items: end;
-}
-
-/* section labels inside panels line up with the fields (the sidebar keeps its own inset) */
-.main .nav-title {
-  padding: 0;
-}
-
-/* a button label never breaks onto two lines */
-.main .button,
-.main .button-secondary,
-.main .button-danger {
-  white-space: nowrap;
 }
 
 /* The first page of a visit is still loading (React Router's HydrateFallback) */

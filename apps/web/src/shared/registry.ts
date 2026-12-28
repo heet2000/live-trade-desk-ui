@@ -17,9 +17,9 @@ export const STATE_LABEL: Record<StrategyState, string> = {
 }
 
 /** Chip colour per state (theme variables). */
-export const STATE_COLOR: Record<StrategyState, string> = {
-  PAPER_TRADING: 'var(--pos)',
-  PAUSED: 'var(--warn)',
+export const STATE_TONE: Record<StrategyState, 'positive' | 'warn'> = {
+  PAPER_TRADING: 'positive',
+  PAUSED: 'warn',
 }
 
 /** The ids on Live of what the strategies trade: "MCX:GOLDPETAL" is "MCX-GOLDPETAL" there. */

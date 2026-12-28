@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { mockApi, renderPage } from '../../test/utils'
+import { mockApi, renderPage } from '../../test/mockPage'
 import { FyersPanel } from './FyersPanel'
-import { defaultRedirect, type FyersStatus } from './fyers'
+import { defaultRedirect, type FyersStatus } from './fyersQueries'
 
 const empty: FyersStatus = {
   appId: null,

@@ -3,12 +3,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 
-import { router } from './app/router'
 import '@desk/ui-kit/theme.css'
+import '@desk/ui-kit/components.css'
+import { router } from './app/router'
 import { ApiError } from '@desk/api-client'
-import { applyTheme, useUi, watchSystemTheme } from './lib/ui'
+import { applyTheme, useDisplaySettings, watchSystemTheme } from './lib/displaySettings'
 
-applyTheme(useUi.getState().theme)
+applyTheme(useDisplaySettings.getState().theme)
 watchSystemTheme()
 
 const queryClient = new QueryClient({

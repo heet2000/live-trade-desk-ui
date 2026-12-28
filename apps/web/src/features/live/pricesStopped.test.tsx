@@ -5,7 +5,7 @@ import { DeskStream, LIVE_CHANNEL, useDesk } from '@desk/live-stream'
 import { FakeSocket } from '@desk/live-stream/testing'
 import { DeskStreamContext } from '../../shared/stream'
 import { instrument, snapshot } from '../../test/liveData'
-import { mockApi, renderPage } from '../../test/utils'
+import { mockApi, renderPage } from '../../test/mockPage'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
 
