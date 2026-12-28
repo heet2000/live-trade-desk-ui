@@ -87,8 +87,7 @@ export function StrategyCard({ strategy, rules }: { strategy: Strategy; rules: S
               setOpen(!open)
             }}
           >
-            {open ? 'Hide rules' : 'Read all rules'}{' '}
-            <Icon name={open ? 'chevronUp' : 'chevronDown'} />
+            {open ? 'Hide rules' : 'Read all rules'} <Icon name={open ? 'chevronUp' : 'chevronDown'} />
           </Button>
         ) : (
           <Link className="button" to={`/strategies/${encodeURIComponent(strategy.strategyId)}`}>
