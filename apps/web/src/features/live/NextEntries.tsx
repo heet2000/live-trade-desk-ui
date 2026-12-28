@@ -16,7 +16,7 @@ export function NextEntries({ instrument }: { instrument: LiveInstrument }) {
             <li
               key={`${plan.strategyId}/${plan.strategyName}/${plan.side}`}
               data-side={plan.side}
-              data-held={plan.heldBack || undefined}
+              data-held={plan.heldBack ? true : undefined}
             >
               <b className="number">{planText(instrument, plan)}</b>
               <span>
