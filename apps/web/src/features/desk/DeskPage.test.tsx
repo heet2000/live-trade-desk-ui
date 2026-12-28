@@ -6,7 +6,7 @@ import type { Schemas } from '@desk/api-client'
 import { useDisplaySettings } from '../../lib/displaySettings'
 import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { DeskPage } from './DeskPage'
-import { count, kindWord, milliseconds, seconds } from './deskQueries'
+import { count, daysInWords, kindWord, milliseconds, seconds } from './deskQueries'
 
 const health: Schemas['SystemHealth'] = {
   status: 'down',
@@ -79,11 +79,30 @@ describe('Desk health', () => {
     })
   })
 
+  it('lists the days that are missing in the price history', async () => {
+    const file = { first: '2020-01-01', last: '2026-01-02', early: [], earlyCount: 0 }
+    mockApi({
+      'GET /api/v1/fyers/gaps': [
+        { ...file, name: 'SILVER', description: 'Silver', missing: ['2026-01-02'], missingCount: 1 },
+        { ...file, name: 'NIFTY', description: 'Nifty 50', missing: [], missingCount: 0 },
+      ],
+    })
+    renderPage(<DeskPage />)
+    const table = await screen.findByRole('table', { name: 'Price history' })
+    expect(within(table).getByRole('row', { name: /^Silver/ })).toHaveTextContent('2 Jan 2026')
+    expect(within(table).getByRole('row', { name: /^Nifty 50/ })).toHaveTextContent('NoneNone')
+  })
+
   it('says when nothing happened, and when something fails', async () => {
-    mockApi({ [HEALTH]: reply(500, { detail: 'no answer' }), [ACTIVITY]: { items: [], nextCursor: null } })
+    mockApi({
+      [HEALTH]: reply(500, { detail: 'no answer' }),
+      [ACTIVITY]: { items: [], nextCursor: null },
+      'GET /api/v1/fyers/gaps': [],
+    })
     renderPage(<DeskPage />)
     expect(await screen.findByRole('alert')).toHaveTextContent('no answer')
     expect(await screen.findByText('Nothing yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No price history is downloaded yet.')).toBeInTheDocument()
   })
 
   it('asks for a newer backend when this one has no such address', async () => {
@@ -91,6 +110,7 @@ describe('Desk health', () => {
     renderPage(<DeskPage />)
     expect(await screen.findByText(/^Desk health needs a newer backend/)).toBeInTheDocument()
     expect(await screen.findByText(/^This list needs a newer backend/)).toBeInTheDocument()
+    expect(await screen.findByText(/^This check needs a newer backend/)).toBeInTheDocument()
   })
 })
 
@@ -99,6 +119,13 @@ describe('words and numbers', () => {
     expect([milliseconds(41.6), milliseconds(2400), milliseconds(null)]).toEqual(['42 ms', '2.4 s', '—'])
     expect([seconds(45), seconds(400), seconds(7300), seconds(null)]).toEqual(['45 s', '6 min', '2 h', '—'])
     expect([count(120000), count(null)]).toEqual(['1,20,000', '—'])
+  })
+
+  it('names the three newest days and counts the rest', () => {
+    const days = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']
+    expect(daysInWords([], 0)).toBe('None')
+    expect(daysInWords(days.slice(2), 2)).toBe('24 Dec 2026, 23 Dec 2026')
+    expect(daysInWords(days, 12)).toBe('12: 24 Dec 2026, 23 Dec 2026, 22 Dec 2026 and older')
   })
 
   it('shows a kind that it does not know as the backend names it', () => {

@@ -87,6 +87,12 @@ const answers: Record<string, unknown> = {
       ...{ oldestJobS: 7300, alertsLost: 0, taskRestarts: 0 },
     },
   },
+  '/api/v1/fyers/gaps': [
+    {
+      ...{ name: 'SILVER', description: 'Silver', first: '2020-01-01', last: '2026-01-02' },
+      ...{ missing: ['2025-12-22', '2025-12-23', '2025-12-24'], missingCount: 12, early: [], earlyCount: 0 },
+    },
+  ],
   '/api/v1/activity': {
     items: [
       {

@@ -5,6 +5,7 @@ import type { DotTone } from '@desk/ui-kit'
 
 export type HealthPart = Schemas['HealthPart']
 export type HealthNumbers = Schemas['HealthNumbers']
+export type CandleGaps = Schemas['CandleGaps']
 export type Who = 'everyone' | 'people' | 'rules'
 
 /** Every part of the desk (contract: docs/api/backend-contract.md, section 8). */
@@ -13,6 +14,15 @@ export function useHealth() {
     queryKey: ['health'],
     queryFn: () => api<Schemas['SystemHealth']>('/api/v1/health'),
     refetchInterval: 10_000,
+  })
+}
+
+/** Days without candles in the price history. The backend reads every file for it, so it is asked for once. */
+export function useCandleGaps() {
+  return useQuery({
+    queryKey: ['candle gaps'],
+    queryFn: () => api<CandleGaps[]>('/api/v1/fyers/gaps'),
+    staleTime: 10 * 60_000,
   })
 }
 
@@ -77,5 +87,21 @@ export const seconds = (value: number | null) =>
       : value < 7200
         ? `${String(Math.floor(value / 60))} min`
         : `${String(Math.floor(value / 3600))} h`
+
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+const NAMED = 3
+
+/** "None", "26 Jan 2026", or "12: 24 Dec 2026, 23 Dec 2026, 22 Dec 2026 and older". The days come oldest first. */
+export function daysInWords(days: string[], total: number): string {
+  if (total === 0) return 'None'
+  const newest = days.slice(-NAMED).reverse()
+  const names = newest.map((day) => dayFormat.format(new Date(day))).join(', ')
+  return total > newest.length ? `${String(total)}: ${names} and older` : names
+}
 
 export const count = (value: number | null) => (value === null ? NOT_KNOWN : value.toLocaleString('en-IN'))

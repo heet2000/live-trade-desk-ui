@@ -287,7 +287,7 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
 - The desk: `GET /api/v1/health`, `GET /api/v1/activity`, `GET` and `PUT /api/v1/risk`.
 - Settings: `GET` and `PUT /api/settings`.
 - The broker (in Settings; today FYERS): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
-  `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `PUT /api/v1/fyers/sync-options`,
+  `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `GET /api/v1/fyers/gaps`, `PUT /api/v1/fyers/sync-options`,
   `POST /api/v1/fyers/sync`.
 
 The broker sends the browser back to `/api/v1/fyers/callback` on this app's address.
@@ -348,7 +348,12 @@ compares both at sign-in, when its tab is shown again and a second after a drawi
   `pricesWaiting`, `jobsWaiting`, `jobsGivenUp`, `oldestJobS`, `alertsLost`, `taskRestarts`. `null`: not known, shown
   as a dash.
 
-### 8.2 `GET /api/v1/activity?who=everyone&cursor=…`
+### 8.2 `GET /api/v1/fyers/gaps`
+
+`[{"name", "description", "first", "last", "missing", "missingCount", "early", "earlyCount"}]`, one row for each index and
+commodity with a price file. `missing` and `early` are the newest days, oldest first; the counts are of all.
+
+### 8.3 `GET /api/v1/activity?who=everyone&cursor=…`
 
 `{"items": [{"key", "at", "kind", "message", "actor"}], "nextCursor"}`, newest first. `who`: `everyone`, `people` or
 `rules`. `actor` is the email of the person who did it, `null` when the rules did. The page has a word for each `kind`

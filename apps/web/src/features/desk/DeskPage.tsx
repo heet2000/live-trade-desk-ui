@@ -18,12 +18,14 @@ import { useDisplaySettings } from '../../lib/displaySettings'
 import { when } from '../../shared/trading'
 import {
   count,
+  daysInWords,
   kindWord,
   milliseconds,
   seconds,
   STATUS_TONE,
   STATUS_WORD,
   useActivity,
+  useCandleGaps,
   useHealth,
   type HealthNumbers,
   type HealthPart,
@@ -54,6 +56,7 @@ export function DeskPage() {
           <Numbers numbers={health.data.numbers} />
         </>
       )}
+      <PriceHistory />
       <Activity timeZone={timeZone} />
     </Stack>
   )
@@ -113,6 +116,44 @@ function Numbers({ numbers }: { numbers: HealthNumbers }) {
           { label: 'Task restarts', value: count(numbers.taskRestarts) },
         ]}
       />
+    </Panel>
+  )
+}
+
+function PriceHistory() {
+  const gaps = useCandleGaps()
+  return (
+    <Panel
+      title="Price history"
+      subtitle="Days on which another instrument of the exchange has candles and this one has none, or fewer"
+    >
+      {isMissingApi(gaps.error) ? (
+        <Notice>This check needs a newer backend. Update the backend and restart it.</Notice>
+      ) : (
+        <ErrorBanner error={gaps.error} />
+      )}
+      {gaps.isPending && <Loading />}
+      {gaps.data && gaps.data.length > 0 && (
+        <DataTable label="Price history">
+          <thead>
+            <tr>
+              <th scope="col">Instrument</th>
+              <th scope="col">Missing days</th>
+              <th scope="col">Days that end early</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gaps.data.map((file) => (
+              <tr key={file.name}>
+                <td>{file.description}</td>
+                <td>{daysInWords(file.missing, file.missingCount)}</td>
+                <td>{daysInWords(file.early, file.earlyCount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      )}
+      {gaps.data?.length === 0 && <p className="muted">No price history is downloaded yet.</p>}
     </Panel>
   )
 }

@@ -17,7 +17,7 @@ On the live chart:
 
 Around it:
 
-- **Desk health**: whether the engine, the database, the price history and the backups work, and a list of what happened
+- **Desk health**: whether the engine, the database, the price history and the backups work, missing days, and a list of what happened
   and who did it.
 - **Risk limits** (in Settings): a daily loss limit, a drawdown limit and the most open trades. All are off until you set
   one, and they only stop new trades.
