@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ALL, EMPTY_TABS, fit, hide, move, reconcile, show } from './tabs'
+import { ALL, EMPTY_TABS, hide, move, reconcile, show } from './tabs'
 import { instrument, trade } from '../../test/liveData'
 
 const gold = instrument({ instrumentId: 'G', trades: [trade()] })
@@ -72,13 +72,5 @@ describe('tab strip', () => {
   it('hiding the active tab activates its right neighbour', () => {
     expect(hide({ tabs: ['A', 'B', 'C'], hidden: [], active: 'B' }, ['B']).active).toBe('C')
     expect(hide({ tabs: ['A', 'B'], hidden: [], active: 'B' }, ['B']).active).toBe('A')
-  })
-
-  it('tabs shrink, then overflow into "more", keeping the active one visible', () => {
-    expect(fit(['A', 'B'], 'A', 1000)).toMatchObject({ visible: ['A', 'B'], overflow: [], width: 216 })
-    const layout = fit(['A', 'B', 'C', 'D', 'E', 'F'], 'F', 700)
-    expect(layout.overflow.length).toBeGreaterThan(0)
-    expect(layout.visible).toContain('F')
-    expect(layout.visible.length + layout.overflow.length).toBe(6)
   })
 })

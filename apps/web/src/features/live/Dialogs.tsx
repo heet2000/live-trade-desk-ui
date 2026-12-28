@@ -1,4 +1,4 @@
-import { Checkbox, Dialog, DialogButtons, DialogRow, ErrorBanner, TextField } from '@desk/ui-kit'
+import { Checkbox, Dialog, DialogButtons, DialogRow } from '@desk/ui-kit'
 import { useState } from 'react'
 
 import type { LiveInstrument, LiveTrade } from '@desk/live-stream'
@@ -58,7 +58,7 @@ export function CloseTradeDialog({
       {part && range && (
         <div className="dialog-row stepper-row">
           <span>Close now</span>
-          <span className="live-step">
+          <span className="quantity-stepper">
             <button
               type="button"
               aria-label="Less"
@@ -162,58 +162,6 @@ export function CloseAllDialog({
         onConfirm={() => {
           onConfirm(pause)
         }}
-      />
-    </Dialog>
-  )
-}
-
-/** Kill switch: closes every trade in every tab and pauses every strategy for today. Type STOP. */
-export function StopEverythingDialog({
-  count,
-  booked,
-  busy,
-  error,
-  onCancel,
-  onConfirm,
-}: {
-  count: number
-  booked: number
-  busy: boolean
-  error: string | null
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const [text, setText] = useState('')
-  const ok = text.trim() === 'STOP'
-  return (
-    <Dialog
-      title="Stop everything?"
-      text={<>Closes all {trades(count)} in every tab at market price and pauses every strategy for today.</>}
-      onCancel={onCancel}
-      focusField
-    >
-      <div>
-        <DialogRow label="You book about" value={inr(booked)} tone={tone(booked)} last />
-      </div>
-      <TextField
-        label="Type STOP to confirm"
-        autoComplete="off"
-        autoCapitalize="characters"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && ok && !busy) onConfirm()
-        }}
-      />
-      <ErrorBanner error={error} />
-      <DialogButtons
-        action="Stop everything"
-        disabled={!ok}
-        busy={busy}
-        onCancel={onCancel}
-        onConfirm={onConfirm}
       />
     </Dialog>
   )

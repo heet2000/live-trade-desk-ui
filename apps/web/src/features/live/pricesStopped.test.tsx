@@ -56,7 +56,8 @@ async function openLive(live = snapshot([instrument({ trades: [] })])) {
   return { socket, stream, frame, heartbeat, wait }
 }
 
-const stopped = () => screen.queryByText(/Prices stopped/)
+/** The notice over the chart; the state beside the tabs is shorter. */
+const stopped = () => screen.queryByText(/^Prices stopped.*so this P&L is old/)
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -82,15 +83,15 @@ describe('prices stopped', () => {
     const { frame } = await openLive()
     expect(stopped()).toBeNull()
     frame(snapshot([instrument({ trades: [] })], { feed: { status: 'stale', lastTickAt: null } }))
-    expect(screen.getByText(/Prices stopped/)).toBeInTheDocument()
+    expect(stopped()).toBeInTheDocument()
   })
 
   it('never says that stops are checked while the engine does not run', async () => {
     const { frame, socket } = await openLive()
     frame(snapshot([instrument({ trades: [] })], { feed: { status: 'offline', lastTickAt: null } }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /^The trading engine is not running, so nothing checks your stops and targets now\./,
-    )
+    expect(
+      screen.getByText(/^The trading engine is not running, so nothing checks your stops and targets now\./),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reconnect now' })).toBeNull() // it would not help
     // without a connection this page cannot know it any more
     act(() => {
@@ -104,7 +105,7 @@ describe('prices stopped', () => {
     act(() => {
       socket.drop()
     })
-    expect(screen.getByText(/Prices stopped/)).toBeInTheDocument()
+    expect(stopped()).toBeInTheDocument()
     expect(screen.getByText('Trying again…')).toBeInTheDocument()
   })
 
@@ -113,6 +114,6 @@ describe('prices stopped', () => {
     wait(20_000)
     expect(stopped()).toBeNull()
     wait(6_000)
-    expect(screen.getByText(/Prices stopped/)).toBeInTheDocument()
+    expect(stopped()).toBeInTheDocument()
   })
 })

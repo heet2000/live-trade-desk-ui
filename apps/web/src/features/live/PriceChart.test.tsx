@@ -12,6 +12,7 @@ import { mockApi, renderPage, reply } from '../../test/mockPage'
 import type { ChartInstrument } from './chartApi'
 import { TIMEFRAMES } from './candles'
 import { savedView, useChartView } from './chartView'
+import { LevelLayer } from './levelLayer'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
 
@@ -70,6 +71,15 @@ const send = (id: string, ...ticks: Partial<LiveTick>[]) => {
 }
 const drawn = (kind = 'candles') => FakeChart.last?.series[kind]?.data ?? []
 const ready = (name: string) => screen.findByRole('img', { name })
+/** A time frame that is not on the bar itself. */
+const chooseTimeframe = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitemradio', { name }))
+}
+const fromTools = async (role: 'menuitem' | 'menuitemradio', name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'More tools' }))
+  await userEvent.click(screen.getByRole(role, { name }))
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -160,7 +170,7 @@ describe('the live chart', () => {
     const newest = chart.range
     wheel(830, 100)
     chart.range = { from: 20, to: 40 }
-    await userEvent.click(screen.getByRole('button', { name: 'Reset view' }))
+    await fromTools('menuitem', 'Reset view')
     expect(series.range).toBe('auto')
     expect(chart.range).toBe(newest)
   })
@@ -173,7 +183,7 @@ describe('the live chart', () => {
       useDisplaySettings.getState().setTimeZone('Asia/Kolkata')
     })
     expect(series.range).toBe(zoomed)
-    await userEvent.click(screen.getByRole('button', { name: '2m' }))
+    await chooseTimeframe('2m')
     await ready('Gold Petal, 2m candles')
     await waitFor(() => {
       expect(series.range).toBe('auto')
@@ -202,29 +212,25 @@ describe('the live chart', () => {
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
     await userEvent.click(screen.getByRole('button', { name: 'Open a tab' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Nifty 50/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Nifty 50/ }))
     await ready('Nifty 50, 1m candles')
     expect(screen.getByRole('tab', { name: 'Nifty 50, 24,100.50' })).toBeInTheDocument()
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
-    expect(screen.getByText(/No strategy trades this one/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No strategy trades Nifty 50' })).toBeInTheDocument()
     // the next day: the change counts from the last close; an index has no volume
     send(NIFTY, { id: 1, time: START + 86_400, price: 24150.5, qty: 0, volume: null })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
     expect(screen.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeInTheDocument()
-    expect(screen.getByText('24,150.50', { selector: '.live-price' }).parentElement).toHaveTextContent(
-      '+50.00 today',
-    )
-    const tape = screen.getByRole('region', { name: 'Live ticks' })
-    expect(within(tape).getAllByRole('listitem')).toHaveLength(1)
-    expect(tape).not.toHaveTextContent('Traded today')
+    expect(screen.getByTestId('summary-total')).toHaveTextContent('24,150.50')
+    expect(screen.getByText('Today').nextElementSibling).toHaveTextContent('▲ 50.00')
     // gold's ticks are not Nifty's
     send('MCX-GOLDPETAL', { id: 9, time: START + 90_000, price: 9900 })
     expect(drawn().at(-1)).toMatchObject({ close: 24150.5 })
   })
 
-  it('every time frame is a button; the old candles stay until the new ones are here, then fade', async () => {
+  it('every time frame can be chosen; the old candles stay until the new ones are here, then fade', async () => {
     let answer: (() => void) | undefined
     const slow = (url: string) =>
       url.includes('timeframe=1h')
@@ -246,7 +252,12 @@ describe('the live chart', () => {
       within(group)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '3h', '4h', '1d', '1w', '1mo']])
+    ).toEqual(['1m', '5m', '15m', '1h', '4h', '1d', 'More'])
+    await userEvent.click(within(group).getByRole('button', { name: 'More' }))
+    expect(screen.getAllByRole('menuitemradio').map((option) => option.textContent)).toEqual([
+      ...['2m', '3m', '10m', '30m', '2h', '3h', '1w', '1mo'],
+    ])
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
@@ -261,7 +272,7 @@ describe('the live chart', () => {
     await waitFor(() => {
       expect(FakeChart.last?.screenshots).toBe(1)
     })
-    expect(document.querySelectorAll('.live-fade')).toHaveLength(1)
+    expect(document.querySelectorAll('.chart-fade')).toHaveLength(1)
     expect(savedView()).toEqual({ timeframe: '1h', style: 'candles' }) // for the next visit
   })
 
@@ -271,7 +282,7 @@ describe('the live chart', () => {
     await ready('Gold Petal, 1m candles')
     const shown = () => ['candles', 'line'].filter((kind) => FakeChart.last?.series[kind]?.options.visible)
     expect(shown()).toEqual(['candles'])
-    await userEvent.click(screen.getByRole('button', { name: 'Line' }))
+    await fromTools('menuitemradio', 'Line')
     expect(shown()).toEqual(['line'])
     expect(savedView().style).toBe('line')
   })
@@ -296,16 +307,16 @@ describe('the live chart', () => {
     mockApi(routes())
     const { container } = renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    const legend = () => container.querySelector('.ohlc')
+    const legend = () => container.querySelector('.price-readout')
     await waitFor(() => {
-      expect(legend()).toHaveTextContent('O 100 H 110 L 90 C 105 +5')
+      expect(legend()).toHaveTextContent('O 100 H 110 L 90 C 105')
     })
     send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 95 })
-    expect(legend()).toHaveTextContent('C 95 −5')
+    expect(legend()).toHaveTextContent('C 95')
     act(() => FakeChart.last?.crosshair({ time: START }))
-    expect(legend()).toHaveTextContent('C 105 +5')
+    expect(legend()).toHaveTextContent('C 105')
     act(() => FakeChart.last?.crosshair({}))
-    expect(legend()).toHaveTextContent('C 95 −5')
+    expect(legend()).toHaveTextContent('C 95')
   })
 
   it('the cross follows the mouse, not the close of the candle', async () => {
@@ -353,7 +364,7 @@ describe('the live chart', () => {
     expect(drawn()).toHaveLength(2)
     // ticks alone do not make up for the candles that are missing
     send('MCX-GOLDPETAL', { id: 1, time: START + 90_000, price: 120 })
-    await userEvent.click(screen.getByRole('button', { name: '2m' }))
+    await chooseTimeframe('2m')
     await ready('Gold Petal, 2m candles')
     expect(await screen.findByText(/^Candles up to Wed, 23 Dec 2026, 23:01/)).toBeInTheDocument()
   })
@@ -413,12 +424,12 @@ describe('trades and next entries on the chart', () => {
   const live = (over: Parameters<typeof instrument>[0]) => ({
     'GET /api/v1/live': snapshot([instrument({ trades: [], ...over })]),
   })
-  const lines = (kind = 'candles') =>
-    (FakeChart.last?.series[kind]?.priceLines ?? []).map(({ options }) => [
-      options.title,
-      options.price,
-      options.lineStyle,
-    ])
+  const lines = () => {
+    const layer = FakeChart.last?.series.candles?.primitives.find((item) => item instanceof LevelLayer)
+    return (layer?.lines ?? []).map((line) => [line.title, line.price])
+  }
+  const priceNow = (kind: string) =>
+    (FakeChart.last?.series[kind]?.priceLines ?? []).map((line) => line.options.price)
   const news = (over: Parameters<typeof instrument>[0]) => {
     const data = snapshot([instrument({ trades: [], ...over })])
     act(() => {
@@ -430,20 +441,17 @@ describe('trades and next entries on the chart', () => {
     mockApi(routes(live({ plannedEntries: [plan] })))
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    expect(lines()).toEqual([['Breakout buy above', 9850, 2]])
-    const words = screen.getByRole('region', { name: 'Next entries' })
-    expect(words).toHaveTextContent('Buy above 9,850')
-    expect(words).toHaveTextContent('Breakout, after a 5m candle closes there · Checkpoint 10:30')
-    const line = FakeChart.last?.series.candles?.priceLines[0]
+    expect(lines()).toEqual([['Breakout buy above 9,850', 9850]])
+    const words = screen.getByRole('list', { name: 'Next entries' })
+    expect(words).toHaveTextContent('Buy above30 points up9,850Breakout, Checkpoint 10:30On 5m close')
 
     news({ plannedEntries: [{ ...plan, price: 9870 }] }) // the next checkpoint
-    expect(lines()).toEqual([['Breakout buy above', 9870, 2]])
-    expect(FakeChart.last?.series.candles?.priceLines[0]).toBe(line) // the same line moved
-    expect(words).toHaveTextContent('Buy above 9,870')
+    expect(lines()).toEqual([['Breakout buy above 9,870', 9870]])
+    expect(words).toHaveTextContent('9,870')
 
     news({ plannedEntries: [] })
     expect(lines()).toEqual([])
-    expect(screen.queryByRole('region', { name: 'Next entries' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Next entries' })).toBeNull()
   })
 
   it('shows the prices with the reason while new trades are held back', async () => {
@@ -451,10 +459,9 @@ describe('trades and next entries on the chart', () => {
     mockApi(routes(live({ plannedEntries: [{ ...plan, heldBack: true }], entriesNote })))
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    expect(lines()).toEqual([['Breakout buy above, on hold', 9850, 2]])
-    const words = screen.getByRole('region', { name: 'Next entries' })
-    expect(words).toHaveTextContent('Buy above 9,850')
-    expect(words).toHaveTextContent(entriesNote)
+    expect(lines()).toEqual([['Breakout buy above 9,850', 9850]])
+    expect(screen.getByRole('list', { name: 'Next entries' })).toHaveTextContent('9,850')
+    expect(screen.getByText(entriesNote)).toBeInTheDocument()
   })
 
   it('says why there is no entry price', async () => {
@@ -463,7 +470,7 @@ describe('trades and next entries on the chart', () => {
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
     expect(lines()).toEqual([])
-    expect(screen.getByRole('region', { name: 'Next entries' })).toHaveTextContent(entriesNote)
+    expect(screen.getByText('No entry price now.').parentElement).toHaveTextContent(entriesNote)
   })
 
   it('makes room on the price axis for the next entry', async () => {
@@ -483,9 +490,8 @@ describe('trades and next entries on the chart', () => {
     mockApi(routes(live({ plannedEntries: [plan] })))
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
-    await userEvent.click(screen.getByRole('button', { name: 'Line' }))
-    expect(lines('line')).toEqual([['Breakout buy above', 9850, 2]])
-    expect(lines('candles')).toEqual([])
+    await fromTools('menuitemradio', 'Line')
+    expect(lines()).toEqual([['Breakout buy above 9,850', 9850]])
   })
 
   it('shows no next entry when the prices stopped: it may be an old one', async () => {
@@ -499,7 +505,7 @@ describe('trades and next entries on the chart', () => {
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
     expect(lines()).toEqual([])
-    expect(screen.queryByRole('region', { name: 'Next entries' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Next entries' })).toBeNull()
   })
 
   it('an open trade is on the chart too, also on All live', async () => {
@@ -507,10 +513,23 @@ describe('trades and next entries on the chart', () => {
     renderPage(<LivePage />)
     await ready('Gold Petal, 1m candles')
     expect(lines()).toEqual([
-      ['Bought 3 g, HAB', 9800, 0],
-      ['HAB stop', 9750, 0],
-      ['HAB target', 9900, 0],
+      ['HAB buy +₹60', 9800],
+      ['HAB stop 9,750', 9750],
+      ['HAB target 9,900', 9900],
     ])
+  })
+
+  it('has one line at the price now: it moves with every tick, and goes along to the line chart', async () => {
+    mockApi(routes())
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(priceNow('candles')).toEqual([9820])
+    // newer than the snapshot
+    send('MCX-GOLDPETAL', { id: 1, at: Date.parse('2026-12-24T05:00:01Z'), time: START + 70, price: 9825 })
+    expect(priceNow('candles')).toEqual([9825])
+    await fromTools('menuitemradio', 'Line')
+    expect(priceNow('line')).toEqual([9825])
+    expect(priceNow('candles')).toEqual([])
   })
 })
 

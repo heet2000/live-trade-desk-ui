@@ -1,7 +1,7 @@
 import { api, ApiError, type components } from '@desk/api-client'
 
 import { followOtherTabs, isDrawing, savedDrawings, useDrawings, type Drawing } from './drawings'
-import { useToast } from './toastStore'
+import { useToast } from '../../shared/toastStore'
 
 type Schemas = components['schemas']
 type AccountDrawing = Schemas['ChartDrawing']

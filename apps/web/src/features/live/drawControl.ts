@@ -15,7 +15,7 @@ import {
 } from './drawings'
 import { price } from './tradeNumbers'
 import type { PriceRange } from './priceZoom'
-import { useToast } from './toastStore'
+import { useToast } from '../../shared/toastStore'
 
 /** Pulling the mouse further than this is a drag, not a click. */
 const DRAG = 6

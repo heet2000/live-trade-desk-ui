@@ -4,7 +4,7 @@ import type { components } from '@desk/api-client'
 import { mockApi, reply } from '../../test/mockPage'
 import { merge, syncDrawings } from './drawingSync'
 import { savedDrawings, useDrawings, type Drawing } from './drawings'
-import { useToast } from './toastStore'
+import { useToast } from '../../shared/toastStore'
 
 type AccountDrawings = components['schemas']['InstrumentDrawings']
 

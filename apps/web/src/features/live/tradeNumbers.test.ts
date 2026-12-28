@@ -1,35 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  atTicks,
   stoppedAt,
-  axisStep,
   canStopToEntry,
   clampQty,
-  closedRows,
   groups,
   historyText,
-  ifStopsHit,
   partRange,
   inr,
   pnl,
   pnlAt,
   price,
-  priceRange,
   qty,
   roundQty,
   riskMultiple,
   signed,
-  sortRows,
   stopOk,
   targetOk,
   tone,
-  toTick,
   total,
   tradeName,
   trades,
+  unitName,
   when,
 } from './tradeNumbers'
-import { instrument, trade } from '../../test/liveData'
+import { instrument, snapshot, tick, trade } from '../../test/liveData'
 
 describe('Live Trades P&L (gross, from the API pointValue)', () => {
   it('a buy makes money when the price rises, a sell when it falls', () => {
@@ -43,7 +39,7 @@ describe('Live Trades P&L (gross, from the API pointValue)', () => {
     expect(pnlAt(market, trade({ entry: 2600, qty: 1 }), 2610.5)).toBe(88725)
   })
 
-  it('adds up the tab, and what the stops would book', () => {
+  it('adds up the tab', () => {
     const market = instrument({
       last: 9820,
       trades: [
@@ -52,7 +48,6 @@ describe('Live Trades P&L (gross, from the API pointValue)', () => {
       ],
     })
     expect(total(market)).toBe(60 + 90)
-    expect(ifStopsHit(market)).toBe(-150 + -150)
   })
 
   it('R multiple is the move from entry over the first risk', () => {
@@ -85,17 +80,6 @@ describe('levels', () => {
       false,
     )
   })
-  it('snaps to the tick', () => {
-    expect(toTick(instrument({ tickSize: 0.05, priceDecimals: 2 }), 2600.07)).toBe(2600.05)
-  })
-  it('price range covers every level with some room, the axis step is round', () => {
-    const [low, high] = priceRange(instrument())
-    expect(low).toBeLessThan(9750)
-    expect(high).toBeGreaterThan(9900)
-    expect(axisStep(9740, 9910)).toBe(20)
-    expect(axisStep(9700, 9950)).toBe(50)
-    expect(axisStep(5, 5)).toBe(1)
-  })
 })
 
 describe('words and numbers', () => {
@@ -116,6 +100,8 @@ describe('words and numbers', () => {
     expect(qty({ unit: 'lot' }, 2)).toBe('2 lots')
     expect(qty({ unit: 'lot' }, 1)).toBe('1 lot')
     expect(qty({ unit: 'g' }, 3)).toBe('3 g')
+    expect(qty({ unit: 'g' }, 111038)).toBe('1,11,038 g')
+    expect(['g', 'lot', 'bbl'].map((unit) => unitName({ unit }))).toEqual(['Grams', 'Lots', 'bbl'])
     expect(trades(1)).toBe('1 trade')
     expect(trades(4)).toBe('4 trades')
     expect(tradeName(instrument(), trade())).toBe('Buy 3 g, HAB')
@@ -163,7 +149,6 @@ describe('rows', () => {
   const first = trade({ tradeKey: 'a', strategyName: 'HAB', openedAt: '2026-12-24T03:00:00Z', entry: 9810 })
   const second = trade({ tradeKey: 'b', strategyName: 'MRB', openedAt: '2026-12-24T02:00:00Z', entry: 9700 })
   const third = trade({ tradeKey: 'c', strategyName: 'HAB', openedAt: '2026-12-24T04:00:00Z', entry: 9830 })
-  const market = instrument({ trades: [first, second, third] })
   it('groups by strategy in order of first trade', () => {
     expect(
       groups([first, second, third]).map(([name, trades]) => [name, trades.map((trade) => trade.tradeKey)]),
@@ -171,32 +156,6 @@ describe('rows', () => {
       ['HAB', ['a', 'c']],
       ['MRB', ['b']],
     ])
-  })
-  it('sorts oldest, best and worst first', () => {
-    expect(sortRows(market, [first, second, third], 'oldest').map((trade) => trade.tradeKey)).toEqual([
-      'b',
-      'a',
-      'c',
-    ])
-    expect(sortRows(market, [first, second, third], 'best').map((trade) => trade.tradeKey)).toEqual([
-      'b',
-      'a',
-      'c',
-    ])
-    expect(sortRows(market, [first, second, third], 'worst').map((trade) => trade.tradeKey)).toEqual([
-      'c',
-      'a',
-      'b',
-    ])
-  })
-  it('closed rows name the instrument on All live only', () => {
-    const item = instrument({
-      closedToday: [
-        { tradeKey: 'x', strategyName: 'HAB', side: 'sell', qty: 2, closedAt: '', reason: 'stop', pnl: -40 },
-      ],
-    })
-    expect(closedRows(item, false)[0]?.what).toBe('Sell 2 g')
-    expect(closedRows(item, true)[0]?.what).toBe('Gold Petal, sell 2 g')
   })
 })
 
@@ -218,5 +177,19 @@ describe('part close quantities', () => {
     expect(partRange(0.8)).toBeNull()
     expect(clampQty(0, { min: 1, max: 3 })).toBe(1)
     expect(clampQty(7, { min: 1, max: 3 })).toBe(3)
+  })
+})
+
+describe('atTicks', () => {
+  it('never puts an older tick over a newer price', () => {
+    const live = snapshot()
+    const gold = (id: number) => ({ 'MCX-GOLDPETAL': { last: tick(id, 9700) } })
+    expect(atTicks(live, gold(-1))).toBe(live)
+    // no price time (just after a start): the snapshot's own time decides
+    const started = snapshot([instrument({ lastPriceAt: null })])
+    expect(atTicks(started, gold(-1))).toBe(started)
+    expect(atTicks(started, gold(1)).instruments[0]?.last).toBe(9700)
+    expect(atTicks(live, { OTHER: { last: tick(1, 9700) } })).toBe(live)
+    expect(atTicks(live, {})).toBe(live)
   })
 })

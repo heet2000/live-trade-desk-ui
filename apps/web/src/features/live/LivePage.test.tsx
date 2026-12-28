@@ -1,10 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useDesk } from '@desk/live-stream'
 import { mockApi, renderPage, reply } from '../../test/mockPage'
-import { KillSwitchButton } from './KillSwitch'
+import { PLAN_B } from '../../test/strategyData'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
 import { instrument, snapshot, trade } from '../../test/liveData'
@@ -71,9 +71,8 @@ describe('Live trades', () => {
     const user = userEvent.setup()
     renderPage(<LivePage />)
     await user.click(await screen.findByRole('tab', { name: /Gold Petal/ }))
-    expect(screen.getByRole('button', { name: 'Buy 3 g, HAB, +₹60' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    await user.click(screen.getByRole('button', { name: 'Buy 3 g, HAB, +₹60' }))
+    await user.click(screen.getByRole('button', { name: 'Close trade' }))
     const dialog = screen.getByRole('dialog', { name: 'Close this trade?' })
     expect(within(dialog).getByText('+₹60')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Close trade' }))
@@ -92,7 +91,8 @@ describe('Live trades', () => {
     const user = userEvent.setup()
     renderPage(<LivePage />)
     await user.click(await screen.findByRole('tab', { name: /Gold Petal/ }))
-    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    await user.click(screen.getByRole('button', { name: 'Buy 3 g, HAB, +₹60' }))
+    await user.click(screen.getByRole('button', { name: 'Close trade' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -112,77 +112,40 @@ describe('Live trades', () => {
     ).toBeInTheDocument()
   })
 
-  it('says when there are no open trades', async () => {
-    mockApi({ 'GET /api/v1/live': snapshot([instrument({ trades: [] })]) })
-    renderPage(<LivePage />)
-    expect(await screen.findByText('No open trades')).toBeInTheDocument()
-  })
-})
-
-describe('Kill switch', () => {
-  it('needs STOP typed exactly before it closes everything', async () => {
-    const calls = mockApi({ 'POST /api/v1/live/kill-switch': { accepted: ['gp-1'] } })
-    useDesk.getState().seedLive(snapshot())
-    const user = userEvent.setup()
-    renderPage(<KillSwitchButton className="rail-kill" />)
-
-    await user.click(screen.getByRole('button', { name: /Kill switch/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Stop everything?' })
-    const ok = within(dialog).getByRole('button', { name: 'Stop everything' })
-    expect(ok).toBeDisabled()
-    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'stop')
-    expect(ok).toBeDisabled()
-    await user.clear(within(dialog).getByLabelText('Type STOP to confirm'))
-    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'STOP')
-    expect(ok).toBeEnabled()
-    await user.click(ok)
-
-    await waitFor(() => {
-      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ confirm: 'STOP' })
-    })
-  })
-
-  it('a double click on Stop everything sends it once', async () => {
-    const calls = mockApi({
-      'POST /api/v1/live/kill-switch': { accepted: ['gp-1'] },
-    })
-    useDesk.getState().seedLive(snapshot())
-    const user = userEvent.setup()
-    renderPage(<KillSwitchButton className="rail-kill" />)
-    await user.click(screen.getByRole('button', { name: /Kill switch/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Stop everything?' })
-    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'STOP')
-    const ok = within(dialog).getByRole('button', { name: 'Stop everything' })
-    fireEvent.click(ok)
-    fireEvent.click(ok)
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
-  })
-
-  it('says so when this backend has no kill switch API, and shows a coded answer as it is', async () => {
-    let coded = false
+  it('says when there are no open trades, what runs, and where its rules are', async () => {
     mockApi({
-      'POST /api/v1/live/kill-switch': () =>
-        coded
-          ? reply(503, { detail: { code: 'ENGINE_OFFLINE', message: 'The paper engine is not running.' } })
-          : reply(404, { detail: 'Not Found' }),
+      'GET /api/v1/live': snapshot([instrument({ trades: [] })]),
+      'GET /api/v1/strategies': [PLAN_B],
     })
-    useDesk.getState().seedLive(snapshot())
-    const user = userEvent.setup()
-    renderPage(<KillSwitchButton className="rail-kill" />)
-    await user.click(screen.getByRole('button', { name: /Kill switch/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Stop everything?' })
-    await user.type(within(dialog).getByLabelText('Type STOP to confirm'), 'STOP')
-    await user.click(within(dialog).getByRole('button', { name: 'Stop everything' }))
-    expect(
-      await within(dialog).findByText(
-        'The kill switch needs a newer backend. Update the backend and restart it.',
-      ),
-    ).toBeInTheDocument()
-    coded = true
-    await user.click(within(dialog).getByRole('button', { name: 'Stop everything' }))
-    expect(await within(dialog).findByText('The paper engine is not running.')).toBeInTheDocument()
+    renderPage(<LivePage />)
+    const box = await screen.findByRole('region', { name: 'No open trades' })
+    expect(await within(box).findByText(/^Gold Petal Plan B is running and waits/)).toBeInTheDocument()
+    expect(within(box).getByRole('link', { name: 'See its rules' })).toHaveAttribute(
+      'href',
+      '/strategies/gold-petal-plan-b',
+    )
+  })
+
+  it('has the paper sign and the kill switch', async () => {
+    mockApi({ 'GET /api/v1/live': snapshot() })
+    renderPage(<LivePage />)
+    expect(await screen.findByText('Paper')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kill switch' })).toBeInTheDocument()
+  })
+
+  it('while trading is stopped: says so, and starts it again on a click', async () => {
+    const calls = mockApi({
+      'GET /api/v1/live': snapshot([instrument({ trades: [] })], {
+        strategiesRunning: 0,
+        strategiesPaused: 1,
+      }),
+      'POST /api/v1/live/resume': { strategies: ['gold-petal-plan-b'] },
+    })
+    renderPage(<LivePage />)
+    expect(await screen.findByText('Trading is stopped.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    await waitFor(() => {
+      expect(calls.find((call) => call.method === 'POST')?.url).toBe('/api/v1/live/resume')
+    })
   })
 })

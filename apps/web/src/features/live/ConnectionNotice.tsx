@@ -4,7 +4,7 @@ import { useDesk } from '@desk/live-stream'
 import { useDisplaySettings } from '../../lib/displaySettings'
 import { DeskStreamContext } from '../../shared/stream'
 import { useNow } from '../../shared/useNow'
-import { StaleBanner } from './liveParts'
+import { StaleNotice } from './LiveNotices'
 import { pricesStopped, stoppedAt } from './tradeNumbers'
 
 const NOT_KNOWN = { status: 'live', lastTickAt: null } as const
@@ -19,7 +19,7 @@ export function ConnectionNotice() {
   const now = useNow(5_000)
   if (!pricesStopped(feed, status, heardAt, now)) return null
   return (
-    <StaleBanner
+    <StaleNotice
       since={feed.lastTickAt ? stoppedAt(feed.lastTickAt, timeZone, new Date(now)) : null}
       engineOff={status === 'live' && feed.status === 'offline'}
       reconnecting={status === 'reconnecting'}

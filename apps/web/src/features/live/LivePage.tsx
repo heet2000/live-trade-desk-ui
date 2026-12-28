@@ -1,57 +1,45 @@
-import { Button, EmptyState, Menu, menuAt, type MenuAt, MenuItem } from '@desk/ui-kit'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
 
 import { errorMessage, isMissingApi } from '@desk/api-client'
 import { LIVE_CHANNEL, ticksChannel, useDesk } from '@desk/live-stream'
 import type { DeskStatus, LiveInstrument, LiveSnapshot, LiveTrade } from '@desk/live-stream'
+import { Button, EmptyState, Menu, menuAt, type MenuAt, MenuItem } from '@desk/ui-kit'
 import { useDisplaySettings } from '../../lib/displaySettings'
+import { DeskControls } from '../../shared/PageTop'
 import { tradedInstruments, useRegistry } from '../../shared/registry'
 import { DeskStreamContext, useChannels } from '../../shared/stream'
+import { useToast } from '../../shared/toastStore'
 import { useNow } from '../../shared/useNow'
-import { AllView } from './AllView'
-import { Chart } from './Chart'
 import { asInstrument, useChartInstruments } from './chartApi'
 import { CloseAllDialog, CloseTradeDialog } from './Dialogs'
+import { FeedStatus } from './FeedStatus'
+import { checkEdit, type Edit } from './levelEdit'
 import { diff, openCounts } from './liveEvents'
-import { checkEdit, editFor, type Edit } from './levelEdit'
-import { InstrumentView } from './InstrumentView'
-import { LiveTape } from './LivePrice'
+import { LoadingShapes, StaleNotice } from './LiveNotices'
 import { closeInstrument, closeTrade, setLevels, useLiveSnapshot } from './liveQueries'
+import { LiveView } from './LiveView'
+import { OpenTabDialog } from './OpenTabDialog'
+import { SidePanel } from './SidePanel'
+import { TabStrip } from './TabStrip'
+import { ALL, hide, move, reconcile, show, useTabs } from './tabs'
 import {
   atTicks,
-  canStopToEntry,
   EXIT_WORD,
   inr,
   price,
   pricesStopped,
-  stoppedAt,
   qty,
-  tone,
+  stoppedAt,
   total,
   tradeName,
   trades,
-  type SortOrder,
 } from './tradeNumbers'
-import { LoadingShapes, StaleBanner } from './liveParts'
-import { SidePanel } from './SidePanel'
-import { TabStrip } from './TabStrip'
-import { ALL, hide, move, reconcile, show, useTabs } from './tabs'
-import { useToast } from './toastStore'
 import './live.css'
-
-type MenuState =
-  | { type: 'tab'; id: string; position: MenuAt }
-  | { type: 'row'; trade: LiveTrade; position: MenuAt }
-  | { type: 'plus'; position: MenuAt }
-  | { type: 'more'; ids: string[]; position: MenuAt }
 
 type DialogState =
   { type: 'one' | 'part'; instrumentId: string; tradeKey: string } | { type: 'all'; instrumentId: string }
 
-const SORTS: SortOrder[] = ['oldest', 'best', 'worst']
-
-/** Live Trades: one Chrome-style tab per instrument with every open paper trade and its live P&L. */
+/** Live Trades: one tab per instrument with its chart, its open paper trades and their live P&L. */
 export function LivePage() {
   return (
     <>
@@ -91,12 +79,25 @@ function LiveBody() {
     }
     return (
       <div className="live">
-        <div className="live-strip" />
+        <LiveTop />
         <LoadingShapes />
       </div>
     )
   }
   return <Desk snapshot={snapshot} liveAt={liveAt} heardAt={heardAt} status={status} />
+}
+
+/** The bar at the top: the tabs left, the state of the prices and the kill switch right. */
+function LiveTop({ children, status }: { children?: React.ReactNode; status?: React.ReactNode }) {
+  return (
+    <div className="live-top">
+      {children}
+      <div className="live-top-end">
+        {status}
+        <DeskControls />
+      </div>
+    </div>
+  )
 }
 
 /** The ticks of one instrument, while its tab is there. */
@@ -116,26 +117,21 @@ function Desk({
   heardAt: number
   status: DeskStatus
 }) {
-  const navigate = useNavigate()
   const timeZone = useDisplaySettings((state) => state.timeZone)
   const stream = useContext(DeskStreamContext)
   const tell = useToast((state) => state.tell)
   const { tabs, hidden, active, set } = useTabs()
   const now = useNow(1_000)
 
-  const [filter, setFilter] = useState<string | null>(null)
-  const [sort, setSort] = useState<SortOrder>('oldest')
   const [selected, setSelected] = useState<string | null>(null)
   const [edit, setEdit] = useState<Edit | null>(null)
   const [saving, setSaving] = useState(false)
-  const [menu, setMenu] = useState<MenuState | null>(null)
+  const [menu, setMenu] = useState<{ id: string; position: MenuAt } | null>(null)
+  const [finding, setFinding] = useState(false)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState<Set<string>>(new Set())
-  const [progress, setProgress] = useState<{ instrumentId: string; keys: string[] } | null>(null)
   const [freshTabs, setFreshTabs] = useState<Set<string>>(new Set())
-  const [freshRows, setFreshRows] = useState<Set<string>>(new Set())
-  const [query, setQuery] = useState('')
 
   // what is on screen: the snapshot at the price of the newest tick
   const ticks = useDesk((state) => state.ticks)
@@ -155,6 +151,15 @@ function Desk({
   )
   const strategies = useRegistry()
   const traded = useMemo(() => tradedInstruments(strategies.data), [strategies.data])
+  const tradedBy = useMemo(
+    () =>
+      new Map(
+        (strategies.data ?? []).flatMap((strategy) =>
+          tradedInstruments([strategy]).map((id) => [id, strategy.name] as const),
+        ),
+      ),
+    [strategies.data],
+  )
   // The chart of the page without a trade: what a strategy trades, also while the engine has no price yet.
   const homeId =
     traded.find((id) => byId.has(id)) ?? (strategies.isPending ? '' : charts.data?.[0]?.instrumentId)
@@ -197,16 +202,6 @@ function Desk({
       events.filter((event) => event.kind === 'closed').map((liveEvent) => liveEvent.trade.tradeKey),
     )
     if (gone.size) setClosing((previous) => new Set([...previous].filter((key) => !gone.has(key))))
-
-    const added = events
-      .filter((event) => event.kind === 'opened')
-      .map((liveEvent) => liveEvent.trade.tradeKey)
-    if (added.length) {
-      setFreshRows((previous) => new Set([...previous, ...added]))
-      setTimeout(() => {
-        setFreshRows((previous) => new Set([...previous].filter((key) => !added.includes(key))))
-      }, 2_400)
-    }
 
     // closed by the user (one or many) -> one toast; hit by a stop or target -> say which
     const closedByUser = events.filter(
@@ -281,48 +276,32 @@ function Desk({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per snapshot
   }, [snapshot])
 
-  // "Close all" progress ends when none of its trades is left
-  const instrument = active === ALL ? null : (byId.get(active) ?? null)
-  const progressView =
-    instrument && progress?.instrumentId === instrument.instrumentId
-      ? (() => {
-          const left = progress.keys.filter((key) =>
-            instrument.trades.some((trade) => trade.tradeKey === key),
-          ).length
-          return { sent: progress.keys.length, done: progress.keys.length - left }
-        })()
-      : null
-  // adjusted while rendering, as React advises for state that follows other values
-  if (progressView && progressView.done >= progressView.sent) setProgress(null)
-
-  // a filter whose last trade closed goes back to All
-  if (filter && instrument && !instrument.trades.some((trade) => trade.strategyName === filter))
-    setFilter(null)
+  const tabInstrument = active === ALL ? null : (byId.get(active) ?? null)
 
   // Esc: an edit first, then the side panel (menus and dialogs handle their own Esc)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || menu || dialog) return
+      if (event.key !== 'Escape' || menu || dialog || finding) return
       if (edit) setEdit(null)
       else if (selected) {
         const key = selected
         setSelected(null)
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-k="${key}"]`)?.focus())
+        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-trade="${key}"]`)?.focus())
       }
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [edit, selected, menu, dialog])
+  }, [edit, selected, menu, dialog, finding])
 
   // ------------------------------------------------------------ actions
   const select = (id: string) => {
     set((state) => show(state, id))
-    setFilter(null)
     setSelected(null)
     setEdit(null)
     setMenu(null)
+    setFinding(false)
   }
 
   const hideTabs = useCallback(
@@ -373,7 +352,6 @@ function Desk({
         const keys = instrument?.trades.map((trade) => trade.tradeKey) ?? []
         await closeInstrument(dialog.instrumentId, extra === true)
         setClosing((previous) => new Set([...previous, ...keys]))
-        if (keys.length > 1) setProgress({ instrumentId: dialog.instrumentId, keys })
       } else {
         await closeTrade(dialog.tradeKey, typeof extra === 'number' ? extra : null)
         if (dialog.type === 'one') setClosing((previous) => new Set([...previous, dialog.tradeKey]))
@@ -439,7 +417,7 @@ function Desk({
 
   // ------------------------------------------------------------ view
   const banner = stale ? (
-    <StaleBanner
+    <StaleNotice
       since={staleSince}
       engineOff={status === 'live' && snapshot.feed.status === 'offline'}
       reconnecting={status === 'reconnecting'}
@@ -451,175 +429,136 @@ function Desk({
     />
   ) : null
 
-  const selectedTrade =
-    instrument && selected ? (instrument.trades.find((trade) => trade.tradeKey === selected) ?? null) : null
-  const tapeOf = (instrument: LiveInstrument | undefined) =>
-    instrument ? (
-      <LiveTape
-        instrument={instrument}
-        ticks={ticks[instrument.instrumentId]}
-        depth={depth[instrument.instrumentId]}
-        timeZone={timeZone}
-        now={now}
-      />
-    ) : null
+  // the trade of the side panel can be in any instrument of "All live"
+  const counted = tabInstrument ? [tabInstrument] : shown.instruments
+  const selectedIn = counted.find((item) => item.trades.some((trade) => trade.tradeKey === selected))
+  const selectedTrade = selectedIn?.trades.find((trade) => trade.tradeKey === selected)
+  const shownInstrument = tabInstrument ?? home
   const watched = new Set([
     ...(home ? [home.instrumentId] : []),
     ...tabs,
     ...shown.instruments.map((instrument) => instrument.instrumentId),
   ])
   const allTotal = shown.instruments.reduce((sum, instrument) => sum + total(instrument), 0)
-  const hiddenWithTrades = hidden.filter(
-    (instrumentId) => (byId.get(instrumentId)?.trades.length ?? 0) > 0,
-  ).length
   const dialogInstrument = dialog ? byId.get(dialog.instrumentId) : undefined
   const dialogTrade =
     dialog && dialog.type !== 'all'
       ? dialogInstrument?.trades.find((trade) => trade.tradeKey === dialog.tradeKey)
       : undefined
 
+  const tick = shownInstrument && ticks[shownInstrument.instrumentId]?.last
+
   return (
-    <div className={`live${stale ? ' stale' : ''}`}>
+    <div className="live">
       {[...watched].map((instrumentId) => (
         <TickChannel key={instrumentId} instrumentId={instrumentId} />
       ))}
-      <TabStrip
-        byId={byId}
-        tabs={tabs}
-        hiddenWithTrades={hiddenWithTrades}
-        active={active}
-        allTotal={allTotal}
+      <LiveTop
+        status={
+          <FeedStatus
+            stale={stale}
+            connected={status === 'live'}
+            tick={tick}
+            lastTickAt={snapshot.feed.lastTickAt}
+            now={now}
+          />
+        }
+      >
+        <TabStrip
+          byId={byId}
+          tabs={tabs}
+          active={active}
+          allTotal={allTotal}
+          stale={stale}
+          fresh={freshTabs}
+          onSelect={select}
+          onHide={(id) => {
+            hideTabs([id])
+          }}
+          onMove={(id, step) => {
+            set((state) => move(state, id, step))
+          }}
+          onMenu={(id, element, offset) => {
+            setMenu({ id, position: menuAt(element, 260, 220, offset) })
+          }}
+          onPlus={() => {
+            setFinding(true)
+          }}
+        />
+      </LiveTop>
+      <LiveView
+        snapshot={shown}
+        instrument={shownInstrument}
+        counted={counted}
+        chartOnly={
+          tabInstrument !== null &&
+          !traded.includes(tabInstrument.instrumentId) &&
+          !shown.instruments.some((item) => item.instrumentId === tabInstrument.instrumentId)
+        }
+        strategies={strategies.data ?? []}
+        ticks={shownInstrument && ticks[shownInstrument.instrumentId]}
+        depth={shownInstrument && depth[shownInstrument.instrumentId]}
         stale={stale}
-        fresh={freshTabs}
-        onSelect={select}
-        onHide={(id) => {
-          hideTabs([id])
+        notice={banner}
+        timeZone={timeZone}
+        now={now}
+        chosen={selected}
+        closing={closing}
+        onChoose={(tradeKey) => {
+          setEdit(null)
+          setSelected((current) => (current === tradeKey ? null : tradeKey))
         }}
-        onMove={(id, step) => {
-          set((state) => move(state, id, step))
-        }}
-        onMenu={(id, element, offset) => {
-          setMenu({ type: 'tab', id, position: menuAt(element, 260, 220, offset) })
-        }}
-        onPlus={(element) => {
-          setQuery('')
-          setMenu((menu) =>
-            menu?.type === 'plus' ? null : { type: 'plus', position: menuAt(element, 324, 380) },
-          )
-        }}
-        onMore={(ids, element) => {
-          setMenu({ type: 'more', ids, position: menuAt(element) })
+        onHide={() => {
+          if (tabInstrument) hideTabs([tabInstrument.instrumentId])
         }}
       />
-      {active === ALL || !instrument ? (
-        <AllView
-          snapshot={shown}
-          order={tabs}
-          hidden={new Set(hidden)}
-          stale={stale}
+      {selectedIn && selectedTrade && (
+        <SidePanel
+          instrument={selectedIn}
+          trade={selectedTrade}
+          edit={edit?.tradeKey === selectedTrade.tradeKey ? edit : null}
+          saving={saving}
           timeZone={timeZone}
-          banner={banner}
-          chart={home ? <Chart instrument={home} timeZone={timeZone} stale={stale} /> : null}
-          tape={tapeOf(shown.instruments.length > 1 ? undefined : home)}
-          onShow={select}
-          onStrategies={() => void navigate('/strategies')}
-        />
-      ) : (
-        <InstrumentView
-          instrument={instrument}
-          stale={stale}
-          timeZone={timeZone}
-          filter={filter}
-          sort={sort}
-          selected={selected}
-          edit={edit}
-          closing={closing}
-          progress={progressView}
-          fresh={freshRows}
-          banner={banner}
-          chartOnly={
-            !traded.includes(instrument.instrumentId) &&
-            !shown.instruments.some(
-              (listedInstrument) => listedInstrument.instrumentId === instrument.instrumentId,
-            )
-          }
-          chart={<Chart instrument={instrument} timeZone={timeZone} chosen={selected} stale={stale} />}
-          tape={tapeOf(instrument)}
-          onFilter={setFilter}
-          onSort={() => {
-            setSort((sortOrder) => SORTS[(SORTS.indexOf(sortOrder) + 1) % SORTS.length] ?? 'oldest')
-          }}
-          onSelect={(tradeKey) => {
+          tick={liveAt}
+          onEdit={setEdit}
+          onCancelEdit={() => {
             setEdit(null)
-            setSelected((current) => (current === tradeKey ? null : tradeKey))
           }}
-          onClose={(trade) => {
-            setDialog({ type: 'one', instrumentId: instrument.instrumentId, tradeKey: trade.tradeKey })
+          onSave={() => {
+            if (!edit) return
+            const check = checkEdit(selectedIn, selectedTrade, edit)
+            if (check.stopOk && check.targetOk)
+              void saveLevels(selectedIn, selectedTrade, check.stop, check.target, true)
           }}
-          onRowMenu={(trade, element) => {
-            setMenu({ type: 'row', trade, position: menuAt(element, 260, 190, -232) })
+          onStopToEntry={() => {
+            void saveLevels(selectedIn, selectedTrade, selectedTrade.entry, selectedTrade.target, true)
           }}
-          onCloseAll={() => {
-            setDialog({ type: 'all', instrumentId: instrument.instrumentId })
+          onClosePart={() => {
+            setDialog({
+              type: 'part',
+              instrumentId: selectedIn.instrumentId,
+              tradeKey: selectedTrade.tradeKey,
+            })
           }}
-          onHide={() => {
-            hideTabs([instrument.instrumentId])
+          onClose={() => {
+            setDialog({
+              type: 'one',
+              instrumentId: selectedIn.instrumentId,
+              tradeKey: selectedTrade.tradeKey,
+            })
           }}
-          onDragStop={(trade, stop) => {
-            const base = edit?.tradeKey === trade.tradeKey ? edit : editFor(instrument, trade)
-            setEdit({ ...base, stopText: price(stop, instrument.priceDecimals) })
+          onDismiss={() => {
+            const { tradeKey } = selectedTrade
+            setSelected(null)
+            setEdit(null)
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>(`[data-trade="${tradeKey}"]`)?.focus(),
+            )
           }}
-          onDragEnd={(trade) => {
-            setSelected(trade.tradeKey)
-          }}
-          side={
-            selectedTrade ? (
-              <SidePanel
-                instrument={instrument}
-                trade={selectedTrade}
-                edit={edit?.tradeKey === selectedTrade.tradeKey ? edit : null}
-                saving={saving}
-                timeZone={timeZone}
-                tick={liveAt}
-                onEdit={setEdit}
-                onCancelEdit={() => {
-                  setEdit(null)
-                }}
-                onSave={() => {
-                  if (!edit) return
-                  const check = checkEdit(instrument, selectedTrade, edit)
-                  if (check.stopOk && check.targetOk)
-                    void saveLevels(instrument, selectedTrade, check.stop, check.target, true)
-                }}
-                onClosePart={() => {
-                  setDialog({
-                    type: 'part',
-                    instrumentId: instrument.instrumentId,
-                    tradeKey: selectedTrade.tradeKey,
-                  })
-                }}
-                onClose={() => {
-                  setDialog({
-                    type: 'one',
-                    instrumentId: instrument.instrumentId,
-                    tradeKey: selectedTrade.tradeKey,
-                  })
-                }}
-                onDismiss={() => {
-                  const tradeKey = selectedTrade.tradeKey
-                  setSelected(null)
-                  setEdit(null)
-                  requestAnimationFrame(() =>
-                    document.querySelector<HTMLElement>(`[data-k="${tradeKey}"]`)?.focus(),
-                  )
-                }}
-              />
-            ) : null
-          }
         />
       )}
 
-      {menu?.type === 'tab' && (
+      {menu && (
         <Menu
           position={menu.position}
           label="Tab"
@@ -680,172 +619,15 @@ function Desk({
           )}
         </Menu>
       )}
-      {menu?.type === 'row' && instrument && (
-        <Menu
-          position={menu.position}
-          label="Trade"
-          onClose={() => {
-            setMenu(null)
+      {finding && (
+        <OpenTabDialog
+          instruments={[...byId.values()].filter((item) => !tabs.includes(item.instrumentId))}
+          tradedBy={tradedBy}
+          onOpen={select}
+          onCancel={() => {
+            setFinding(false)
           }}
-        >
-          {menu.trade.can.editLevels && (
-            <MenuItem
-              onClick={() => {
-                setMenu(null)
-                setSelected(menu.trade.tradeKey)
-                setEdit(editFor(instrument, menu.trade))
-              }}
-            >
-              Change stop or target
-            </MenuItem>
-          )}
-          {canStopToEntry(instrument, menu.trade) && (
-            <MenuItem
-              onClick={() => {
-                setMenu(null)
-                void saveLevels(instrument, menu.trade, menu.trade.entry, menu.trade.target, true)
-              }}
-            >
-              Move stop to entry
-            </MenuItem>
-          )}
-          {menu.trade.qty > 1 && menu.trade.can.closePart && (
-            <MenuItem
-              onClick={() => {
-                setMenu(null)
-                setDialog({
-                  type: 'part',
-                  instrumentId: instrument.instrumentId,
-                  tradeKey: menu.trade.tradeKey,
-                })
-              }}
-            >
-              Close part
-            </MenuItem>
-          )}
-          {menu.trade.can.close && (
-            <>
-              <hr />
-              <MenuItem
-                danger
-                onClick={() => {
-                  setMenu(null)
-                  setDialog({
-                    type: 'one',
-                    instrumentId: instrument.instrumentId,
-                    tradeKey: menu.trade.tradeKey,
-                  })
-                }}
-              >
-                Close trade
-              </MenuItem>
-            </>
-          )}
-        </Menu>
-      )}
-      {menu?.type === 'more' && (
-        <Menu
-          position={menu.position}
-          label="More tabs"
-          onClose={() => {
-            setMenu(null)
-          }}
-        >
-          {menu.ids.map((instrumentId) => {
-            const instrument = byId.get(instrumentId)
-            if (!instrument) return null
-            return (
-              <button
-                key={instrumentId}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  select(instrumentId)
-                }}
-              >
-                {instrument.name} <span className="dimmed number">{instrument.trades.length}</span>
-                <span className={`number ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
-              </button>
-            )
-          })}
-        </Menu>
-      )}
-      {menu?.type === 'plus' && (
-        <Menu
-          position={menu.position}
-          label="Open a tab"
-          wide
-          onClose={() => {
-            setMenu(null)
-          }}
-        >
-          <input
-            className="input"
-            type="search"
-            placeholder="Find an instrument"
-            aria-label="Find an instrument"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-            }}
-          />
-          {(() => {
-            const search = query.trim().toLowerCase()
-            const match = (instrument: LiveInstrument) => instrument.name.toLowerCase().includes(search)
-            const hid = hidden
-              .map((instrumentId) => byId.get(instrumentId))
-              .filter(
-                (instrument): instrument is LiveInstrument =>
-                  !!instrument && instrument.trades.length > 0 && match(instrument),
-              )
-            const idle = [...byId.values()].filter(
-              (instrument) =>
-                !tabs.includes(instrument.instrumentId) && !instrument.trades.length && match(instrument),
-            )
-            const item = (instrument: LiveInstrument) => (
-              <button
-                key={instrument.instrumentId}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  select(instrument.instrumentId)
-                }}
-              >
-                <span>
-                  <b>{instrument.name}</b>
-                  <small>
-                    {instrument.trades.length
-                      ? `${String(instrument.trades.length)} open ${instrument.trades.length > 1 ? 'trades' : 'trade'}`
-                      : instrument.exchange}
-                  </small>
-                </span>
-                {instrument.trades.length > 0 && (
-                  <span className={`number ${tone(total(instrument))}`}>{inr(total(instrument))}</span>
-                )}
-              </button>
-            )
-            return (
-              <>
-                {hid.length > 0 && (
-                  <>
-                    <div className="menu-label">Hidden, still trading</div>
-                    {hid.map(item)}
-                  </>
-                )}
-                {idle.length > 0 && (
-                  <>
-                    <div className="menu-label">No open trades</div>
-                    {idle.map(item)}
-                  </>
-                )}
-                {!hid.length && !idle.length && (
-                  <div className="menu-label">No instrument matches that name</div>
-                )}
-              </>
-            )
-          })()}
-        </Menu>
+        />
       )}
 
       {dialog && dialogInstrument && dialog.type === 'all' && dialogInstrument.trades.length > 0 && (
