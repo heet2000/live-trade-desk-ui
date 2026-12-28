@@ -1,31 +1,38 @@
 # Live Trade Desk UI
 
-The frontend of a trading desk that runs strategies on paper, at live market prices. Five pages: **Live paper trade** (with
-a live chart and drawing tools), **Strategies** (with the rule book as a PDF), **P&L** (a calendar and the trade
-history), **Desk health** and **Settings**. **Paper trading only.**
+The frontend of a trading desk that runs strategies on paper, at live market prices. **Paper trading only.** It works
+on a desktop, a tablet and a phone, in light and dark.
 
-On the live chart:
+| Page | What it shows |
+|---|---|
+| **Live** | the open P&L, a live chart, the best 5 bids and asks, the open trades and the next entries; one tab for each instrument |
+| **Strategies** | a card for each strategy, which opens to its rules; a page with all rules in one minute, and the rule book as a PDF |
+| **P&L** | the return curve, a calendar, the result of each rule and the trade history |
+| **Desk health** | whether every part works, when the price feed dropped, what happened today and who did it, missing days |
+| **Settings** | risk limits, the broker login, the price history, the display and the alerts; every change is saved at once |
 
+On Live:
+
+- **Next entries**: the price at which a rule buys or sells next is a line on the chart and a card under it. It moves when
+  the backend moves it, for every strategy. While new trades are held back, a message says why.
+- **Open trades**: a click on one opens its details, to change its stop and target or to close it, whole or in part. To close
+  all trades of an instrument, open the menu of its tab.
 - **Drawings** are saved in your account, per instrument, so they are on every device. The browser keeps a copy, so
-  drawing also works while the backend is away.
-- **Zoom the prices** with the wheel on the price axis; a double click there fits them again. **Reset view** goes
-  back to the newest candles.
-
-- **Next entries**: the price at which a rule buys or sells next is a line on the chart ("Buys above 12,450"). It moves
-  when the backend moves it, for every strategy. While new trades are held back the line stays, marked "on hold", with
-  the reason above the chart; the price axis makes room for it.
+  drawing also works while the backend is away. The tools are on desktop and tablet.
+- **Zoom the prices** with the wheel on the price axis; a double click there fits them again. **Reset view** (behind the
+  dots) goes back to the newest candles.
 - **Market closed**: after the close of its exchange an instrument is not shown as live, also when the broker sends its
   last price again.
-- **Best 5 bids and asks** of any instrument, live, beside its ticks.
 
-Around it:
+On every page:
 
-- **Desk health**: whether the engine, the database, the price history and the backups work, missing days, and a list of what happened
-  and who did it.
-- **Risk limits** (in Settings): a daily loss limit, a drawdown limit and the most open trades. All are off until you set
-  one, and they only stop new trades.
-- Every page says when prices stopped, the connection is lost or the engine does not run. A request that gets no answer
+- **Kill switch**: hold it for two seconds, and no strategy opens a new trade until you press **Start again**. You choose
+  whether the open trades stay, with their stops, or close at the market price.
+- The page says when prices stopped, the connection is lost or the engine does not run. A request that gets no answer
   ends after 30 seconds.
+
+**Risk limits** (in Settings) are a daily loss limit, a drawdown limit, the most open trades and the most a trend trade
+may lose. All are off until you set one, and they only stop new trades.
 
 Pages are built from the shared components in `packages/ui-kit`; sizes and colours are variables in its `theme.css`.
 
@@ -128,6 +135,8 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
 - **The page says "Live trades need a newer backend"**: the backend is older than this app and has no Live Trades
   API (`GET /api/v1/live` answers 404). Update the backend repository, then restart it (`make up` in the backend
   folder).
+- **The kill switch is locked and says that it needs a newer backend**: an older one would close every open trade, also
+  when you choose to keep them. Update the backend the same way.
 - **The strategy says "The rules PDF needs a newer backend"**: the backend is older than this app. Update it the same
   way.
 - **Sign-in fails or every page shows an error**: the backend is not running. Run `make up` in the backend folder,
@@ -142,7 +151,7 @@ Use **either** `make dev` **or** `make up` for the frontend: both use port 3000.
   checks stops and targets until it is back; then it goes through the candles it missed. In the backend folder:
   `make ps`, then `make up`.
 - **Prices do not move, without that bar**: the market is closed, or today's broker login is missing
-  (Settings, step 2).
+  (Settings, Broker login).
 
 What this app expects from the backend: [docs/api/backend-contract.md](docs/api/backend-contract.md).
 

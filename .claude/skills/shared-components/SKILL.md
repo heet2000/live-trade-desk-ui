@@ -8,10 +8,13 @@ description: Styles and components of this repo. Use whenever you write or chang
 
    | File | Components |
    |---|---|
-   | `controls.tsx` | `Button` (`kind`: primary, secondary, danger, quiet), `ButtonLink`, `IconButton`, `Stack`, `Row`, `Columns`, `StatusDot`, `Chip`, `Notice`, `EmptyState`, `ProgressBar`, `DataTable` |
-   | `fields.tsx` | `TextField`, `SelectField`, `Checkbox`, `Field` (a label over anything else) |
+   | `controls.tsx` | `Button` (`kind`: primary, secondary, danger, quiet), `ButtonLink`, `IconButton`, `HoldButton` (two seconds, for what must not happen by accident), `Stack`, `Row`, `Columns`, `StatusDot`, `Chip`, `Notice`, `Figures`, `FactList`, `Meter`, `MoreButton`, `EmptyState`, `ProgressBar`, `DataTable` |
+   | `fields.tsx` | `TextField` (also with a `unit`), `SearchField`, `SelectField`, `ChoiceCards`, `Checkbox`, `Field` (a label over anything else) |
    | `overlays.tsx` | `Dialog`, `DialogRow`, `DialogButtons`, `Menu`, `MenuItem` |
-   | `panels.tsx` | `Panel`, `PageHeader`, `Segmented`, `Switch`, `ErrorBanner`, `Loading`, `Skeleton` |
+   | `panels.tsx` | `Panel`, `Segmented`, `Switch`, `SwitchButton`, `ErrorBanner`, `LoadError` (an error, or "needs a newer backend"), `Loading`, `Skeleton` |
+
+   What the pages share but that knows the desk is in `apps/web/src/shared`: `PageTop` (title, actions, Paper and the kill
+   switch), `KillSwitchButton`, `useScreenSize`, `days.ts`, `words.ts`, `trading.ts`.
 
 2. **Missing something?** Add an option to the component that is nearly right. Make a new component there only when the
    thing is needed on two pages or more; until then it stays in the folder of its feature.
