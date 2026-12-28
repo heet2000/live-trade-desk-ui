@@ -12,7 +12,10 @@ On the live chart:
   back to the newest candles.
 
 - **Next entries**: the price at which a rule buys or sells next is a line on the chart ("Buys above 12,450"). It moves
-  when the backend moves it, for every strategy.
+  when the backend moves it, for every strategy. While new trades are held back the line stays, marked "on hold", with
+  the reason above the chart; the price axis makes room for it.
+- **Market closed**: after the close of its exchange an instrument is not shown as live, also when the broker sends its
+  last price again.
 - **Best 5 bids and asks** of any instrument, live, beside its ticks.
 
 Around it:

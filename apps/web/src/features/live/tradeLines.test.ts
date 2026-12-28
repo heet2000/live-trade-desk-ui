@@ -39,6 +39,11 @@ describe('the lines on the chart', () => {
     expect(second).toEqual({ ...first, price: 12470 })
   })
 
+  it('says so on the line while new trades are held back', () => {
+    const [line] = tradeLines(instrument({ trades: [], plannedEntries: [plan({ heldBack: true })] }), null)
+    expect(line).toMatchObject({ price: 12450, title: 'Breakout buy above, on hold', planned: true })
+  })
+
   it('has the entry, stop and target of the only trade', () => {
     const lines = tradeLines(instrument({ trades: [trade()] }), null)
     expect(lines.map((line) => [line.title, line.price, line.tone])).toEqual([

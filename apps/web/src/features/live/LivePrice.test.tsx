@@ -82,6 +82,19 @@ describe('live ticks', () => {
     expect(within(tape).getByText(/^Last tick /)).toBeInTheDocument()
   })
 
+  it('is not live when the broker sends the last price again after the close', async () => {
+    const tape = await open(quiet)
+    const now = Date.now()
+    const lastValue = Math.floor(now / 1000) - 60
+    send(tick(1, 9823, { id: now, at: now }))
+    expect(rows()).toHaveLength(1)
+    send(tick(2, 9824, { id: now + 1, at: now, time: lastValue, volume: null, qty: 0, marketOpen: false }))
+    expect(within(tape).queryByText('Live')).toBeNull()
+    expect(within(tape).getByText(/^Market closed, last price /)).toBeInTheDocument()
+    expect(rows()).toHaveLength(1) // not one more row
+    expect(screen.getByText('9,824', { selector: '.live-price' })).toBeInTheDocument()
+  })
+
   it('the open P&L moves with the tick, before the next snapshot', async () => {
     await open(snapshot())
     expect(screen.getByTestId('head-total')).toHaveTextContent('+₹60')

@@ -114,13 +114,15 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 | `lastPriceAt` | string \| null | time of `last` |
 | `bookedToday` | number | rupees booked today in this instrument, after costs |
 | `trades` | `LiveTrade[]` | open trades, oldest first |
-| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each and the text under it says it in words. Sent again with every snapshot, so a new price shows at once. Empty while the market is closed, new trades are held back or the engine is not running. An older backend leaves it out: no lines |
+| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each and the text under it says it in words. Sent again with every snapshot, so a new price shows at once. Still there while new trades are held back, then with `heldBack: true`. Empty while the market is closed or the engine is not running. An older backend leaves it out: no lines |
+| `entriesNote` | string \| null | a sentence beside the next entries: why they cannot trade now, or why there are none. `null` or left out: nothing to say |
 | `closedToday` | `LiveClosedTrade[]` | trades closed today (India trading day), newest first |
 
 `LivePlannedEntry`: `{strategyId, strategyName, side: "buy" | "sell", price, trigger: "touch" | "candle_close",
-candle: string | null, note}`. `buy` opens above `price`, `sell` below it; with `candle_close` a candle of the length
+candle: string | null, note, heldBack?}`. `buy` opens above `price`, `sell` below it; with `candle_close` a candle of the length
 `candle` ("5m") must close beyond it first. `note` says where the price comes from ("Checkpoint 10:30"). A strategy
-without a price to wait for sends nothing.
+without a price to wait for sends nothing. `heldBack: true`: the price is only to look at, no new trade may open now; the
+line says "on hold" and `entriesNote` gives the reason.
 
 `LiveTrade`
 
@@ -247,7 +249,9 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
 - `data` of every frame: `{"instrumentId": "MCX-GOLDPETAL", "ticks": [tick, ...]}`, oldest first.
 - On subscribe (and `resync`): a `snapshot` with the last 200 trades, `[]` when there are none. Then `delta` frames
   with the ticks since the frame before, usually one; a slow browser gets more in one frame.
-- `tick`: `{"id", "at", "time", "price", "qty", "volume", "bid", "ask"}`. `id` only goes up; a tick can come twice (after a
+- `marketOpen` of a tick: `false` when its exchange is closed and the broker sent the last value again. The page then says
+  "Market closed", keeps the price on top, and puts the tick into no candle and not into the list. Left out: open.
+- `tick`: `{"id", "at", "time", "price", "qty", "volume", "bid", "ask", "marketOpen"}`. `id` only goes up; a tick can come twice (after a
   reconnect), the frontend drops the second by `id`. `at` is when it reached the desk, in ms since 1970 UTC;
   `time` is the exchange's time of the trade in epoch **seconds**: it decides the candle. `qty` is
   the quantity traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and

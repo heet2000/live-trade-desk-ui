@@ -918,9 +918,13 @@
   align-items: baseline;
   gap: 6px 24px;
   padding: 10px 24px;
-  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
   font-size: var(--font-small);
   color: var(--text-2);
+}
+.live-next p {
+  flex-basis: 100%;
+  margin: 0;
 }
 .live-next h2 {
   font-size: var(--font-body);
@@ -938,6 +942,9 @@
 }
 .live-next [data-side='buy'] b {
   color: var(--info);
+}
+.live-next [data-held] b {
+  color: var(--text-2);
 }
 
 /* ---------------------------------------------------------------- live ticks */

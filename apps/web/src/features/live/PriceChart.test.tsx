@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { AutoscaleInfo } from 'lightweight-charts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDisplaySettings } from '../../lib/displaySettings'
@@ -441,6 +442,39 @@ describe('trades and next entries on the chart', () => {
     news({ plannedEntries: [] })
     expect(lines()).toEqual([])
     expect(screen.queryByRole('region', { name: 'Next entries' })).toBeNull()
+  })
+
+  it('shows the prices with the reason while new trades are held back', async () => {
+    const entriesNote = 'No new trades now: trading is paused.'
+    mockApi(routes(live({ plannedEntries: [{ ...plan, heldBack: true }], entriesNote })))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(lines()).toEqual([['Breakout buy above, on hold', 9850, 2]])
+    const words = screen.getByRole('region', { name: 'Next entries' })
+    expect(words).toHaveTextContent('Buy above 9,850')
+    expect(words).toHaveTextContent(entriesNote)
+  })
+
+  it('says why there is no entry price', async () => {
+    const entriesNote = 'No entry price now. The next checkpoint is at 10:30.'
+    mockApi(routes(live({ plannedEntries: [], entriesNote })))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(lines()).toEqual([])
+    expect(screen.getByRole('region', { name: 'Next entries' })).toHaveTextContent(entriesNote)
+  })
+
+  it('makes room on the price axis for the next entry', async () => {
+    mockApi(routes(live({ plannedEntries: [plan] })))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    const provider = FakeChart.last?.series.candles?.options.autoscaleInfoProvider as (
+      candles: () => AutoscaleInfo,
+    ) => AutoscaleInfo
+    expect(provider(() => ({ priceRange: { minValue: 9780, maxValue: 9820 } })).priceRange).toEqual({
+      minValue: 9780,
+      maxValue: 9850,
+    })
   })
 
   it('keeps the lines when the chart changes to a line', async () => {

@@ -343,7 +343,7 @@ export default function PriceChart({
   }, [style])
 
   // ------------------------------------------------------------ open trades and next entries, as the backend sends them
-  const now = stale ? { ...instrument, plannedEntries: [] } : instrument
+  const now = stale ? { ...instrument, plannedEntries: [], entriesNote: null } : instrument
   const lines = JSON.stringify(tradeLines(now, chosen)) // a snapshot without news draws nothing
   useEffect(() => {
     const chartParts = parts.current
@@ -512,6 +512,7 @@ export default function PriceChart({
           }}
         />
       </div>
+      <NextEntries instrument={now} />
       <div className="stage">
         <DrawTools
           instrument={instrument}
@@ -557,7 +558,6 @@ export default function PriceChart({
           )}
         </div>
       </div>
-      <NextEntries instrument={now} />
       {until !== null && (
         <p className="note">
           Candles up to {formats(timeframe, timeZone).full(until)}. Log in to your broker in Settings to get

@@ -67,8 +67,9 @@ const TICKS = 'ticks:'
 export const ticksChannel = (instrumentId: string) => `${TICKS}${instrumentId}`
 export const KEEP_TICKS = 200
 
-/** An index has no trades of its own (no volume): each new value counts. */
-const isTrade = (tick: LiveTick) => tick.qty > 0 || tick.volume === null
+/** An index has no trades of its own (no volume): each new value counts. A price of a closed market is no trade: it
+ * is in no candle and not in the list. */
+const isTrade = (tick: LiveTick) => tick.marketOpen !== false && (tick.qty > 0 || tick.volume === null)
 
 /** The ticks after one more frame. Snapshots repeat ticks this page has: `id` tells which ones. */
 export function addTicks(old: LiveTicks | undefined, frame: LiveTicksFrame): LiveTicks | undefined {
