@@ -4,52 +4,49 @@
 :root {
   color-scheme: dark;
   /* surfaces */
-  --strip: light-dark(#d5dce8, #050911); /* left rail and tab strip */
-  --bg: light-dark(#ffffff, #0a101c);
-  --panel: light-dark(#f5f7fb, #0f1726);
-  --panel-2: light-dark(#e9eef7, #16213a);
-  --border-soft: light-dark(#e4e9f1, #172235);
-  --border: light-dark(#d2dae6, #1e2a3e);
-  --border-strong: light-dark(#b3bfd1, #2a3a55);
+  --strip: light-dark(#ffffff, #0b0f17); /* left rail and tab strip */
+  --bg: light-dark(#f3f5f9, #080b11);
+  --panel: light-dark(#ffffff, #0f141d);
+  --panel-2: light-dark(#eef1f6, #171e2b);
+  --border-soft: light-dark(#e9ecf2, #171f2b);
+  --border: light-dark(#dfe4ec, #212a3a);
+  --border-strong: light-dark(#cbd5e3, #2b374c);
   /* text */
-  --text: light-dark(#111a2b, #e6ebf2);
-  --text-2: light-dark(#36435a, #c9d3e1);
-  --muted: light-dark(#4f5b71, #8b98ad);
+  --text: light-dark(#111827, #edf1f8);
+  --text-2: light-dark(#4a5568, #b4becf);
+  --muted: light-dark(#56627a, #9ba7bc);
   /* accent (amber): live price, focus, primary buttons */
-  --accent: light-dark(#d79a1c, #e0b455);
-  --accent-hover: light-dark(#c48a12, #eac46c);
-  --on-accent: #0a101c;
+  --accent: #e8bc5a;
+  --accent-hover: #f0c96f;
+  --on-accent: #1b1405;
   --on-switch: #ffffff;
-  --act: light-dark(#8a5a00, #e0b455); /* amber as text or icon on a surface */
+  --act: light-dark(#876000, #e8bc5a); /* amber as text or icon on a surface */
   /* profit and loss */
-  --pos: light-dark(#086a43, #3ccb95);
-  --neg: light-dark(#b3222e, #f4858d);
-  --pos-bg: light-dark(#d8f3e6, #0f2a20);
-  --neg-bg: light-dark(#fde5e7, #2a1217);
-  --neg-border: light-dark(#e9a3a9, #7a2e35);
-  --on-neg: light-dark(#ffffff, #0a101c);
-  /* a day's result in the P&L calendar: the darker, the bigger, in both themes */
-  --pos-1: light-dark(#cdf0de, #b4e3cb);
-  --pos-2: light-dark(#86d6ae, #74c9a0);
-  --pos-3: #197a50;
-  --pos-4: #07472f;
-  --neg-1: light-dark(#fbd9dc, #f3c3c7);
-  --neg-2: light-dark(#f19ca3, #e88b93);
-  --neg-3: #bd2f3b;
-  --neg-4: #74111c;
-  --on-day-light: #0a101c; /* text on steps 1 and 2 */
-  --on-day-dark: #ffffff; /* text on steps 3 and 4 */
+  --pos: light-dark(#0a7a54, #45d6a0);
+  --neg: light-dark(#c2343c, #ff8c8c);
+  --neg-bg: light-dark(#fdecec, #2a1218);
+  --neg-border: light-dark(#edb0b3, #6b2a33);
+  /* the side of a trade: never the colours of profit and loss */
+  --buy: var(--info);
+  --buy-bg: light-dark(#edf2fa, #18202e);
+  --sell: light-dark(#a34f06, #f3b27a);
+  --sell-bg: light-dark(#f8f1eb, #202024);
+  /* the button that stops all trading, and how far it was held */
+  --stop: light-dark(#a32d37, #8f2832);
+  --stop-done: #c93b44;
   /* information and warnings */
-  --info: light-dark(#1d5fd0, #6ea8fe);
-  --info-bg: light-dark(#dfeaff, #13233f);
-  --warn: light-dark(#8a5a00, #f5b74e);
-  --warn-bg: light-dark(#fff1d3, #2a2210);
-  --warn-border: light-dark(#e6c378, #5c4613);
+  --info: light-dark(#1d5fc4, #86b6ff);
+  --info-bg: light-dark(#e4ecf8, #1d2738);
+  --warn: light-dark(#876000, #e8bc5a);
+  --warn-bg: light-dark(#fff5d9, #1c1b17);
+  --warn-border: light-dark(#e1cfa2, #4e4228);
+  /* controls and charts */
+  --selected: light-dark(#ffffff, #2b374c); /* the chosen part of a segmented control */
+  --meter: light-dark(#7a8aa3, #5a6b88); /* a bar without a good or bad side */
   /* layers */
   --scrim: light-dark(rgb(17 26 43 / 0.45), rgb(5 9 17 / 0.74));
   --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
   /* sizes: the steps of the design. Use these; never write a size of your own (cssVariables.test.ts checks it) */
-  --font-mini: 10px;
   --font-tiny: 11px;
   --font-small: 12px;
   --font-body: 13px;
@@ -57,7 +54,9 @@
   --font-large: 15px;
   --font-heading: 16px;
   --font-title: 20px;
-  --font-page: 22px;
+  --font-price: 22px;
+  --font-number: 24px;
+  --font-page: 26px;
   --font-figure: 30px;
   --font-total: 34px;
   --weight-normal: 400;
@@ -65,18 +64,20 @@
   --weight-semibold: 600;
   --weight-bold: 700;
   --radius-tiny: 2px;
-  --radius-small: 4px;
-  --radius-medium: 6px;
-  --radius-large: 8px;
-  --radius-panel: 10px;
+  --radius-small: 6px;
+  --radius-medium: 8px;
+  --radius-large: 10px;
+  --radius-panel: 14px;
   --radius-round: 999px;
   --gap-tiny: 4px;
   --gap-small: 8px;
   --gap-medium: 12px;
+  --gap-panels: 14px; /* between the panels of a page */
   --gap-large: 16px;
   --gap-huge: 24px;
-  --page-edge: 24px; /* from the edge of the page to its text */
-  --control-height: 32px; /* a button; a container with more room sets its own */
+  --side-width: 320px; /* the narrow column beside the main one */
+  --page-edge: 20px; /* from the edge of the page to its text */
+  --control-height: 40px; /* a button; a container with more room sets its own */
   --field-height: 40px;
   --touch-height: 44px; /* what a finger needs */
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -152,12 +153,6 @@ textarea {
 :root .dimmed {
   color: var(--muted);
 }
-.small-text {
-  font-size: var(--font-small);
-}
-.medium-text {
-  font-size: var(--font-medium);
-}
 .grow {
   flex: 1;
 }
@@ -181,5 +176,6 @@ textarea {
 .page-title {
   margin: 0;
   font-size: var(--font-page);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
 }

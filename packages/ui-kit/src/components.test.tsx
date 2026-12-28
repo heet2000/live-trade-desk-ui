@@ -1,20 +1,30 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ApiError } from '@desk/api-client'
 import {
   Button,
   Checkbox,
   Chip,
+  ChoiceCards,
   Dialog,
   DialogButtons,
+  FactList,
   Figures,
+  HoldButton,
   IconButton,
+  LoadError,
   Menu,
   MenuItem,
+  Meter,
   MoreButton,
+  Notice,
   ProgressBar,
+  SearchField,
   SelectField,
+  Switch,
+  SwitchButton,
   TextField,
 } from './index'
 
@@ -146,7 +156,144 @@ describe('Menu', () => {
   })
 })
 
+describe('Menu on a page that is drawn again and again', () => {
+  // Live prices draw the page many times a second, each time with a new onClose.
+  it('keeps the focus where it is, and still closes with the newest onClose', async () => {
+    const [first, second] = [vi.fn<() => void>(), vi.fn<() => void>()]
+    const menu = (onClose: () => void) => (
+      <Menu position={{ x: 0, y: 0 }} label="Tab" onClose={onClose}>
+        <MenuItem onClick={() => undefined}>Move left</MenuItem>
+        <MenuItem onClick={() => undefined}>Move right</MenuItem>
+      </Menu>
+    )
+    const { rerender } = render(menu(first))
+    await userEvent.keyboard('{ArrowDown}')
+    rerender(menu(second))
+    expect(screen.getByRole('menuitem', { name: 'Move right' })).toHaveFocus()
+    fireEvent.pointerDown(document.body)
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('HoldButton', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('runs only after two seconds without a break', () => {
+    vi.useFakeTimers()
+    const held = vi.fn<() => void>()
+    render(<HoldButton onHeld={held}>Stop</HoldButton>)
+    const button = screen.getByRole('button', { name: 'Stop' })
+    const wait = (durationMs: number) => {
+      act(() => {
+        vi.advanceTimersByTime(durationMs)
+      })
+    }
+    fireEvent.pointerDown(button, { button: 0 })
+    wait(1_900)
+    fireEvent.pointerLeave(button) // the mouse slips off
+    wait(5_000)
+    expect(held).not.toHaveBeenCalled()
+    fireEvent.keyDown(button, { key: ' ' })
+    wait(1_000)
+    fireEvent.keyDown(button, { key: ' ', repeat: true }) // a held key repeats: the time goes on
+    wait(1_000)
+    expect(held).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('choices', () => {
+  it('a switch has a name and its state, and can be locked', async () => {
+    const change = vi.fn<(value: boolean) => void>()
+    render(
+      <>
+        <Switch label="Alerts" description="By message" checked onChange={change} />
+        <SwitchButton label="Limit: on" checked={false} disabled onChange={change} />
+      </>,
+    )
+    await userEvent.click(screen.getByRole('switch', { name: 'Alerts' }))
+    expect(change).toHaveBeenCalledWith(false)
+    await userEvent.click(screen.getByRole('switch', { name: 'Limit: on' }))
+    expect(change).toHaveBeenCalledTimes(1)
+  })
+
+  it('cards take one choice', async () => {
+    const change = vi.fn<(value: string) => void>()
+    const options = [
+      { value: 'keep', label: 'Keep them' },
+      { value: 'close', label: 'Close them' },
+    ]
+    render(<ChoiceCards label="Trades" options={options} value="keep" onChange={change} />)
+    expect(screen.getByRole('radio', { name: 'Keep them' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Close them' }))
+    expect(change).toHaveBeenCalledWith('close')
+  })
+
+  it('a search field gives the text, a field with a unit keeps its own name', async () => {
+    const change = vi.fn<(text: string) => void>()
+    render(
+      <>
+        <SearchField label="Find a name" value="" onChange={change} />
+        <TextField label="Loss" unit="%" defaultValue="3" />
+      </>,
+    )
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a name' }), 'g')
+    expect(change).toHaveBeenCalledWith('g')
+    expect(screen.getByRole('textbox', { name: 'Loss' })).toHaveValue('3')
+    expect(screen.getByText('%')).toHaveAttribute('aria-hidden', 'true')
+  })
+})
+
+describe('messages', () => {
+  it('a notice is read out and can have a button that helps', () => {
+    render(
+      <Notice tone="warn" action={<Button>Start again</Button>}>
+        Trading is stopped.
+      </Notice>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Trading is stopped.Start again')
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn')
+  })
+
+  it('a dialog without a Cancel button has a cross', async () => {
+    const cancel = vi.fn<() => void>()
+    render(
+      <Dialog title="Open a tab" closeButton onCancel={cancel}>
+        <p>list</p>
+      </Dialog>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells an address that is not there from any other error', () => {
+    const { rerender } = render(
+      <LoadError error={new ApiError(404, 'Not Found')} missing="This list needs" />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('This list needs a newer backend.')
+    rerender(<LoadError error={new ApiError(500, 'too slow')} missing="This list needs" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('too slow')
+  })
+})
+
 describe('long lists and numbers', () => {
+  it('a fact has its name, its value and more words for the mouse', () => {
+    render(<FactList items={[{ label: 'Silver', value: 12, number: true, hint: 'since 2020' }]} />)
+    expect(screen.getByText('Silver').nextElementSibling).toHaveTextContent('12')
+    expect(screen.getByText('Silver').parentElement).toHaveAttribute('title', 'since 2020')
+  })
+
+  it('a meter stays between empty and full', () => {
+    const { container, rerender } = render(<Meter share={1.4} />)
+    const filled = () =>
+      Number.parseFloat(container.querySelector<HTMLElement>('.bar > span')?.style.width ?? '')
+    expect(filled()).toBe(100)
+    rerender(<Meter share={-1} />)
+    expect(filled()).toBe(0)
+  })
+
   it('loads more once per click, and goes when that was all', async () => {
     const fetchNextPage = vi.fn()
     const query = { hasNextPage: true, isFetchingNextPage: false, fetchNextPage }
