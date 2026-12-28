@@ -46,22 +46,24 @@ test('Live loads from the real API, subscribes to live:summary and shows every i
   }
   if (!withTrades.length) {
     await expect(page.getByText('No open trades', { exact: true })).toBeVisible()
-    const running =
-      snapshot.strategiesRunning > 0
-        ? `${String(snapshot.strategiesRunning)} ${snapshot.strategiesRunning === 1 ? 'strategy is' : 'strategies are'} running`
-        : 'No strategy is paper trading right now.'
-    await expect(page.getByText(running, { exact: false })).toBeVisible()
+    await expect(
+      page.getByText(
+        snapshot.strategiesRunning > 0
+          ? /(is|are) running and waits? for a signal\./
+          : /is stopped\. Nothing new opens|No strategy is paper trading right now\./,
+      ),
+    ).toBeVisible()
   }
 
   // a market without trades can be opened from "+", by name
-  await strip.getByRole('button', { name: 'Open a tab' }).click()
-  const menu = page.getByRole('menu', { name: 'Open a tab' })
+  await page.getByRole('button', { name: 'Open a tab' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Open a tab' })
   for (const instrument of idle)
     await expect(
-      menu.getByRole('menuitem', { name: new RegExp(escape(instrument.name)) }).first(),
+      dialog.getByRole('button', { name: new RegExp(escape(instrument.name)) }).first(),
     ).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
 })
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

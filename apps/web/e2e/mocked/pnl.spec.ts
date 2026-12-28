@@ -94,32 +94,40 @@ async function open(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'P&L' })).toBeVisible()
 }
 
-/** How bright the day's background is, 0 to 255. */
-const brightness = (page: Page, name: RegExp) =>
+/** How far the day's background is from the page's, 0 to 441. */
+const strength = (page: Page, name: RegExp) =>
   page.getByRole('button', { name }).evaluate((element) => {
     const context = document.createElement('canvas').getContext('2d')
     if (!context) throw new Error('no canvas')
-    context.fillStyle = getComputedStyle(element).backgroundColor
-    context.fillRect(0, 0, 1, 1)
-    const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data
-    return 0.299 * red + 0.587 * green + 0.114 * blue
+    const panel = element.closest('.panel')
+    if (!panel) throw new Error('the day is on no panel')
+    const colour = (...layers: Element[]) => {
+      for (const layer of layers) {
+        context.fillStyle = getComputedStyle(layer).backgroundColor
+        context.fillRect(0, 0, 1, 1)
+      }
+      return [...context.getImageData(0, 0, 1, 1).data]
+    }
+    const own = colour(panel, element)
+    return Math.hypot(...colour(panel).map((value, channel) => value - (own[channel] ?? 0)))
   })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a bigger profit is a darker green, a bigger loss a darker red (${theme})`, async ({ page }) => {
+  test(`a bigger profit is a stronger green, a bigger loss a stronger red (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await open(page)
     for (const [small, middle, big] of [
       [/: profit \+₹95,/, /: profit \+₹8,100,/, /: profit \+₹15,230,/],
       [/: loss −₹60,/, /: loss −₹7,300,/, /: loss −₹12,480,/],
     ] as const) {
-      const [lightest, medium, darkest] = [
-        await brightness(page, small),
-        await brightness(page, middle),
-        await brightness(page, big),
+      const [weakest, medium, strongest] = [
+        await strength(page, small),
+        await strength(page, middle),
+        await strength(page, big),
       ]
-      expect(lightest).toBeGreaterThan(medium)
-      expect(medium).toBeGreaterThan(darkest)
+      expect(weakest).toBeGreaterThan(0)
+      expect(medium).toBeGreaterThan(weakest)
+      expect(strongest).toBeGreaterThan(medium)
     }
     await page.getByRole('button', { name: /: loss −₹7,300,/ }).click()
     const row = page.getByRole('region', { name: 'Trade history' }).locator('tbody tr')
@@ -143,7 +151,7 @@ test('phone width: the whole month fits, and every page stays one tap away', asy
   const calendar = await page.locator('.pnl-calendar').boundingBox()
   expect((calendar?.x ?? 0) + (calendar?.width ?? 999)).toBeLessThanOrEqual(390)
   const rail = page.getByRole('navigation', { name: 'Pages' })
-  for (const name of [/^Live paper trade/, 'Strategies', 'P&L', 'Desk health', 'Settings'])
+  for (const name of ['Live', 'Strategies', 'P&L', 'Health', 'Settings'])
     await expect(rail.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
-  await expect(rail.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
 })

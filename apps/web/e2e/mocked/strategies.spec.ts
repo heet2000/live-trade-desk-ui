@@ -19,80 +19,66 @@ const PDF = Buffer.from(
     '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
 )
 
-async function signedIn(page: Page, pdf: boolean) {
+async function signedIn(page: Page, { rules, pdf }: { rules?: unknown; pdf: boolean }) {
   await page.route(/\/api\//, (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/auth/me')
       return route.fulfill({ json: { id: 1, email: 'demo@example.test', display_name: 'Demo' } })
     if (path === '/api/v1/strategies') return route.fulfill({ json: [detail] })
     if (path === `/api/v1/strategies/${detail.strategyId}`) return route.fulfill({ json: detail })
+    if (path === `/api/v1/strategies/${detail.strategyId}/rules` && rules)
+      return route.fulfill({ json: rules })
     if (path === `/api/v1/strategies/${detail.strategyId}/rules.pdf` && pdf)
       return route.fulfill({ body: PDF, contentType: 'application/pdf' })
     return route.fulfill({ status: 404, json: { detail: 'Not Found' } })
   })
 }
 
-/** Elements of the strategy header whose text is wider than their own box. */
-const cutOff = (page: Page) =>
-  page
-    .locator('header')
-    .evaluate((heading) =>
-      [heading, ...heading.querySelectorAll('*')]
-        .filter((element) => element.scrollWidth > element.clientWidth + 1)
-        .map(
-          (element) =>
-            `${element.tagName}.${element.getAttribute('class') ?? ''}: ${String(element.scrollWidth)} > ${String(element.clientWidth)}`,
-        ),
-    )
-
-/** How far (px) the icon's middle is from the middle of the text next to it: 0 when they share a line. */
-const iconOffset = (page: Page, name: string | RegExp) =>
-  page
-    .getByRole('link', { name })
-    .first()
-    .evaluate((link) => {
-      const icon = Array.from(link.querySelectorAll('svg')).at(-1)
-      if (!icon) throw new Error('no icon in the link')
-      // the text node that holds the words next to the icon (in the link or a child of it)
-      const walk = document.createTreeWalker(icon.parentElement ?? link, NodeFilter.SHOW_TEXT)
-      let text: Node | null = walk.nextNode()
-      while (text && !text.textContent?.trim()) text = walk.nextNode()
-      if (!text) throw new Error('no text next to the icon')
-      const range = document.createRange()
-      range.selectNodeContents(text)
-      const tableRect = range.getBoundingClientRect()
-      const itemRect = icon.getBoundingClientRect()
-      return Math.abs(tableRect.top + tableRect.height / 2 - (itemRect.top + itemRect.height / 2))
-    })
-
-for (const width of [1440, 390]) {
-  test(`at ${String(width)} px the link icons sit on the line of their text`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await signedIn(page, false)
-    await page.goto('/strategies')
-    expect(await iconOffset(page, new RegExp(`^${detail.name}, `))).toBeLessThan(3)
-    await page.goto(`/strategies/${detail.strategyId}`)
-    expect(await iconOffset(page, 'All strategies')).toBeLessThan(3)
-  })
+/** Its rules as data: the page then shows them itself, and the PDF opens in a tab of its own. */
+const rules = {
+  ...{ strategyId: detail.strategyId, shortName: 'Plan B', version: 12 },
+  rules: ['HAB', 'MRB', 'Trend Trade'].map((name, index) => ({
+    ...{ name, longName: `The long name of ${name}`, strategyName: name, chapter: index + 2 },
+    ...{ idea: 'One short sentence about it.', sides: ['buy', 'sell'], opensAt: null },
+    summary: [{ label: 'Stop', text: 'Trails' }],
+    facts: ['Entry', 'Stop', 'Target'].map((label) => ({ label, text: `The ${label} of ${name}` })),
+  })),
+  chapters: [{ number: 1, title: 'The plan', page: 1 }],
 }
 
-for (const width of [1440, 390]) {
-  test(`at ${String(width)} px the strategy header wraps, with nothing cut off`, async ({ page }) => {
+/** Elements in the top of the page whose text is wider than their own box. */
+const cutOff = (page: Page) =>
+  page.locator('header').evaluate((heading) =>
+    [heading, ...heading.querySelectorAll('*')]
+      .filter((element) => element.scrollWidth > element.clientWidth + 1)
+      .filter((element) => getComputedStyle(element).display !== 'inline')
+      .map((element) => `${element.tagName}.${element.getAttribute('class') ?? ''}`),
+  )
+const scrollsSideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+
+for (const width of [1440, 834, 390]) {
+  test(`at ${String(width)} px the long names wrap, with nothing cut off`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await signedIn(page, false)
-    await page.goto(`/strategies/${detail.strategyId}`)
-    await expect(page.getByRole('heading', { level: 1, name: detail.name })).toBeVisible()
-    await expect(page.getByText(/GOLDM · 1m$/)).toBeVisible()
+    await signedIn(page, { rules, pdf: false })
+    await page.goto('/strategies')
+    await page.getByRole('button', { name: 'Read all rules' }).click()
+    await expect(page.getByRole('list', { name: /^Rules of/ }).locator('> li')).toHaveCount(3)
+    expect(await scrollsSideways(page)).toBe(false)
+    await page.getByRole('link', { name: 'Read MRB' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan B rules' })).toBeVisible()
+    await expect(page.getByText('The Entry of MRB')).toBeVisible()
     expect(await cutOff(page)).toEqual([])
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(await scrollsSideways(page)).toBe(false)
     await expect(page.getByText('The rules PDF needs a newer backend.')).toBeVisible()
   })
 }
 
-test('a banner click shows the rules PDF in the page, with links to open and save it', async ({ page }) => {
-  await signedIn(page, true)
+test('without rules as data the page shows the PDF, with links to open and save it', async ({ page }) => {
+  await signedIn(page, { pdf: true })
   await page.goto('/strategies')
-  await page.getByRole('link', { name: new RegExp(`^${detail.name}, `) }).click()
+  await page.getByRole('link', { name: 'Read its rules' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `${detail.name} rules` })).toBeVisible()
   const frame = page.getByTitle(`Rules of ${detail.name} (PDF)`)
   await expect(frame).toBeVisible()
   expect(await frame.getAttribute('src')).toMatch(/^blob:/)

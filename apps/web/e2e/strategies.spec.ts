@@ -7,21 +7,26 @@ test('Strategies shows Gold Petal Plan B alone; a click opens its rule book', as
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Strategies' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Strategies' })).toBeVisible()
 
-  const cards = page.getByRole('list', { name: 'Strategies' }).getByRole('listitem')
-  await expect(cards).toHaveCount(1)
-  await expect(cards).toContainText('gold-petal-plan-b')
+  const card = page.getByRole('region', { name: 'Gold Petal Plan B' })
+  await expect(page.locator('.strategy')).toHaveCount(1)
   // "Open trades" is a count once the live snapshot is in
-  await expect(cards.locator('dt:text-is("Open trades") + dd')).toHaveText(/^\d+$/)
+  await expect(card.locator('dt:text-is("Open trades") + dd')).toHaveText(/^\d+$/)
 
-  await cards.getByRole('link', { name: /^Gold Petal Plan B, / }).click()
-  await expect(page).toHaveURL(/\/strategies\/gold-petal-plan-b$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Gold Petal Plan B' })).toBeVisible()
-  await expect(page.getByTitle('Rules of Gold Petal Plan B (PDF)')).toBeVisible()
+  await card.getByRole('button', { name: 'Read all rules' }).click()
+  await card
+    .getByRole('list', { name: 'Rules of Gold Petal Plan B' })
+    .getByRole('link', { name: /^Read / })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/strategies\/gold-petal-plan-b\?rule=/)
+  await expect(page.getByRole('heading', { level: 1, name: /rules$/ })).toBeVisible()
+  await expect(page.getByRole('table', { name: /in one minute$/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the PDF' })).toHaveAttribute('href', /^blob:/)
 
   const pdf = await page.request.get('/api/v1/strategies/gold-petal-plan-b/rules.pdf')
   expect(pdf.headers()['content-type']).toBe('application/pdf')
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
-  await page.getByRole('link', { name: 'All strategies' }).click()
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Strategies' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Strategies' })).toBeVisible()
 })

@@ -45,6 +45,7 @@ const snapshot = (instruments: unknown[]) => ({
   currency: 'INR',
   feed: { status: 'live', lastTickAt: new Date().toISOString() },
   strategiesRunning: 2,
+  strategiesPaused: 0,
   instruments,
 })
 
@@ -101,6 +102,8 @@ const candles = (query: URLSearchParams) => {
     current: true,
   }
 }
+
+const toast = (page: Page) => page.locator('.toast')
 
 /** An action's answer: by default 202 accepted. `delay` holds it back, to click again while it is on its way. */
 interface Answer {
@@ -206,14 +209,13 @@ test('live P&L follows the stream, and a trade closes after asking', async ({ pa
 
   const strip = page.getByRole('tablist', { name: 'Open trades by instrument' })
   await expect(strip.getByRole('tab', { name: 'Gold Petal, 1 trade, +₹60' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Pages' }).getByLabel('1 open trades')).toBeVisible()
 
   // a new price arrives over the WebSocket
   push(snapshot([gold(9850, [trade])]))
   await expect(strip.getByRole('tab', { name: 'Gold Petal, 1 trade, +₹150' })).toBeVisible()
 
-  await strip.getByRole('tab', { name: /Gold Petal/ }).click()
-  await page.getByRole('button', { name: 'Close Buy 3 g, HAB' }).click()
+  await openTrade(page)
+  await page.getByRole('button', { name: 'Close trade' }).click()
   const dialog = page.getByRole('dialog', { name: 'Close this trade?' })
   await expect(dialog).toContainText('+₹150')
   await dialog.getByRole('button', { name: 'Close trade' }).click()
@@ -221,7 +223,7 @@ test('live P&L follows the stream, and a trade closes after asking', async ({ pa
   expect(posts[0]).toMatchObject({ url: '/api/v1/live/trades/gp-1/close', body: { qty: null } })
   expect(posts[0]?.key).toMatch(/^[0-9a-f-]{36}$/)
 
-  // the engine closes it: the trade leaves, Closed today shows the exit
+  // the engine closes it: the trade leaves, and the page says how it ended
   const exit = {
     tradeKey: 'gp-1',
     strategyName: 'HAB',
@@ -232,35 +234,28 @@ test('live P&L follows the stream, and a trade closes after asking', async ({ pa
     pnl: 150,
   }
   push(snapshot([gold(9850, [], [exit])]))
-  await expect(page.getByRole('region', { name: 'Closed today' })).toContainText('Closed by you')
-  await expect(page.getByRole('navigation', { name: 'Pages' }).getByLabel('1 open trades')).toBeHidden()
+  await expect(toast(page)).toContainText('+₹150')
+  await expect(page.getByText('No open trades', { exact: true })).toBeVisible()
 })
 
-test('every tick shows at once, also without an open trade', async ({ page }) => {
+test('the price follows every tick, also without an open trade', async ({ page }) => {
   const { sendTicks } = await signedIn(page, snapshot([gold(9820, [])]))
-  const tape = page.getByRole('region', { name: 'Live ticks' })
-  await expect(tape).toContainText('No ticks yet')
-  await expect(page.getByText('9,820', { exact: true })).toBeVisible()
+  const price = page.locator('dt:text-is("Gold Petal Jan, MCX") + dd')
+  await expect(price).toContainText('9,820')
 
-  // 100 trades much faster than the page is drawn: none is left out
+  // 100 ticks much faster than the page is drawn: it ends at the last one
   const start = Date.now()
   for (let count = 0; count < 100; count++)
     sendTicks('delta', [
       {
-        id: start + count,
-        at: start + count,
-        time: Math.floor((start + count) / 1000),
-        price: 9821 + (count % 3),
-        qty: 1,
-        volume: 5000 + count,
-        bid: 9820,
-        ask: 9824,
+        ...{ id: start + count, at: start + count, time: Math.floor((start + count) / 1000) },
+        ...{ price: 9821 + (count % 3), qty: 1, volume: 5000 + count, bid: 9820, ask: 9824 },
       },
     ])
-  await expect(tape.getByRole('listitem')).toHaveCount(100)
-  await expect(tape.getByRole('listitem').first()).toContainText('9,821')
-  await expect(tape).toContainText('Traded today 5099 g')
-  await expect(page.locator('.live-price')).toHaveText('9,821')
+  await expect(price).toContainText('9,821')
+  const today = page.getByRole('region', { name: 'Market today' })
+  await expect(today).toContainText('5,099 g')
+  await expect(today).toContainText('4 points')
 })
 
 test('the live chart: ticks move it, every time frame and the line work, Nifty has its own', async ({
@@ -271,7 +266,7 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
   const { sendTicks } = await signedIn(page, snapshot([gold(9820, [])]))
   const chart = page.getByRole('region', { name: 'Gold Petal chart' })
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m candles' })).toBeVisible()
-  const legend = chart.locator('.ohlc')
+  const legend = chart.locator('.price-readout')
   await expect(legend).toContainText('O ')
   const tick = (id: number, price: number, over = {}) => {
     const now = Date.now() // the moment it is sent: a new candle can have begun since the last one
@@ -291,52 +286,51 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
   await expect(legend).toContainText('C 9,999')
 
   for (const timeframe of [
-    '1m',
-    '2m',
-    '3m',
-    '10m',
-    '15m',
-    '30m',
-    '1h',
-    '2h',
-    '3h',
-    '4h',
-    '1d',
-    '1w',
-    '1mo',
-    '5m',
+    ...['1m', '2m', '3m', '10m', '15m', '30m', '1h', '2h', '3h', '4h', '1d', '1w', '1mo', '5m'],
   ]) {
-    await chart.getByRole('button', { name: timeframe, exact: true }).click()
+    const bar = chart.getByRole('group', { name: 'Time frame' })
+    if (['1m', '5m', '15m', '1h', '4h', '1d'].includes(timeframe))
+      await bar.getByRole('button', { name: timeframe, exact: true }).click()
+    else {
+      await bar.getByRole('button').last().click() // More, or the one that was picked there
+      await page.getByRole('menuitemradio', { name: timeframe, exact: true }).click()
+    }
     await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
   }
-  await expect(page.locator('.live-fade')).toHaveCount(0) // the old picture is gone after the change
-  await chart.getByRole('button', { name: 'Line', exact: true }).click()
+  await expect(page.locator('.chart-fade')).toHaveCount(0) // the old picture is gone after the change
+  await chart.getByRole('button', { name: /^More tools/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Line', exact: true }).click()
   await expect(chart.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open a tab' }).click()
-  await page.getByRole('menuitem', { name: /Nifty 50/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Nifty 50/ })
+    .click()
   await expect(page.getByRole('img', { name: 'Nifty 50, 5m line' })).toBeVisible()
   await page.mouse.move(0, 0) // over the chart, the legend shows the candle under the mouse
   sendTicks('delta', [tick(2, 24150.5, { qty: 0, volume: null })], 'NSE-NIFTY50-INDEX')
-  await expect(page.locator('.ohlc')).toContainText('C 24,150.50')
+  await expect(page.locator('.price-readout')).toContainText('C 24,150.50')
   await expect(page.getByRole('tab', { name: 'Nifty 50, 24,150.50' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('the kill switch needs STOP typed exactly', async ({ page }) => {
+const openKillSwitch = async (page: Page) => {
+  await page.getByRole('button', { name: 'Kill switch' }).click()
+  return page.getByRole('dialog', { name: 'Stop all trading?' })
+}
+
+test('the kill switch needs two seconds of holding', async ({ page }) => {
   const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]))
-  await page
-    .getByRole('navigation', { name: 'Pages' })
-    .getByRole('button', { name: /Kill switch/ })
-    .click()
-  const dialog = page.getByRole('dialog', { name: 'Stop everything?' })
-  const ok = dialog.getByRole('button', { name: 'Stop everything' })
-  await dialog.getByLabel('Type STOP to confirm').fill('stop')
-  await expect(ok).toBeDisabled()
-  await dialog.getByLabel('Type STOP to confirm').fill('STOP')
-  await ok.click()
+  const dialog = await openKillSwitch(page)
+  const button = dialog.getByRole('button', { name: /^Hold/ })
+  await button.click({ delay: 1_000 }) // let go too early
+  await page.waitForTimeout(1_500)
+  expect(posts).toHaveLength(0)
+  await button.click({ delay: 2_300 })
   await expect.poll(() => posts.map((post) => post.url)).toEqual(['/api/v1/live/kill-switch'])
-  expect(posts[0]?.body).toEqual({ confirm: 'STOP' })
+  expect(posts[0]?.body).toEqual({ confirm: 'STOP', closeTrades: false, untilResumed: true })
+  await expect(dialog).toHaveCount(0)
 })
 
 test('until the backend has the API, Live says so and every other page works', async ({ page }) => {
@@ -354,22 +348,34 @@ test('phone width: the rail becomes a bottom bar', async ({ page }) => {
   expect(bar).toMatchObject({ x: 0, width: 390 })
   expect(bar?.y).toBeGreaterThan(700)
   // every page is one tap away, with nothing pushed off the side
-  for (const name of [/^Live paper trade/, 'Strategies', 'Settings'])
+  for (const name of ['Live', 'Strategies', 'P&L', 'Health', 'Settings'])
     await expect(rail.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
-  await expect(rail.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
 })
 
 const coded = (status: number, code: string, message: string): Answer => ({
   status,
   json: { detail: { code, message } },
 })
-const toast = (page: Page) => page.locator('.live-toast')
 
 async function openGold(page: Page) {
   await page
     .getByRole('tablist', { name: 'Open trades by instrument' })
     .getByRole('tab', { name: /^Gold Petal/ })
     .click()
+}
+
+/** The details of the first trade: there it is changed and closed. */
+async function openTrade(page: Page) {
+  await openGold(page)
+  await page.getByRole('button', { name: /^Buy 3 g, HAB, / }).click()
+  await expect(page.getByRole('complementary', { name: 'Trade details' })).toBeVisible()
+}
+
+/** A right click on its tab opens the menu of an instrument. */
+async function closeAllOf(page: Page, tab: RegExp, entry: string) {
+  await page.getByRole('tab', { name: tab }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: entry }).click()
 }
 
 test('saving a new stop sends PATCH once with a fresh key; Undo sends the old levels', async ({ page }) => {
@@ -420,9 +426,8 @@ test("a stop on the wrong side is refused here; if the price moved first, the se
 
 test('closing part of a trade sends the quantity the dialog shows', async ({ page }) => {
   const { posts } = await signedIn(page, snapshot([gold(9820, [trade])]))
-  await openGold(page)
-  await page.getByRole('button', { name: 'More for Buy 3 g, HAB' }).click()
-  await page.getByRole('menuitem', { name: 'Close part' }).click()
+  await openTrade(page)
+  await page.getByRole('button', { name: 'Close part' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'More' }).click()
   await dialog.getByRole('button', { name: /^Close 2 g/ }).click()
@@ -430,7 +435,7 @@ test('closing part of a trade sends the quantity the dialog shows', async ({ pag
   expect(posts.map((post) => [post.url, post.body])).toEqual([['/api/v1/live/trades/gp-1/close', { qty: 2 }]])
 })
 
-test('close all with "pause for today" sends one request and shows progress until the trades are gone', async ({
+test('close all with "pause for today" sends one request and shows each trade as closing until it is gone', async ({
   page,
 }) => {
   const rangeTrade = {
@@ -450,12 +455,12 @@ test('close all with "pause for today" sends one request and shows progress unti
     (_method, path) =>
       path.endsWith('/close-all') ? { status: 202, json: { accepted: ['gp-1', 'gp-2'] } } : undefined,
   )
-  await openGold(page)
-  await page.getByRole('button', { name: 'Close all 2 trades' }).click()
+  await closeAllOf(page, /^Gold Petal/, 'Close all 2 trades')
   const dialog = page.getByRole('dialog', { name: 'Close all 2 Gold Petal trades?' })
   await dialog.getByRole('checkbox', { name: /Also pause .* for today/ }).check()
   await dialog.getByRole('button', { name: 'Close 2 trades' }).click()
-  await expect(page.getByRole('button', { name: 'Closing 0 of 2' })).toBeDisabled()
+  const table = page.getByRole('table', { name: 'Open trades, Gold Petal' })
+  await expect(table.getByText('Closing…')).toHaveCount(2)
   expect(posts.map((post) => [post.url, post.body])).toEqual([
     ['/api/v1/live/instruments/MCX-GOLDPETAL/close-all', { pauseStrategies: true }],
   ])
@@ -479,7 +484,7 @@ test('close all with "pause for today" sends one request and shows progress unti
       ),
     ]),
   )
-  await expect(page.getByRole('button', { name: 'Closing 1 of 2' })).toBeVisible()
+  await expect(table.getByText('Closing…')).toHaveCount(1)
   push(
     snapshot([
       gold(
@@ -508,7 +513,7 @@ test('close all with "pause for today" sends one request and shows progress unti
       ),
     ]),
   )
-  await expect(page.getByText('No open trades in Gold Petal')).toBeVisible()
+  await expect(page.getByText('No open trades', { exact: true })).toBeVisible()
 })
 
 test('a close the broker rejected keeps the trade, says why and offers Try again', async ({ page }) => {
@@ -553,7 +558,7 @@ test('two markets with alike names get a tab each, and closing all in one leaves
     'aria-selected',
     'true',
   )
-  await page.getByRole('button', { name: 'Close trade' }).click()
+  await closeAllOf(page, /^XAU\/USD runtime,/, 'Close the trade')
   await page.getByRole('dialog').getByRole('button', { name: 'Close 1 trade' }).click()
   await expect
     .poll(() => posts.map((post) => post.url))
@@ -583,9 +588,10 @@ test("every error code of the Live API shows the backend's own message", async (
     // past the last code: accept, so a stray extra request is counted, not refused
     return now < errors.length ? coded(...errors[now]) : undefined
   })
-  await openGold(page)
+  await openTrade(page)
+  const panel = page.getByRole('complementary', { name: 'Trade details' })
   for (const [, , message] of errors) {
-    await page.getByRole('button', { name: 'Close Buy 3 g, HAB' }).click()
+    await panel.getByRole('button', { name: 'Close trade' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Close trade' }).click()
     await expect(toast(page)).toHaveText(
       new RegExp(`^Close failed\\. ${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
@@ -602,25 +608,10 @@ test('a double click on a confirm button sends the action once', async ({ page }
     json: { accepted: ['gp-1'] },
     delay: 600,
   }))
-  await openGold(page)
-  await page.getByRole('button', { name: 'Close Buy 3 g, HAB' }).click()
+  await openTrade(page)
+  await page.getByRole('button', { name: 'Close trade' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close trade' }).dblclick()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.waitForTimeout(800)
   expect(posts).toHaveLength(1)
-
-  // the kill switch too
-  await page
-    .getByRole('navigation', { name: 'Pages' })
-    .getByRole('button', { name: /Kill switch/ })
-    .click()
-  const kill = page.getByRole('dialog', { name: 'Stop everything?' })
-  await kill.getByLabel('Type STOP to confirm').fill('STOP')
-  await kill.getByRole('button', { name: 'Stop everything' }).dblclick()
-  await expect(kill).toHaveCount(0)
-  await page.waitForTimeout(800)
-  expect(posts.map((post) => post.url)).toEqual([
-    '/api/v1/live/trades/gp-1/close',
-    '/api/v1/live/kill-switch',
-  ])
 })

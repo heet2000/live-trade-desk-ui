@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 const LONG_NAME = 'Gold Petal Plan B with a long name for a narrow screen'
 const now = new Date().toISOString()
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
 const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
 const strategy = {
   ...{ strategyId: 'plan-b', name: LONG_NAME, state: 'PAPER_TRADING', version: 12, timeframe: '1m' },
@@ -17,7 +18,13 @@ const trade = {
   can: { close: true, closePart: true, editLevels: true },
 }
 const live = {
-  ...{ asOf: now, currency: 'INR', strategiesRunning: 1, feed: { status: 'offline', lastTickAt: now } },
+  ...{
+    asOf: now,
+    currency: 'INR',
+    strategiesRunning: 1,
+    strategiesPaused: 0,
+    feed: { status: 'offline', lastTickAt: now },
+  },
   instruments: [
     {
       ...{ instrumentId: 'MCX-GOLDPETAL', name: 'Gold Petal', description: 'Gold Petal Jan, MCX' },
@@ -60,9 +67,20 @@ const answers: Record<string, unknown> = {
   },
   '/api/v1/strategies': [strategy, { ...strategy, strategyId: 'plan-c', name: 'Second plan' }],
   '/api/v1/strategies/plan-b': strategy,
+  '/api/v1/strategies/plan-b/rules': {
+    ...{ strategyId: 'plan-b', shortName: 'Plan B', version: 12 },
+    rules: ['HAB', 'Trend Trade'].map((name, index) => ({
+      ...{ name, longName: `The long name of ${name}`, strategyName: name, chapter: index + 2 },
+      ...{ idea: 'One short sentence about it.', sides: ['buy', 'sell'], opensAt: null },
+      summary: [{ label: 'Stop', text: 'Trails' }],
+      facts: [{ label: 'Entry', text: 'A five minute candle closes above the highest price of the hour.' }],
+    })),
+    chapters: [{ number: 1, title: 'The plan', page: 1 }],
+  },
   '/api/v1/strategies/plan-b/pnl': {
     ...{ strategyId: 'plan-b', currency: 'INR', total },
     ...{ months: [{ month, ...total }], days: [{ day: `${month}-01`, ...total }] },
+    rules: [{ month, strategyName: 'HAB', ...total }],
   },
   '/api/v1/strategies/plan-b/trades': { trades: [closed], nextCursor: 'older' },
   '/api/v1/risk': {
@@ -86,6 +104,7 @@ const answers: Record<string, unknown> = {
       ...{ engineStepMs: 12, lastPriceAgeS: 1, pricesWaiting: 0, jobsWaiting: 1, jobsGivenUp: 0 },
       ...{ oldestJobS: 7300, alertsLost: 0, taskRestarts: 0 },
     },
+    priceFeed: { opensAt: hoursAgo(5), closesAt: hoursAgo(-9), drops: [hoursAgo(1)], staleAfterS: 10 },
   },
   '/api/v1/fyers/gaps': [
     {
@@ -93,14 +112,14 @@ const answers: Record<string, unknown> = {
       ...{ missing: ['2025-12-22', '2025-12-23', '2025-12-24'], missingCount: 12, early: [], earlyCount: 0 },
     },
   ],
-  '/api/v1/activity': {
-    items: [
+  '/api/v1/activity/day': {
+    ...{ day: `${month}-01`, previousDay: `${month}-01` },
+    groups: [
       {
-        ...{ key: 'stop', at: now, kind: 'stop_moved', actor: 'demo@example.test' },
+        ...{ kind: 'stop_moved', actor: 'demo@example.test', count: 12, times: [now, now] },
         message: 'Buy 3 g: stop moved from 9,700.00 to 9,750.00',
       },
     ],
-    nextCursor: 'older',
   },
   '/api/v1/fyers': broker,
   '/api/v1/fyers/datasets': {
@@ -193,7 +212,7 @@ const flaws = (page: Page) =>
         !words.currentNode.textContent?.trim() ||
         !parent ||
         !shown(parent) ||
-        parent.closest('svg, table, .live-strip')
+        parent.closest('svg, table, .live-tabs, .screen-reader-only')
       )
         continue
       const range = document.createRange()
@@ -220,21 +239,20 @@ const flaws = (page: Page) =>
     return found
   })
 
-test('a button on Live looks as its kind does everywhere, and the totals hide the rows behind them', async ({
-  page,
-}) => {
+test('a button on Live looks as its kind does everywhere', async ({ page }) => {
   await open(page, '/')
-  await page.getByRole('tab', { name: /^Gold Petal/ }).click()
-  const closeAll = page.locator('.live .button-danger').first()
-  await expect(closeAll).toHaveCSS('padding-left', '12px')
-  await expect(closeAll).toHaveCSS('border-top-width', '1px')
-  await expect(closeAll).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  // prices stopped: the numbers are pale, the bar that lies over the rows is not
-  await expect(page.locator('.live-footer')).toHaveCSS('opacity', '1')
-  await expect(page.locator('.live-footer > *').first()).toHaveCSS('opacity', '0.5')
+  const kill = page.getByRole('button', { name: 'Kill switch' })
+  const look = async () =>
+    kill.evaluate((element) => {
+      const { paddingLeft, borderTopWidth, backgroundColor, color, height } = getComputedStyle(element)
+      return { paddingLeft, borderTopWidth, backgroundColor, color, height }
+    })
+  const onLive = await look()
+  await open(page, '/pnl')
+  expect(await look()).toEqual(onLive)
 })
 
-for (const width of [1440, 390])
+for (const width of [1440, 834, 390])
   for (const colorScheme of ['light', 'dark'] as const)
     test(`at ${String(width)} px in ${colorScheme} no page has a layout flaw`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })

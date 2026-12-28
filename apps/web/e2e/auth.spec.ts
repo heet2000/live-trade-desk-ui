@@ -19,9 +19,11 @@ test('demo sign-in opens Live trades, every page of the left rail loads, Setting
   await expect(page.getByRole('heading', { level: 1, name: 'Live paper trades' })).toBeAttached()
 
   const rail = page.getByRole('navigation', { name: 'Pages' })
-  await expect(rail.getByRole('link')).toHaveCount(3)
+  await expect(rail.getByRole('link')).toHaveCount(5)
   for (const [link, heading] of [
     ['Strategies', 'Strategies'],
+    ['P&L', 'P&L'],
+    ['Health', 'Desk health'],
     ['Settings', 'Settings'],
   ] as const) {
     await rail.getByRole('link', { name: link }).click()
