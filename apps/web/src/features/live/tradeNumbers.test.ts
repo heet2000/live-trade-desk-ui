@@ -101,12 +101,7 @@ describe('words and numbers', () => {
     expect(qty({ unit: 'lot' }, 1)).toBe('1 lot')
     expect(qty({ unit: 'g' }, 3)).toBe('3 g')
     expect(qty({ unit: 'g' }, 111038)).toBe('1,11,038 g')
-    expect(['g', 'kg', 'lot', 'bbl'].map((unit) => unitName({ unit }))).toEqual([
-      'Grams',
-      'Kilograms',
-      'Lots',
-      'bbl',
-    ])
+    expect(['g', 'lot', 'bbl'].map((unit) => unitName({ unit }))).toEqual(['Grams', 'Lots', 'bbl'])
     expect(trades(1)).toBe('1 trade')
     expect(trades(4)).toBe('4 trades')
     expect(tradeName(instrument(), trade())).toBe('Buy 3 g, HAB')

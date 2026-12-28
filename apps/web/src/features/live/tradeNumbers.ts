@@ -46,18 +46,8 @@ export const qty = (instrument: Pick<LiveInstrument, 'unit'>, quantity: number) 
   `${roundQty(quantity).toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${instrument.unit}${instrument.unit === 'lot' && roundQty(quantity) !== 1 ? 's' : ''}`
 
 /** The unit as the head of a column: "Grams", "Lots". */
-export const unitName = (instrument: Pick<LiveInstrument, 'unit'>) => {
-  switch (instrument.unit) {
-    case 'g':
-      return 'Grams'
-    case 'kg':
-      return 'Kilograms'
-    case 'lot':
-      return 'Lots'
-    default:
-      return instrument.unit
-  }
-}
+export const unitName = (instrument: Pick<LiveInstrument, 'unit'>) =>
+  ({ g: 'Grams', kg: 'Kilograms', lot: 'Lots' })[instrument.unit] ?? instrument.unit
 
 /** The whole units a part close can take: at least 1 and less than what is open (the backend's rule), or
  * null when that leaves nothing (1 unit or less is open). Steps are whole units, also for ounces. */

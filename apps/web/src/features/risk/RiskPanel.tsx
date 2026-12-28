@@ -32,8 +32,8 @@ export function RiskPanel() {
 }
 
 function LimitsChip({ risk }: { risk: Risk }) {
-  const enabledLimitCount = LIMITS.filter(({ name }) => typeof risk[name] === 'number').length
-  if (enabledLimitCount === 0)
+  const on = LIMITS.filter(({ name }) => typeof risk[name] === 'number').length
+  if (on === 0)
     return (
       <Chip tone="warn" icon="warn">
         All {LIMITS.length} are off
@@ -41,7 +41,7 @@ function LimitsChip({ risk }: { risk: Risk }) {
     )
   return (
     <Chip tone="positive" icon="check">
-      {enabledLimitCount} of {LIMITS.length} on
+      {on} of {LIMITS.length} on
     </Chip>
   )
 }
@@ -128,7 +128,7 @@ function LimitCard({
   /** What is typed and not saved yet. null: the field shows what is saved. */
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? String(saved ?? '')
-  const limitEnabled = saved !== null || draft !== null
+  const on = saved !== null || draft !== null
   const value = limitOf(text, limit.whole)
   const wrong = value === undefined
   const store = () => {
@@ -146,13 +146,13 @@ function LimitCard({
     >
       <TextField
         // switched on: the number is the next thing to type
-        key={String(limitEnabled)}
+        key={String(on)}
         autoFocus={draft === ''}
         label={limit.label}
         action={
           <SwitchButton
             label={`${limit.label}: on`}
-            checked={limitEnabled}
+            checked={on}
             disabled={busy}
             onChange={(checked) => {
               setDraft(checked ? '' : null)
@@ -164,8 +164,8 @@ function LimitCard({
         unit={limit.unit}
         inputMode={limit.whole ? 'numeric' : 'decimal'}
         autoComplete="off"
-        placeholder={limitEnabled ? 'Type a number' : 'Off'}
-        disabled={!limitEnabled}
+        placeholder={on ? 'Type a number' : 'Off'}
+        disabled={!on}
         value={text}
         invalid={wrong}
         noteTone={wrong ? 'negative' : ''}

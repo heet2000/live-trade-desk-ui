@@ -135,7 +135,7 @@ export function ChartToolbar({
         ]}
         onChange={(option, element) => {
           if (option === MORE) setMenu({ kind: 'timeframes', position: menuAt(element, 200, 420) })
-          else set({ timeframe: option })
+          else set({ timeframe: option as Timeframe })
         }}
       />
       {!phone && (

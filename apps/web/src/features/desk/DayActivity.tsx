@@ -86,7 +86,7 @@ function Group({ group, today }: { group: ActivityGroup; today: boolean }) {
         <Chip tone={LOOK_AT.includes(group.kind) ? 'warn' : 'info'}>
           {today ? `${String(group.count)} today` : `${String(group.count)}×`}
         </Chip>
-        <Icon name={open ? 'chevronDown' : 'right'} />
+        <Icon name={open ? 'down' : 'right'} />
       </button>
       {open && (
         <p id={timesId} className="muted">
