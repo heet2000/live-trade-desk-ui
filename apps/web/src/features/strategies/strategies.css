@@ -1,0 +1,321 @@
+/* Strategies: a card for each strategy that opens to its rules, and the page of one rule book. */
+.strategy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-panels);
+}
+.strategy-card {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gap-medium) 14px;
+  padding: 18px;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.strategy-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.strategy-name {
+  flex: 1;
+  min-width: 0;
+}
+.strategy-name h2 {
+  margin: 0;
+  font-size: var(--font-title);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.strategy-name .muted {
+  font-size: var(--font-body);
+}
+.strategy-facts {
+  margin: 0 14px 0 0;
+  display: flex;
+  gap: 36px;
+}
+.strategy-facts dt {
+  font-size: var(--font-small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.strategy-facts dd {
+  margin: 3px 0 0;
+  font-size: var(--font-large);
+  font-weight: var(--weight-medium);
+}
+.small-screen-fact {
+  display: none;
+}
+.strategy-card > .button {
+  min-width: 156px;
+}
+
+/* ---------------------------------------------------------------- the rules of a strategy, with lines to each of them */
+.rule-cards {
+  --line: 2px solid var(--border-strong);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--gap-panels);
+}
+.rule-cards[data-one-row] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: none;
+  position: relative;
+  margin-top: 16px;
+}
+.rule-cards[data-one-row]::before,
+.rule-cards[data-one-row] .rule-card::before,
+.rule-cards[data-one-row] .rule-card:not(:only-child)::after {
+  content: '';
+  position: absolute;
+}
+/* down from the strategy, and down to each rule */
+.rule-cards[data-one-row]::before {
+  top: -30px;
+  left: calc(50% - 1px);
+  height: 14px;
+  border-left: var(--line);
+}
+.rule-cards[data-one-row] .rule-card::before {
+  top: -17px;
+  left: calc(50% - 1px);
+  height: 16px;
+  border-left: var(--line);
+}
+/* from the middle of the first to the middle of the last */
+.rule-cards[data-one-row] .rule-card:not(:only-child)::after {
+  top: -17px;
+  left: -8px;
+  right: -8px;
+  border-top: var(--line);
+}
+.rule-cards[data-one-row] .rule-card:first-child::after {
+  left: 50%;
+}
+.rule-cards[data-one-row] .rule-card:last-child::after {
+  right: 50%;
+}
+.rule-card {
+  position: relative;
+  gap: 14px;
+}
+.rule-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-small);
+}
+.rule-card h3 {
+  margin: 0;
+  font-size: var(--font-heading);
+  font-weight: var(--weight-semibold);
+}
+.rule-card-head .muted {
+  display: block;
+}
+.rule-card p {
+  margin: 0;
+}
+.rule-card .button-secondary {
+  margin-top: auto;
+}
+.entry-prices {
+  margin: 0;
+  display: flex;
+  gap: var(--gap-small);
+}
+.entry-prices > div {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: var(--radius-large);
+}
+.entry-prices [data-side='buy'] {
+  background: var(--buy-bg);
+  color: var(--buy);
+}
+.entry-prices [data-side='sell'] {
+  background: var(--sell-bg);
+  color: var(--sell);
+}
+.entry-prices dt {
+  font-size: var(--font-small);
+  font-weight: var(--weight-medium);
+}
+.entry-prices dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: var(--font-title);
+  font-weight: var(--weight-medium);
+}
+
+/* ---------------------------------------------------------------- the rule book */
+.rule-book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+  gap: var(--gap-panels);
+  align-items: stretch;
+}
+.rules-table {
+  padding: 14px 0 0;
+  gap: 0;
+  overflow: hidden;
+}
+.rules-table .panel-head {
+  padding: 2px 14px;
+}
+.rules-table table.data {
+  table-layout: fixed;
+}
+.rules-table table.data :is(td, th) {
+  height: 42px;
+  padding: 10px 14px;
+  border-top: 0;
+  white-space: normal;
+}
+.rules-table table.data tr > :first-child {
+  width: 16%;
+}
+.rules-table table.data thead > tr > * {
+  height: 38px;
+}
+.rules-table table.data tbody th {
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--font-body);
+  font-weight: var(--weight-normal);
+}
+.rules-table tr:last-child > * {
+  border-bottom: 0 !important;
+}
+.rules-table table.data [data-chosen] {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.book-chapters {
+  gap: 6px;
+}
+.book-chapters ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.book-chapters li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.book-chapters a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+.book-chapters a:hover {
+  color: var(--act);
+}
+.book-chapters a > :nth-child(2) {
+  flex: 1;
+}
+.book-chapters .icon {
+  color: var(--muted);
+}
+.book-pdf {
+  flex: 1;
+  width: 100%;
+  min-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+@media (max-width: 1100px) {
+  .strategy-card {
+    flex-wrap: wrap;
+  }
+  .strategy-card .strategy-facts {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    justify-content: space-between;
+    gap: var(--gap-small);
+  }
+  .strategy-facts .wide-fact {
+    display: none;
+  }
+  .small-screen-fact {
+    display: block;
+  }
+  .rule-card .fact-list > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rule-card .fact-list dd {
+    text-align: left;
+  }
+  .rule-book {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .strategy-name {
+    flex-basis: calc(100% - 70px);
+  }
+  .strategy-card > .button {
+    width: 100%;
+  }
+  .rule-cards,
+  .rule-cards[data-one-row] {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding-left: 26px;
+  }
+  /* one line down at the left, with a branch to each rule */
+  .rule-cards[data-one-row]::before {
+    display: none;
+  }
+  .rule-cards[data-one-row] .rule-card::before {
+    top: 30px;
+    left: -17px;
+    width: 16px;
+    height: 0;
+    border: 0;
+    border-top: var(--line);
+  }
+  .rule-cards[data-one-row] .rule-card:not(:only-child)::after {
+    top: -15px;
+    left: -17px;
+    right: auto;
+    height: calc(100% + 15px);
+    border: 0;
+    border-left: var(--line);
+  }
+  .rule-cards[data-one-row] .rule-card:not(:only-child):last-child::after {
+    height: 46px;
+  }
+  .rule-card .fact-list > div {
+    flex-direction: row;
+  }
+  .rule-card .fact-list dd {
+    text-align: right;
+  }
+  .rule-facts {
+    padding: 0 14px;
+  }
+  .rule-facts .fact-list > div {
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 -14px;
+    padding: 12px 14px;
+  }
+  .rule-facts .fact-list dd {
+    text-align: left;
+    font-size: var(--font-medium);
+    font-weight: var(--weight-normal);
+  }
+}

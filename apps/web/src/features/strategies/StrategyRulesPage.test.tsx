@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 import { mockApi, renderPage, reply } from '../../test/mockPage'
+import { onScreen } from '../../test/screenSize'
+import { PLAN_B, PLAN_B_RULES } from '../../test/strategyData'
 import { StrategyRulesPage } from './StrategyRulesPage'
-import { PLAN_B } from '../../test/strategyData'
 
 const STRATEGY_ID = 'gold-petal-plan-b'
 const PDF = `/api/v1/strategies/${STRATEGY_ID}/rules.pdf`
-const open = () => {
-  renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${STRATEGY_ID}`)
+const open = (search = '') => {
+  renderPage(<StrategyRulesPage />, '/strategies/:strategyId', `/strategies/${STRATEGY_ID}${search}`)
 }
 
 /** mockApi answers JSON; the PDF comes as bytes, like the backend sends it. */
@@ -43,12 +44,12 @@ afterEach(() => {
 })
 
 describe('a strategy', () => {
-  it('shows its rules PDF from the backend, with open and save links', async () => {
+  it('without rules as data shows its rules PDF, with open and save links', async () => {
     const calls = withPdf({ [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B }, pdfBytes)
     open()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Gold Petal Plan B' })).toBeInTheDocument()
-    expect(screen.getByText('Paper trading')).toBeInTheDocument()
-    expect(screen.getByText(/gold-petal-plan-b · v1 · MCX:GOLDPETAL · 1m/)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Gold Petal Plan B rules' }),
+    ).toBeInTheDocument()
 
     const frame = await screen.findByTitle('Rules of Gold Petal Plan B (PDF)')
     expect(frame).toHaveAttribute('src', 'blob:rules')
@@ -57,11 +58,52 @@ describe('a strategy', () => {
       'download',
       'gold-petal-plan-b-v1-rules.pdf',
     )
-    expect(screen.getByRole('link', { name: /All strategies/ })).toHaveAttribute('href', '/strategies')
-    expect(calls.map((call) => call.url)).toEqual([`/api/v1/strategies/${STRATEGY_ID}`, PDF])
-    // the page has no tabs or actions: rules only
-    expect(screen.queryByRole('navigation')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(calls.map((call) => call.url)).toEqual([
+      `/api/v1/strategies/${STRATEGY_ID}`,
+      `/api/v1/strategies/${STRATEGY_ID}/rules`,
+      PDF,
+    ])
+  })
+
+  const withRules = () =>
+    withPdf(
+      {
+        [`GET /api/v1/strategies/${STRATEGY_ID}`]: PLAN_B,
+        [`GET /api/v1/strategies/${STRATEGY_ID}/rules`]: PLAN_B_RULES,
+      },
+      pdfBytes,
+    )
+
+  it('puts its rules beside each other, and marks the one that it was opened for', async () => {
+    withRules()
+    open('?rule=Trend%20Trade')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plan B rules' })).toBeInTheDocument()
+    expect(screen.getByText('1 strategy, 2 rules: HAB and Trend Trade')).toBeInTheDocument()
+    const table = within(screen.getByRole('table', { name: 'Plan B in one minute' }))
+    expect(table.getByRole('columnheader', { name: 'HAB' })).not.toHaveAttribute('data-chosen')
+    expect(table.getByRole('columnheader', { name: 'Trend Trade' })).toHaveAttribute('data-chosen', 'true')
+    expect(table.getByRole('row', { name: /^Stop/ })).toHaveTextContent('StopTrailsFixed')
+  })
+
+  it('has the chapters of the book, which open the PDF at their page', async () => {
+    withRules()
+    open()
+    const chapters = await screen.findByRole('region', { name: 'In this book' })
+    await waitFor(() => {
+      expect(within(chapters).getByRole('link', { name: /HAB/ })).toHaveAttribute('href', 'blob:rules#page=4')
+    })
+    expect(screen.queryByTitle(/^Rules of/)).toBeNull() // the PDF opens beside the page, not in it
+  })
+
+  it('shows one rule at a time on a phone', async () => {
+    onScreen('phone')
+    withRules()
+    open()
+    const panel = await screen.findByRole('region', { name: 'Plan B in one minute' })
+    expect(panel).toHaveTextContent('A close over the high')
+    expect(screen.queryByRole('table')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Trend Trade' }))
+    expect(screen.getByRole('region', { name: 'Plan B in one minute' })).toHaveTextContent('The daily close')
   })
 
   it('frees the PDF when the page closes', async () => {
@@ -122,6 +164,7 @@ describe('a strategy', () => {
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'No such strategy' })).toBeInTheDocument()
     expect(screen.getByText('There is no strategy with the id “gold-petal-plan-b”.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All strategies' })).toHaveAttribute('href', '/strategies')
     expect(calls.map((call) => call.url)).not.toContain(PDF)
   })
 
