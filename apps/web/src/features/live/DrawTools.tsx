@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Ico, type IconName } from '@desk/ui-kit'
+import { Icon, type IconName, Menu } from '@desk/ui-kit'
 import { remove, type DrawControl } from './drawControl'
 import {
   COLOURS,
@@ -12,7 +12,6 @@ import {
   type LineTool,
   type Mode,
 } from './drawings'
-import { Menu } from './Menu'
 
 const LINE: Record<LineTool, { name: string; icon: IconName }> = {
   trend: { name: 'Trend line', icon: 'trend' },
@@ -58,7 +57,7 @@ export function DrawTools({
       disabled={disabled}
       onClick={click}
     >
-      <Ico name={icon} size={19} />
+      <Icon name={icon} size={19} />
     </button>
   )
   const tool = (mode: Mode, name: string, icon: IconName) =>
@@ -80,7 +79,7 @@ export function DrawTools({
         setMenu({ group, x, y: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) })
       }}
     >
-      <Ico name="right" size={10} />
+      <Icon name="right" size={10} />
     </button>
   )
   const choice = (name: string, pressed: boolean, click: () => void, icon?: IconName) => (
@@ -95,7 +94,7 @@ export function DrawTools({
         close()
       }}
     >
-      {icon ? <Ico name={icon} size={18} /> : null}
+      {icon ? <Icon name={icon} size={18} /> : null}
       <span>{name}</span>
     </button>
   )
@@ -148,7 +147,7 @@ export function DrawTools({
           remove(instrument.instrumentId, instrument.name, items)
         }}
       >
-        <Ico name="trash" size={19} />
+        <Icon name="trash" size={19} />
       </button>
       {menu && (
         <Menu
@@ -251,7 +250,7 @@ export function DrawOver({
               remove(instrument.instrumentId, instrument.name, [drawing])
             }}
           >
-            <Ico name="trash" size={16} />
+            <Icon name="trash" size={16} />
           </button>
         </div>
       )}

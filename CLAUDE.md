@@ -48,18 +48,36 @@ After any code change, use the regression-tests skill before you commit: it says
 - **Texts on the screen are generic.** Say "your broker", never a broker's name, and never describe the desk as made
   for one market or strategy. Names that come from the API (a strategy, an instrument) stay as they are.
   `src/test/texts.test.ts` checks it. Write short, plain sentences.
-- **Names say what they hold.** Variables, arguments, loop and callback names, fields, props, functions, types,
-  files, CSS classes and keyframes, in tests and scripts too: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`. No one- or two-letter names
-  and no cryptic short forms (`cfg`, `msg`, `res`, `idx`). Style: `camelCase`, components and types `PascalCase`,
-  constants `UPPER_CASE`. The few short names that are allowed (`id`, `ok`, `at`, `x`, `y`, ...) are listed in
-  `packages/config/eslint.js`, and ESLint checks the rule. CSS classes and
+- **Names say what they hold. This rule comes first: the owner must understand every name without asking.**
+  Variables, arguments, loop and callback names, fields, props, functions, types, **file names**, import aliases, CSS
+  classes and keyframes; in the app, tests and scripts alike: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`;
+  `setQuantity`, not `setQ`. No one- or two-letter names, no cryptic short forms (`cfg`, `msg`, `res`, `idx`), also not
+  as a part of a name (`orderMsg`), and no short alias because a library's docs use one. Style: `camelCase`, components
+  and types `PascalCase`, constants `UPPER_CASE`. The few short names that are allowed (`id`, `ok`, `at`, `x`, `y`, ...)
+  are listed in `packages/config/eslint.js`, and ESLint checks the rule on GitHub. CSS classes and
   keyframes are `kebab-case` in full words (`live-trade-name`, not `lv-who`); `src/test/cssNames.test.ts` checks them.
-  The colour variables (`--pos`, `--neg`, `--act`) keep the names of the Figma file. Keys of the API and the WebSocket keep their names.
+  The colour variables (`--pos`, `--neg`, `--act`) keep the names of the Figma file. Keys of the API and the WebSocket
+  keep their names. Before every commit follow the skill `clear-names`.
+- **File names follow the same rule.** Full words that say what is in the file: `tradeNumbers.ts`, not `model.ts`;
+  `dependencies`, not `deps`. A file with one component has its name in `PascalCase` (`SidePanel.tsx`), every other code
+  file is in `camelCase` (`deskStore.ts`), a test has the name of what it tests plus `.test`. Files that CI runs by name
+  (`scripts/check-coverage-paths.mjs`, `packages/config/vitest-setup.ts`, `ci.yml`) and names that a tool asks for stay.
+  `src/test/fileNames.test.ts` checks it.
+- **A rename must not break anything.** Rename a file or a name everywhere it is used, in the same commit (imports,
+  tests, docs, Dockerfile, CI, package exports). Names that other programs read (API fields, addresses, WebSocket
+  channels, keys in the browser's storage) keep their names.
+- **One look, written once.** Sizes, spaces, corners and colours come from the variables in
+  `packages/ui-kit/src/theme.css`; never write a size or a colour of your own. A thing that appears on two pages is a
+  component of `packages/ui-kit` with its style in `components.css`, and every page uses it (`Button`, `TextField`,
+  `Notice`, `Dialog`, `Menu`, ...). `style={{...}}` only for a place or a size that is calculated while the page runs.
+  `src/test/cssVariables.test.ts` checks it. Follow the skill `shared-components`.
+- **Built for any strategy.** The page draws what the API sends (trades, `plannedEntries`, P&L) and never names a
+  strategy or a rule in the code, so a new strategy shows up without a change here.
 
 ## Where things are
 
 - pnpm + Turborepo workspace. App `apps/web` (React, TypeScript, Vite, TanStack Query, React Router); packages
-  `packages/ui-kit` (tokens, components), `api-client` (OpenAPI types),
+  `packages/ui-kit` (variables in `theme.css`, shared components), `api-client` (OpenAPI types),
   `live-stream` (WebSocket), `config`. A feature folder never imports another feature.
 - Screens: `apps/web/src/features/*` and `apps/web/src/pages/*`; routes in `apps/web/src/app/router.tsx`.
 - Runs on http://localhost:3000 (`make dev` or `make up`); the backend on http://localhost:8000.

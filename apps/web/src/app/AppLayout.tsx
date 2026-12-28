@@ -1,19 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { NavLink, Navigate, Outlet, useNavigate } from 'react-router'
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 
-import { Ico, Loading, type IconName } from '@desk/ui-kit'
+import { Icon, Loading, type IconName } from '@desk/ui-kit'
 import { DeskStream, LIVE_CHANNEL } from '@desk/live-stream'
 import { useMe, useSettings } from '../shared/queries'
-import { api } from '@desk/api-client'
-import { useUi, type ThemePreference } from '../lib/ui'
+import { useDisplaySettings } from '../lib/displaySettings'
 import { DeskStreamContext, useChannels } from '../shared/stream'
+import { ConnectionNotice } from '../features/live/ConnectionNotice'
 import { KillSwitchButton } from '../features/live/KillSwitch'
-import { useOpenTradeCount } from '../features/live/live'
+import { useOpenTradeCount } from '../features/live/liveQueries'
 import { syncDrawings } from '../features/live/drawingSync'
-import { Menu } from '../features/live/Menu'
-import { menuAt, type MenuAt } from '../features/live/menuPlace'
-import { ToastView } from '../features/live/toast'
+import { ToastView } from '../features/live/ToastView'
 import '../features/live/live.css'
 import './layout.css'
 
@@ -22,6 +20,7 @@ const LINKS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
   { to: '/pnl', label: 'P&L', icon: 'calendar' },
+  { to: '/desk', label: 'Desk health', icon: 'pulse' },
   { to: '/settings', label: 'Settings', icon: 'gear' },
 ]
 
@@ -38,8 +37,9 @@ export function AppLayout() {
   const account = useMe()
   const settings = useSettings()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const queryClient = useQueryClient()
-  const { setTimeZone, setTheme } = useUi()
+  const { setTimeZone, setTheme } = useDisplaySettings()
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -86,6 +86,7 @@ export function AppLayout() {
       <div className="app">
         <Rail />
         <main className="main">
+          {pathname !== '/' && <ConnectionNotice />}
           <Outlet />
         </main>
         <ToastView />
@@ -97,8 +98,6 @@ export function AppLayout() {
 function Rail() {
   useChannels([LIVE_CHANNEL])
   const open = useOpenTradeCount()
-  const [theme, setThemeMenu] = useState<MenuAt | null>(null)
-  const preference = useUi((state) => state.themePreference)
   return (
     <nav aria-label="Pages" className="rail">
       <div className="rail-logo" aria-hidden="true">
@@ -106,85 +105,17 @@ function Rail() {
       </div>
       {LINKS.map((link) => (
         <NavLink key={link.to} to={link.to} end={link.end} className="rail-nav">
-          <Ico name={link.icon} size={20} />
+          <Icon name={link.icon} size={20} />
           {link.label}
           {link.to === '/' && open > 0 && (
-            <span className="rail-badge numeric" aria-label={`${String(open)} open trades`}>
+            <span className="rail-badge number" aria-label={`${String(open)} open trades`}>
               {open}
             </span>
           )}
         </NavLink>
       ))}
-      <button
-        type="button"
-        className="rail-nav rail-theme"
-        aria-label={`Theme, now ${preference}`}
-        aria-haspopup="menu"
-        onClick={(event) => {
-          const element = event.currentTarget
-          setThemeMenu((menu) => (menu ? null : menuAt(element, 260, 140, 72)))
-        }}
-      >
-        <Ico name={THEME_ICON[preference]} size={20} />
-        Theme
-      </button>
-      {theme && (
-        <ThemeMenu
-          position={theme}
-          onClose={() => {
-            setThemeMenu(null)
-          }}
-        />
-      )}
       <span className="rail-paper">Paper</span>
       <KillSwitchButton className="rail-nav rail-kill" />
     </nav>
-  )
-}
-
-const THEME_ICON: Record<ThemePreference, IconName> = { system: 'screen', light: 'sun', dark: 'moon' }
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Same as this device' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-]
-
-/** Theme: same as this device, light or dark. Applies at once, kept in this browser and in Settings. */
-function ThemeMenu({ position, onClose }: { position: MenuAt; onClose: () => void }) {
-  const { themePreference, setTheme } = useUi()
-  const settings = useSettings()
-  const queryClient = useQueryClient()
-  const pick = (value: ThemePreference) => {
-    setTheme(value)
-    onClose()
-    const current = settings.data
-    if (!current) return
-    const body = { ...current, display: { ...current.display, theme: value } }
-    void api<typeof current>('/api/settings', { method: 'PUT', json: body }).then((out) => {
-      queryClient.setQueryData(['settings'], out)
-    })
-  }
-  return (
-    <Menu position={position} label="Theme" onClose={onClose}>
-      {THEMES.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="menuitemradio"
-          aria-checked={themePreference === option.value}
-          onClick={() => {
-            pick(option.value)
-          }}
-        >
-          <Ico name={THEME_ICON[option.value]} />
-          {option.label}
-          {themePreference === option.value && (
-            <span style={{ marginLeft: 'auto' }}>
-              <Ico name="check" />
-            </span>
-          )}
-        </button>
-      ))}
-    </Menu>
   )
 }

@@ -1,4 +1,4 @@
-/** The desk design's icon set (Lucide outlines, stroke 1.9), by name: `<Ico name="radio" size={20} />`. */
+/** The desk design's icon set (Lucide outlines, stroke 1.9), by name: `<Icon name="radio" size={20} />`. */
 const PATHS = {
   radio: (
     <>
@@ -93,27 +93,15 @@ const PATHS = {
       <path d="m2 2 20 20" />
     </>
   ),
+  pulse: (
+    <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+  ),
   check: <path d="M20 6 9 17l-5-5" />,
   warn: (
     <>
       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
       <path d="M12 9v4" />
       <path d="M12 17h.01" />
-    </>
-  ),
-  moon: (
-    <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
-  ),
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-    </>
-  ),
-  screen: (
-    <>
-      <rect width="20" height="14" x="2" y="3" rx="2" />
-      <path d="M8 21h8M12 17v4" />
     </>
   ),
   signout: (
@@ -249,7 +237,7 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
-export function Ico({ name, size = 16 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
     <svg
       className="icon"
@@ -262,7 +250,6 @@ export function Ico({ name, size = 16 }: { name: IconName; size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      style={{ flex: 'none', display: 'block' }}
     >
       {PATHS[name]}
     </svg>

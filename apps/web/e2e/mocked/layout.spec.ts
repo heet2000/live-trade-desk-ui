@@ -61,8 +61,46 @@ const answers: Record<string, unknown> = {
   '/api/v1/strategies': [strategy, { ...strategy, strategyId: 'plan-c', name: 'Second plan' }],
   '/api/v1/strategies/plan-b': strategy,
   '/api/v1/strategies/plan-b/pnl': {
-    ...{ strategyId: 'plan-b', currency: 'INR', total, trades: [closed] },
+    ...{ strategyId: 'plan-b', currency: 'INR', total },
     ...{ months: [{ month, ...total }], days: [{ day: `${month}-01`, ...total }] },
+  },
+  '/api/v1/strategies/plan-b/trades': { trades: [closed], nextCursor: 'older' },
+  '/api/v1/risk': {
+    ...{ dailyLossPercent: 3, maxDrawdownPercent: null, maxOpenTrades: 4, trendRiskPercent: null },
+    account: {
+      ...{ value: 98500, lostToday: 1500, lostTodayPercent: 1.5, drawdown: 2000, drawdownPercent: 1.99 },
+      ...{ openTrades: 1, heldBack: 'the daily loss limit was reached', engineRunning: true },
+    },
+  },
+  '/api/v1/health': {
+    ...{ status: 'warning', checkedAt: now },
+    parts: [
+      ...[{ key: 'database', name: 'Database', status: 'ok', message: 'It answers.', lastSeen: null }],
+      {
+        ...{ key: 'queue', name: 'Price history queue', status: 'warning', lastSeen: now },
+        message: 'An update failed and is tried again soon.',
+      },
+    ],
+    numbers: {
+      ...{ requests: 120000, failedRequests: 3, requestP95Ms: 41.6, queryP95Ms: 2400, openPages: 2 },
+      ...{ engineStepMs: 12, lastPriceAgeS: 1, pricesWaiting: 0, jobsWaiting: 1, jobsGivenUp: 0 },
+      ...{ oldestJobS: 7300, alertsLost: 0, taskRestarts: 0 },
+    },
+  },
+  '/api/v1/fyers/gaps': [
+    {
+      ...{ name: 'SILVER', description: 'Silver', first: '2020-01-01', last: '2026-01-02' },
+      ...{ missing: ['2025-12-22', '2025-12-23', '2025-12-24'], missingCount: 12, early: [], earlyCount: 0 },
+    },
+  ],
+  '/api/v1/activity': {
+    items: [
+      {
+        ...{ key: 'stop', at: now, kind: 'stop_moved', actor: 'demo@example.test' },
+        message: 'Buy 3 g: stop moved from 9,700.00 to 9,750.00',
+      },
+    ],
+    nextCursor: 'older',
   },
   '/api/v1/fyers': broker,
   '/api/v1/fyers/datasets': {
@@ -76,7 +114,7 @@ const answers: Record<string, unknown> = {
   },
   '/api/v1/drawings': [],
 }
-const PAGES = ['/', '/strategies', '/strategies/plan-b', '/pnl', '/settings', '/login']
+const PAGES = ['/', '/strategies', '/strategies/plan-b', '/pnl', '/desk', '/settings', '/login']
 
 async function open(page: Page, path: string) {
   await page.routeWebSocket(/\/api\/v1\/ws/, () => undefined)

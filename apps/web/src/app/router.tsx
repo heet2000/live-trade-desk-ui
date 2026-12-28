@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { LivePage } from '../features/live/LivePage'
 import { LoginPage } from '../pages/LoginPage'
 import { AppLayout, AppLoading } from './AppLayout'
+import { ErrorPage } from './ErrorPage'
 import { ToStrategy } from './redirects'
 
 /** The app's routes, as new objects on every call.
@@ -13,41 +14,52 @@ import { ToStrategy } from './redirects'
 export function createRoutes() {
   // Live and login load with the app; every other screen is split into its own chunk.
   return [
-    { path: '/login', Component: LoginPage },
+    { path: '/login', Component: LoginPage, ErrorBoundary: ErrorPage },
     {
       path: '/',
       Component: AppLayout,
+      ErrorBoundary: ErrorPage,
       HydrateFallback: AppLoading,
       children: [
-        { index: true, Component: LivePage },
         {
-          path: 'strategies',
-          lazy: {
-            Component: async () => (await import('../features/strategies/StrategiesHub')).StrategiesHub,
-          },
+          // inside the layout: a page that breaks leaves the left rail in place
+          ErrorBoundary: ErrorPage,
+          children: [
+            { index: true, Component: LivePage },
+            {
+              path: 'strategies',
+              lazy: {
+                Component: async () => (await import('../features/strategies/StrategiesHub')).StrategiesHub,
+              },
+            },
+            {
+              path: 'strategies/:strategyId',
+              lazy: {
+                Component: async () =>
+                  (await import('../features/strategies/StrategyRulesPage')).StrategyRulesPage,
+              },
+            },
+            // the strategy's sub-pages of the first version of this app (chart, engine, lifecycle, backtests)
+            { path: 'strategies/:strategyId/*', Component: ToStrategy },
+            {
+              path: 'pnl',
+              lazy: { Component: async () => (await import('../features/pnl/PnlPage')).PnlPage },
+            },
+            {
+              path: 'desk',
+              lazy: { Component: async () => (await import('../features/desk/DeskPage')).DeskPage },
+            },
+            {
+              path: 'settings',
+              lazy: { Component: async () => (await import('../pages/SettingsPage')).SettingsPage },
+            },
+            { path: 'registry', element: <Navigate to="/strategies" replace /> },
+            { path: 'gold-petal', element: <Navigate to="/strategies" replace /> },
+            { path: 's/:strategyId', Component: ToStrategy },
+            // every other old address (terminal, backtests, journal, markets, risk) opens Live
+            { path: '*', element: <Navigate to="/" replace /> },
+          ],
         },
-        {
-          path: 'strategies/:strategyId',
-          lazy: {
-            Component: async () =>
-              (await import('../features/strategies/StrategyRulesPage')).StrategyRulesPage,
-          },
-        },
-        // the strategy's sub-pages of the first version of this app (chart, engine, lifecycle, backtests)
-        { path: 'strategies/:strategyId/*', Component: ToStrategy },
-        {
-          path: 'pnl',
-          lazy: { Component: async () => (await import('../features/pnl/PnlPage')).PnlPage },
-        },
-        {
-          path: 'settings',
-          lazy: { Component: async () => (await import('../pages/SettingsPage')).SettingsPage },
-        },
-        { path: 'registry', element: <Navigate to="/strategies" replace /> },
-        { path: 'gold-petal', element: <Navigate to="/strategies" replace /> },
-        { path: 's/:strategyId', Component: ToStrategy },
-        // every other old address (terminal, backtests, journal, markets, risk) opens Live
-        { path: '*', element: <Navigate to="/" replace /> },
       ],
     },
   ]

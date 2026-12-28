@@ -3,12 +3,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 
-import { router } from './app/router'
 import '@desk/ui-kit/theme.css'
-import { ApiError } from '@desk/api-client'
-import { applyTheme, useUi, watchSystemTheme } from './lib/ui'
+import '@desk/ui-kit/components.css'
+import { router } from './app/router'
+import { canRetry } from '@desk/api-client'
+import { applyTheme, useDisplaySettings, watchSystemTheme } from './lib/displaySettings'
 
-applyTheme(useUi.getState().theme)
+applyTheme(useDisplaySettings.getState().theme)
 watchSystemTheme()
 
 const queryClient = new QueryClient({
@@ -16,8 +17,7 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 5_000,
       refetchOnWindowFocus: false,
-      // Do not retry client errors (401/404/422); retry network and server errors twice.
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+      retry: (count, error) => canRetry(error) && count < 2,
     },
   },
 })

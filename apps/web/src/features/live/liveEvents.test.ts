@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { diff, openCounts } from './events'
+import { diff, openCounts } from './liveEvents'
 import { instrument, snapshot, trade } from '../../test/liveData'
 
 describe('snapshot events', () => {

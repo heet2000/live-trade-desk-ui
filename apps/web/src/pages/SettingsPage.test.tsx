@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { useUi } from '../lib/ui'
-import { mockApi, renderPage, reply } from '../test/utils'
+import { useDisplaySettings } from '../lib/displaySettings'
+import { mockApi, renderPage, reply } from '../test/mockPage'
 import { SettingsPage } from './SettingsPage'
 
 const settings = {
@@ -22,13 +22,14 @@ const pick = async (group: string, button: string) =>
   within(await screen.findByRole('group', { name: group })).getByRole('button', { name: button })
 
 describe('Settings', () => {
-  it('has the display, the alerts and the broker, and nothing else', async () => {
+  it('has the display, the alerts, the risk limits and the broker, and nothing else', async () => {
     mockApi(routes())
     renderPage(<SettingsPage />)
     await screen.findByRole('group', { name: 'Time zone' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Display',
       'Alerts',
+      'Risk limits',
       'Broker and market data',
     ])
   })
@@ -54,8 +55,8 @@ describe('Settings', () => {
       display: { timezone: 'UTC', theme: 'light' },
       alerts: { telegram: true, telegram_fills: false, telegram_stops: false, telegram_limits: false },
     })
-    expect(useUi.getState().timeZone).toBe('UTC')
-    expect(useUi.getState().themePreference).toBe('light')
+    expect(useDisplaySettings.getState().timeZone).toBe('UTC')
+    expect(useDisplaySettings.getState().themePreference).toBe('light')
   })
 
   it('a refused save shows the reason and keeps the draft', async () => {
@@ -78,6 +79,14 @@ describe('Settings', () => {
     await waitFor(() => {
       expect(calls.some((call) => call.method === 'POST' && call.url === '/api/auth/logout')).toBe(true)
     })
+  })
+
+  it('stays here and says so when signing out fails', async () => {
+    mockApi(routes({ 'POST /api/auth/logout': reply(500, { detail: 'not now' }) }))
+    renderPage(<SettingsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('not now')).toBeInTheDocument()
+    expect(screen.queryByText('other page')).toBeNull()
   })
 
   it('says why the settings could not be loaded', async () => {

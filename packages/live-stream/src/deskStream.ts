@@ -1,7 +1,7 @@
 import { decode } from '@msgpack/msgpack'
 
-import { useDesk } from './desk-store'
-import type { DeskFrame, DeskRequest } from './desk-types'
+import { useDesk } from './deskStore'
+import type { DeskFrame, DeskRequest } from './deskTypes'
 
 type Decoded = { ok: true; message: DeskFrame } | { ok: false; error: string }
 type Applied = Pick<Extract<DeskFrame, { seq: number }>, 'ch' | 'type' | 'data'>

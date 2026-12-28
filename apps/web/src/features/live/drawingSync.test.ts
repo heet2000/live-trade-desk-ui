@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { components } from '@desk/api-client'
-import { mockApi, reply } from '../../test/utils'
+import { mockApi, reply } from '../../test/mockPage'
 import { merge, syncDrawings } from './drawingSync'
 import { savedDrawings, useDrawings, type Drawing } from './drawings'
 import { useToast } from './toastStore'

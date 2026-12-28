@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { errorMessage } from '@desk/api-client'
+import { Row, Stack } from './controls'
 
 export function Panel({
   title,
@@ -24,11 +25,11 @@ export function Panel({
     >
       {(title ?? actions) && (
         <div className="panel-head">
-          <div className="stack" style={{ gap: 2 }}>
+          <Stack gap="tiny">
             {title && <h2 className="section-title">{title}</h2>}
             {subtitle && <span className="muted">{subtitle}</span>}
-          </div>
-          {actions && <div className="row">{actions}</div>}
+          </Stack>
+          {actions && <Row>{actions}</Row>}
         </div>
       )}
       {children}
@@ -40,15 +41,18 @@ export function Segmented<T extends string | number>({
   label,
   options,
   value,
+  slim = false,
   onChange,
 }: {
   label: string
   options: { value: T; label: string }[]
   value: T
+  /** Low and without a frame, for a toolbar. */
+  slim?: boolean
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="segmented">
+    <div role="group" aria-label={label} className={`segmented${slim ? ' slim' : ''}`}>
       {options.map((option) => (
         <button
           key={String(option.value)}
@@ -77,11 +81,11 @@ export function Switch({
   onChange: (value: boolean) => void
 }) {
   return (
-    <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', padding: '10px 0' }}>
-      <div className="stack" style={{ gap: 2 }}>
-        <span style={{ fontWeight: 500 }}>{label}</span>
+    <div className="switch-row">
+      <Stack gap="tiny">
+        <span>{label}</span>
         {description && <span className="muted">{description}</span>}
-      </div>
+      </Stack>
       <button
         type="button"
         role="switch"
@@ -109,6 +113,11 @@ export function Loading({ height = 120 }: { height?: number }) {
   return <div className="skeleton" style={{ height }} aria-label="Loading" />
 }
 
+/** One grey shape of a page that loads, in the place of what comes. */
+export function Skeleton({ width, height = 12 }: { width: number; height?: number }) {
+  return <i className="skeleton" style={{ width, height }} aria-hidden="true" />
+}
+
 export function PageHeader({
   title,
   subtitle,
@@ -119,16 +128,12 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="row" style={{ justifyContent: 'space-between' }}>
-      <div className="stack" style={{ gap: 4 }}>
+    <header className="page-header">
+      <Stack gap="tiny">
         <h1 className="page-title">{title}</h1>
-        {subtitle && (
-          <span className="muted" style={{ fontSize: 13 }}>
-            {subtitle}
-          </span>
-        )}
-      </div>
-      {actions && <div className="row">{actions}</div>}
+        {subtitle && <span className="muted">{subtitle}</span>}
+      </Stack>
+      {actions && <Row>{actions}</Row>}
     </header>
   )
 }

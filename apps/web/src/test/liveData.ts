@@ -1,4 +1,4 @@
-import type { LiveInstrument, LiveSnapshot, LiveTick, LiveTrade } from '@desk/live-stream'
+import type { LiveDepth, LiveInstrument, LiveSnapshot, LiveTick, LiveTrade } from '@desk/live-stream'
 
 /** Test data for Live Trades (shapes of the backend's GET /api/v1/live). Only tests import this. */
 
@@ -69,6 +69,17 @@ export function tick(id: number, price: number, over: Partial<LiveTick> = {}): L
     volume: 5000,
     bid: price - 1,
     ask: price + 1,
+    ...over,
+  }
+}
+
+/** Bids and asks, best first, one apart. */
+export function depth(bid: number, over: Partial<LiveDepth> = {}, levels = 5): LiveDepth {
+  const level = (price: number, row: number) => ({ price, qty: 10 + row, orders: row + 1 })
+  return {
+    at: Date.now(),
+    bids: Array.from({ length: levels }, (_, row) => level(bid - row, row)),
+    asks: Array.from({ length: levels }, (_, row) => level(bid + 3 + row, row)),
     ...over,
   }
 }

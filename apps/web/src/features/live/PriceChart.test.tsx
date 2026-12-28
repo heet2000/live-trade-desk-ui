@@ -2,12 +2,12 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useUi } from '../../lib/ui'
-import { ticksChannel, useDesk, type LiveTick } from '@desk/live-stream'
+import { useDisplaySettings } from '../../lib/displaySettings'
+import { LIVE_CHANNEL, ticksChannel, useDesk, type LiveTick } from '@desk/live-stream'
 import { FakeChart } from '../../test/fakeChart'
 import { instrument, snapshot } from '../../test/liveData'
 import { PLAN_B } from '../../test/strategyData'
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import type { ChartInstrument } from './chartApi'
 import { savedView, useChartView } from './chartView'
 import { LivePage } from './LivePage'
@@ -75,7 +75,7 @@ beforeEach(() => {
   useDesk.getState().reset()
   useTabs.setState({ ...EMPTY_TABS })
   useChartView.setState({ timeframe: '1m', style: 'candles' })
-  useUi.getState().setTimeZone('America/New_York')
+  useDisplaySettings.getState().setTimeZone('America/New_York')
 })
 
 describe('the live chart', () => {
@@ -168,7 +168,7 @@ describe('the live chart', () => {
     wheel(830, 100)
     const zoomed = series.range
     act(() => {
-      useUi.getState().setTimeZone('Asia/Kolkata')
+      useDisplaySettings.getState().setTimeZone('Asia/Kolkata')
     })
     expect(series.range).toBe(zoomed)
     await userEvent.click(screen.getByRole('button', { name: '2m' }))
@@ -394,6 +394,87 @@ describe('the live chart', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('trades and next entries on the chart', () => {
+  const plan = {
+    strategyId: 'any-strategy',
+    strategyName: 'Breakout',
+    side: 'buy' as const,
+    price: 9850,
+    trigger: 'candle_close' as const,
+    candle: '5m',
+    note: 'Checkpoint 10:30',
+  }
+  const live = (over: Parameters<typeof instrument>[0]) => ({
+    'GET /api/v1/live': snapshot([instrument({ trades: [], ...over })]),
+  })
+  const lines = (kind = 'candles') =>
+    (FakeChart.last?.series[kind]?.priceLines ?? []).map(({ options }) => [
+      options.title,
+      options.price,
+      options.lineStyle,
+    ])
+  const news = (over: Parameters<typeof instrument>[0]) => {
+    const data = snapshot([instrument({ trades: [], ...over })])
+    act(() => {
+      useDesk.getState().applyFrames([{ ch: LIVE_CHANNEL, type: 'snapshot', data }])
+    })
+  }
+
+  it('draws the next entry, moves it with the backend, and takes it away again', async () => {
+    mockApi(routes(live({ plannedEntries: [plan] })))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(lines()).toEqual([['Breakout buy above', 9850, 2]])
+    const words = screen.getByRole('region', { name: 'Next entries' })
+    expect(words).toHaveTextContent('Buy above 9,850')
+    expect(words).toHaveTextContent('Breakout, after a 5m candle closes there · Checkpoint 10:30')
+    const line = FakeChart.last?.series.candles?.priceLines[0]
+
+    news({ plannedEntries: [{ ...plan, price: 9870 }] }) // the next checkpoint
+    expect(lines()).toEqual([['Breakout buy above', 9870, 2]])
+    expect(FakeChart.last?.series.candles?.priceLines[0]).toBe(line) // the same line moved
+    expect(words).toHaveTextContent('Buy above 9,870')
+
+    news({ plannedEntries: [] })
+    expect(lines()).toEqual([])
+    expect(screen.queryByRole('region', { name: 'Next entries' })).toBeNull()
+  })
+
+  it('keeps the lines when the chart changes to a line', async () => {
+    mockApi(routes(live({ plannedEntries: [plan] })))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    await userEvent.click(screen.getByRole('button', { name: 'Line' }))
+    expect(lines('line')).toEqual([['Breakout buy above', 9850, 2]])
+    expect(lines('candles')).toEqual([])
+  })
+
+  it('shows no next entry when the prices stopped: it may be an old one', async () => {
+    mockApi(
+      routes({
+        'GET /api/v1/live': snapshot([instrument({ trades: [], plannedEntries: [plan] })], {
+          feed: { status: 'stale', lastTickAt: null },
+        }),
+      }),
+    )
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(lines()).toEqual([])
+    expect(screen.queryByRole('region', { name: 'Next entries' })).toBeNull()
+  })
+
+  it('an open trade is on the chart too, also on All live', async () => {
+    mockApi(routes({ 'GET /api/v1/live': snapshot() }))
+    renderPage(<LivePage />)
+    await ready('Gold Petal, 1m candles')
+    expect(lines()).toEqual([
+      ['Bought 3 g, HAB', 9800, 0],
+      ['HAB stop', 9750, 0],
+      ['HAB target', 9900, 0],
+    ])
   })
 })
 

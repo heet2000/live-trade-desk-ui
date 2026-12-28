@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 
-import { api, ApiError } from '@desk/api-client'
+import { api } from '@desk/api-client'
 import { useDesk } from '@desk/live-stream'
 import type { LiveSnapshot, LiveTrade } from '@desk/live-stream'
 
@@ -21,11 +21,6 @@ export function useLiveSnapshot() {
     staleTime: 30_000,
   })
 }
-
-/** The backend has no Live Trades API (404 or 501 without a code): show "not available yet", not an error.
- * A 404 with a code (TRADE_NOT_FOUND, INSTRUMENT_NOT_FOUND) is the API's own answer: show its message. */
-export const notBuilt = (error: unknown) =>
-  error instanceof ApiError && error.code === null && (error.status === 404 || error.status === 501)
 
 /** A new key per user action, so a double click or a retry after a timeout does nothing twice. */
 const once = () => ({ 'Idempotency-Key': crypto.randomUUID() })

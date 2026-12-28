@@ -1,0 +1,7 @@
+# HTTPS in front of the desk (`make up-https`). The certificate stays outside this repository.
+services:
+  web:
+    ports: ['${HTTPS_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443']
+    volumes:
+      - ./apps/web/nginx.https.conf.template:/etc/nginx/templates/https.conf.template:ro
+      - ${TLS_CERTIFICATE_DIR:?set TLS_CERTIFICATE_DIR in .env}:/etc/nginx/certificates:ro

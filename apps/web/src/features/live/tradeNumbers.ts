@@ -29,7 +29,7 @@ export const ifStopsHit = (instrument: LiveInstrument) =>
   instrument.trades.reduce((sum, trade) => sum + pnlAt(instrument, trade, trade.stop), 0)
 
 /** R multiple at the live price. */
-export const rMultiple = (instrument: LiveInstrument, trade: LiveTrade) =>
+export const riskMultiple = (instrument: LiveInstrument, trade: LiveTrade) =>
   trade.initialRisk > 0 ? ((instrument.last - trade.entry) * dir(trade)) / trade.initialRisk : 0
 
 /** The price span of the track shared by every row of a tab: stops, targets, entries and the live price. */

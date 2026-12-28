@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 
 import type { LiveInstrument } from '@desk/live-stream'
-import { Ico } from '@desk/ui-kit'
-import { inr, price, tone, total, trades } from './model'
+import { Icon } from '@desk/ui-kit'
+import { inr, price, tone, total, trades } from './tradeNumbers'
 import { ALL, fit } from './tabs'
 
 const Curves = () => (
@@ -146,7 +146,7 @@ export function TabStrip(props: Props) {
           onKey(event, ALL)
         }}
       >
-        <Ico name="pin" size={14} />
+        <Icon name="pin" size={14} />
         <span className="tab-name">All live</span>
         <span className={`number tab-total ${props.stale ? 'dimmed' : tone(props.allTotal)}`}>
           {inr(props.allTotal)}
@@ -221,7 +221,7 @@ export function TabStrip(props: Props) {
                 props.onHide(instrumentId)
               }}
             >
-              <Ico name="x" size={12} />
+              <Icon name="x" size={12} />
             </button>
             <i className="separator" />
             <Curves />
@@ -239,7 +239,7 @@ export function TabStrip(props: Props) {
         >
           {layout.overflow.length} more{' '}
           <span className={`number ${tone(overflowTotal)}`}>{inr(overflowTotal)}</span>
-          <Ico name="down" size={14} />
+          <Icon name="down" size={14} />
         </button>
       )}
       <button
@@ -252,7 +252,7 @@ export function TabStrip(props: Props) {
           props.onPlus(event.currentTarget)
         }}
       >
-        <Ico name="plus" />
+        <Icon name="plus" />
         {props.hiddenWithTrades > 0 && <b className="number">{props.hiddenWithTrades}</b>}
       </button>
     </div>

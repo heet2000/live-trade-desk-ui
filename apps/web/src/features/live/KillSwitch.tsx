@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 
-import { errorMessage } from '@desk/api-client'
+import { errorMessage, isMissingApi } from '@desk/api-client'
 import { useDesk } from '@desk/live-stream'
-import { Ico } from '@desk/ui-kit'
+import { Icon } from '@desk/ui-kit'
 import { StopEverythingDialog } from './Dialogs'
-import { notBuilt, useStopEverything } from './live'
-import { inr, total } from './model'
+import { useStopEverything } from './liveQueries'
+import { inr, total } from './tradeNumbers'
 import { useToast } from './toastStore'
 
 /** The rail's Kill switch: closes every trade in every tab and pauses every strategy for today. */
@@ -29,7 +29,7 @@ export function KillSwitchButton({ className }: { className: string }) {
           setOpen(true)
         }}
       >
-        <Ico name="power" size={20} />
+        <Icon name="power" size={20} />
         Kill switch
       </button>
       {open && (
@@ -39,7 +39,7 @@ export function KillSwitchButton({ className }: { className: string }) {
           busy={busy}
           error={
             stop.error
-              ? notBuilt(stop.error)
+              ? isMissingApi(stop.error)
                 ? 'The kill switch needs a newer backend. Update the backend and restart it.'
                 : errorMessage(stop.error)
               : null

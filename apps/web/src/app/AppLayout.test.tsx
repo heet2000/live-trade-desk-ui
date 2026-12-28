@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDesk } from '@desk/live-stream'
 import { snapshot } from '../test/liveData'
 import { PLAN_B } from '../test/strategyData'
-import { mockApi } from '../test/utils'
-import { useUi } from '../lib/ui'
+import { mockApi } from '../test/mockPage'
 import { createRoutes } from './router'
 
 /** A WebSocket that never connects: the rail and the pages must work without frames. */
@@ -51,7 +50,13 @@ describe('left rail', () => {
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     const pages = within(rail).getAllByRole('link')
-    expect(pages.map((link) => link.getAttribute('href'))).toEqual(['/', '/strategies', '/pnl', '/settings'])
+    expect(pages.map((link) => link.getAttribute('href'))).toEqual([
+      '/',
+      '/strategies',
+      '/pnl',
+      '/desk',
+      '/settings',
+    ])
     expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -61,37 +66,12 @@ describe('left rail', () => {
     expect(within(rail).getByRole('button', { name: /Kill switch/ })).toBeInTheDocument()
   })
 
-  it('switches the theme from the rail', async () => {
+  it('has no theme button: the theme is in Settings only', async () => {
     mockApi({ 'GET /api/auth/me': account })
-    const user = userEvent.setup()
     open('/')
-    await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
-    await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }))
-    expect(screen.getByRole('button', { name: 'Theme, now dark' })).toBeInTheDocument()
-    expect(document.documentElement.dataset.theme).toBe('dark')
-  })
-
-  it('saves the theme picked in the rail with the other settings', async () => {
-    const saved = {
-      display: { timezone: 'UTC', theme: 'system' },
-      alerts: { telegram: true, telegram_fills: true, telegram_stops: true, telegram_limits: false },
-    }
-    const calls = mockApi({
-      'GET /api/auth/me': account,
-      'GET /api/settings': saved,
-      'PUT /api/settings': { ...saved, display: { timezone: 'UTC', theme: 'light' } },
-    })
-    const user = userEvent.setup()
-    open('/')
-    await vi.waitFor(() => {
-      expect(useUi.getState().timeZone).toBe('UTC')
-    })
-    await user.click(await screen.findByRole('button', { name: /^Theme, now/ }))
-    await user.click(screen.getByRole('menuitemradio', { name: 'Light' }))
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-      display: { timezone: 'UTC', theme: 'light' },
-      alerts: saved.alerts,
-    })
+    const rail = await screen.findByRole('navigation', { name: 'Pages' })
+    expect(within(rail).queryByText(/theme/i)).toBeNull()
+    expect(within(rail).getAllByRole('button')).toHaveLength(1) // the kill switch
   })
 
   it('opens one WebSocket', async () => {
@@ -119,6 +99,51 @@ describe('left rail', () => {
     await vi.waitFor(() => {
       expect(router.state.location.pathname).toBe('/login')
     })
+  })
+})
+
+describe('connection notice', () => {
+  const routes = { 'GET /api/auth/me': account, 'GET /api/v1/strategies': [PLAN_B] }
+
+  it('says on every page that the engine does not run, and goes when it is back', async () => {
+    mockApi(routes)
+    open('/strategies')
+    await screen.findByRole('heading', { level: 1, name: 'Strategies' })
+    expect(screen.queryByText(/engine is not running/)).toBeNull()
+    act(() => {
+      useDesk.setState({
+        status: 'live',
+        live: snapshot([], { feed: { status: 'offline', lastTickAt: null } }),
+      })
+    })
+    expect(await screen.findByText(/^The trading engine is not running/)).toBeInTheDocument()
+    act(() => {
+      useDesk.setState({ live: snapshot([]) })
+    })
+    expect(screen.queryByText(/engine is not running/)).toBeNull()
+  })
+
+  it('says that the connection is lost, and connects again on a click', async () => {
+    const opened = vi.fn()
+    vi.stubGlobal(
+      'WebSocket',
+      class extends QuietSocket {
+        constructor() {
+          super()
+          opened()
+        }
+      },
+    )
+    mockApi(routes)
+    open('/strategies')
+    await screen.findByRole('heading', { level: 1, name: 'Strategies' })
+    act(() => {
+      useDesk.setState({ status: 'reconnecting' })
+    })
+    expect(await screen.findByText('Trying again…')).toBeInTheDocument()
+    const before = opened.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect now' }))
+    expect(opened.mock.calls.length).toBe(before + 1)
   })
 })
 

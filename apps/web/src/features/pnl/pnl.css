@@ -2,31 +2,13 @@
 .pnl {
   container: pnl / inline-size;
 }
-.pnl-pick {
+.pnl .page-header .field {
   min-width: 240px;
-}
-.pnl-total {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 40px;
-  margin: 0;
-}
-.pnl-total dt {
-  font-size: 12px;
-  color: var(--muted);
-}
-.pnl-total dd {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
 }
 .pnl-month {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.pnl-month .button-secondary {
-  padding: 0 8px;
+  gap: var(--gap-small);
 }
 .pnl-month h2 {
   min-width: 130px;
@@ -35,10 +17,10 @@
 .pnl-month-total {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--gap-small);
 }
 .pnl-month-total b {
-  font-size: 16px;
+  font-size: var(--font-heading);
 }
 .pnl-calendar {
   table-layout: fixed;
@@ -48,8 +30,8 @@
   width: calc(100% + 12px);
 }
 .pnl-calendar th {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-small);
+  font-weight: var(--weight-medium);
   color: var(--muted);
   text-align: left;
   padding: 0 8px;
@@ -66,10 +48,10 @@
   height: 76px;
   padding: 6px 8px;
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   background: var(--bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-small);
   text-align: left;
 }
 button.pnl-day {
@@ -78,11 +60,11 @@ button.pnl-day {
   color: var(--text);
 }
 .pnl-day b {
-  font-size: 14px;
+  font-size: var(--font-medium);
   margin-top: auto;
 }
 .pnl-day small {
-  font-size: 11px;
+  font-size: var(--font-tiny);
 }
 .pnl-calendar td[data-today] .pnl-day {
   border: 2px solid var(--accent);
@@ -124,13 +106,6 @@ button.pnl-day {
 .pnl-day .narrow {
   display: none;
 }
-/* over the table's own text colour */
-.pnl table.data td.positive {
-  color: var(--pos);
-}
-.pnl table.data td.negative {
-  color: var(--neg);
-}
 .pnl-legend {
   display: flex;
   flex-wrap: wrap;
@@ -140,12 +115,12 @@ button.pnl-day {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   border: 1px solid var(--border);
   vertical-align: -2px;
 }
 @container pnl (max-width: 620px) {
-  .pnl-pick {
+  .pnl .page-header .field {
     min-width: 0;
     width: 100%;
   }
@@ -159,19 +134,19 @@ button.pnl-day {
   }
   .pnl-calendar th {
     padding: 0 4px;
-    font-size: 11px;
+    font-size: var(--font-tiny);
   }
   .pnl-day {
     height: 52px;
     padding: 4px;
-    border-radius: 6px;
+    border-radius: var(--radius-medium);
   }
   .pnl-day .wide {
     display: none;
   }
   .pnl-day .narrow {
     display: block;
-    font-size: 11px;
+    font-size: var(--font-tiny);
     letter-spacing: -0.03em;
   }
 }

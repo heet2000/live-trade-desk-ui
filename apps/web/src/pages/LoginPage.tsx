@@ -1,10 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 
-import { ErrorBanner } from '@desk/ui-kit'
+import { Button, Chip, ErrorBanner, Notice, Stack, TextField } from '@desk/ui-kit'
 import { keys, type User } from '../shared/queries'
-import { api } from '@desk/api-client'
+import { api, type Schemas } from '@desk/api-client'
 import './login.css'
 
 const POINTS = [
@@ -21,6 +21,15 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // an older backend has no such address (404): its demo is always on
+  const options = useQuery({
+    queryKey: ['sign-in options'],
+    queryFn: () => api<Schemas['SignInOptions']>('/api/auth/options'),
+    retry: false,
+    staleTime: Infinity,
+  })
+  const hasDemo = !options.isPending && options.data?.demo !== false
 
   const done = async (user: User) => {
     queryClient.setQueryData(keys.account, user)
@@ -58,8 +67,12 @@ export function LoginPage() {
       setNotice('Enter your email first.')
       return
     }
-    const response = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
-    setNotice(response.message)
+    try {
+      const answer = await api<{ message: string }>('/api/auth/forgot', { method: 'POST', json: { email } })
+      setNotice(answer.message)
+    } catch (error) {
+      setError(error)
+    }
   }
 
   return (
@@ -71,92 +84,60 @@ export function LoginPage() {
           </div>
           <span>Live trade desk</span>
         </div>
-        <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.2vw, 38px)', lineHeight: 1.15, maxWidth: 520 }}>
-          Watch your strategies trade on paper, live.
-        </h1>
-        <p style={{ margin: 0, color: 'var(--text-2)', maxWidth: 520, lineHeight: 1.6 }}>
-          Run your strategies at live market prices with paper money, and see every trade as it happens.
-        </p>
-        <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-2)', lineHeight: 1.9 }}>
+        <h1>Watch your strategies trade on paper, live.</h1>
+        <p>Run your strategies at live market prices with paper money, and see every trade as it happens.</p>
+        <ul>
           {POINTS.map((point) => (
             <li key={point}>{point}</li>
           ))}
         </ul>
-        <span className="chip" style={{ alignSelf: 'flex-start' }}>
-          Paper trading only · Live market prices
-        </span>
+        <Chip>Paper trading only · Live market prices</Chip>
       </section>
       <section aria-label="Sign in" className="login-form">
-        <form
-          onSubmit={(event) => void submit(event)}
-          className="panel stack"
-          style={{ width: 'min(400px, 100%)', padding: 28 }}
-        >
-          <div className="stack" style={{ gap: 4 }}>
-            <h2 style={{ margin: 0, fontSize: 22 }}>Sign in</h2>
+        <form onSubmit={(event) => void submit(event)} className="panel login-panel">
+          <Stack gap="tiny">
+            <h2 className="page-title">Sign in</h2>
             <span className="muted">Use your desk account to continue.</span>
-          </div>
-          <div className="field">
-            <label className="field-label" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value)
-              }}
-            />
-          </div>
-          <div className="field">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <label className="field-label" htmlFor="password">
-                Password
-              </label>
-              <button
-                type="button"
-                onClick={() => void forgot()}
-                style={{
-                  background: 'none',
-                  border: 0,
-                  color: 'var(--text-2)',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                }}
-              >
+          </Stack>
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value)
+            }}
+          />
+          <TextField
+            label="Password"
+            action={
+              <Button kind="quiet" onClick={() => void forgot()}>
                 Forgot password?
-              </button>
-            </div>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value)
-              }}
-            />
-          </div>
+              </Button>
+            }
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+            }}
+          />
           <ErrorBanner error={error} />
-          {notice && <div className="notice">{notice}</div>}
-          <button className="button" type="submit" disabled={busy}>
+          {notice && <Notice>{notice}</Notice>}
+          <Button kind="primary" type="submit" disabled={busy}>
             Sign in
-          </button>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <span className="muted">or</span>
-          </div>
-          <button className="button-secondary" type="button" onClick={() => void demo()} disabled={busy}>
-            Open demo workspace
-          </button>
-          <span className="muted" style={{ textAlign: 'center' }}>
-            You are signed out after 12 hours without activity.
-          </span>
+          </Button>
+          {hasDemo && (
+            <>
+              <span className="muted login-center">or</span>
+              <Button onClick={() => void demo()} disabled={busy}>
+                Open demo workspace
+              </Button>
+            </>
+          )}
+          <span className="muted login-center">You are signed out after 12 hours without activity.</span>
         </form>
       </section>
     </div>

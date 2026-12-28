@@ -79,9 +79,14 @@ async function open(page: Page) {
           total: sum,
           months: [{ month, ...sum }],
           days,
-          trades,
         },
       })
+    if (path === '/api/v1/strategies/gold-petal-plan-b/trades') {
+      const day = new URL(route.request().url()).searchParams.get('day')
+      return route.fulfill({
+        json: { trades: trades.filter((trade) => !day || trade.day === day), nextCursor: null },
+      })
+    }
     return route.fulfill({ status: 404, json: { detail: 'Not Found' } })
   })
   await page.goto('/')
@@ -138,7 +143,7 @@ test('phone width: the whole month fits, and every page stays one tap away', asy
   const calendar = await page.locator('.pnl-calendar').boundingBox()
   expect((calendar?.x ?? 0) + (calendar?.width ?? 999)).toBeLessThanOrEqual(390)
   const rail = page.getByRole('navigation', { name: 'Pages' })
-  for (const name of [/^Live paper trade/, 'Strategies', 'P&L', 'Settings'])
+  for (const name of [/^Live paper trade/, 'Strategies', 'P&L', 'Desk health', 'Settings'])
     await expect(rail.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
   await expect(rail.getByRole('button', { name: 'Kill switch' })).toBeInViewport({ ratio: 1 })
 })

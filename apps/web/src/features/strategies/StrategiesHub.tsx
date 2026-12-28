@@ -2,9 +2,9 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 
 import { useDesk } from '@desk/live-stream'
-import { ErrorBanner, Ico, Loading, PageHeader } from '@desk/ui-kit'
+import { ErrorBanner, Icon, Loading, PageHeader } from '@desk/ui-kit'
 import { STATE_LABEL, useRegistry } from '../../shared/registry'
-import { openTrades } from './hub'
+import { openTrades } from './openTrades'
 import { StateChip } from './StateChip'
 import './strategy.css'
 
@@ -17,7 +17,7 @@ export function StrategiesHub() {
   const paper = rows.filter((strategy) => strategy.state === 'PAPER_TRADING').length
 
   return (
-    <div className="stack strategy-list" style={{ gap: 16 }}>
+    <div className="stack strategy-list">
       <PageHeader
         title="Strategies"
         subtitle={`${String(paper)} of ${String(rows.length)} in paper trading. Open one to read its rules.`}
@@ -43,18 +43,18 @@ export function StrategiesHub() {
                   </div>
                   <dl className="strategy-facts">
                     <dt>Trades</dt>
-                    <dd className="numeric">
+                    <dd className="number">
                       {strategy.instruments.join(', ')} · {strategy.timeframe}
                     </dd>
                     <dt>Open trades</dt>
-                    <dd className="numeric">{trades ?? '–'}</dd>
+                    <dd className="number">{trades ?? '–'}</dd>
                     <dt>Id</dt>
-                    <dd className="numeric muted">
+                    <dd className="number muted">
                       {strategy.strategyId} · v{strategy.version}
                     </dd>
                   </dl>
                   <span className="strategy-open">
-                    Read the rules (PDF) <Ico name="right" />
+                    Read the rules (PDF) <Icon name="right" />
                   </span>
                 </Link>
               </li>

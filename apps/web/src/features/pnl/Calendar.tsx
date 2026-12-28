@@ -1,8 +1,17 @@
 import { useMemo } from 'react'
 
-import { Ico } from '@desk/ui-kit'
+import { IconButton } from '@desk/ui-kit'
 import { inr, tone, trades } from '../../shared/trading'
-import { addMonths, dayName, inrShort, level, monthName, weeks, type PnlDay, type StrategyPnl } from './pnl'
+import {
+  addMonths,
+  dayName,
+  inrShort,
+  level,
+  monthName,
+  weeks,
+  type PnlDay,
+  type StrategyPnl,
+} from './pnlCalendar'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const word = (pnl: number) => ({ positive: 'profit', negative: 'loss', '': 'no profit or loss' })[tone(pnl)]
@@ -33,34 +42,28 @@ export function Calendar({ data, today, month, onMonth, day, onDay }: Props) {
     <section className="panel" aria-label="Profit and loss by day">
       <div className="panel-head">
         <div className="pnl-month">
-          <button
-            type="button"
-            className="button-secondary"
-            aria-label="Month before"
+          <IconButton
+            label="Month before"
+            icon="left"
             disabled={month <= first}
             onClick={() => {
               onMonth(addMonths(month, -1))
             }}
-          >
-            <Ico name="left" />
-          </button>
+          />
           <h2 className="section-title" aria-live="polite">
             {monthName(month)}
           </h2>
-          <button
-            type="button"
-            className="button-secondary"
-            aria-label="Month after"
+          <IconButton
+            label="Month after"
+            icon="right"
             disabled={month >= thisMonth}
             onClick={() => {
               onMonth(addMonths(month, 1))
             }}
-          >
-            <Ico name="right" />
-          </button>
+          />
         </div>
         <span className="pnl-month-total">
-          <b className={`numeric ${tone(sum?.pnl ?? 0)}`}>{inr(sum?.pnl ?? 0)}</b>
+          <b className={`number ${tone(sum?.pnl ?? 0)}`}>{inr(sum?.pnl ?? 0)}</b>
           <span className="muted">{trades(sum?.trades ?? 0)} this month</span>
         </span>
       </div>
@@ -145,8 +148,8 @@ function Day({
       onClick={onPick}
     >
       <span>{dayOfMonth}</span>
-      <b className="numeric wide">{inr(result.pnl)}</b>
-      <b className="numeric narrow">{inrShort(result.pnl)}</b>
+      <b className="number wide">{inr(result.pnl)}</b>
+      <b className="number narrow">{inrShort(result.pnl)}</b>
       <small className="wide">{trades(result.trades)}</small>
     </button>
   )

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { Ico } from '@desk/ui-kit'
+import { Button, Icon, IconButton } from '@desk/ui-kit'
 import { useToast } from './toastStore'
 
 export function ToastView() {
@@ -21,13 +21,11 @@ export function ToastView() {
       {toast && (
         <div className="live-toast" key={toast.id}>
           <span className={toast.tone}>
-            <Ico name={toast.icon} size={18} />
+            <Icon name={toast.icon} size={18} />
           </span>
-          <span style={{ flex: 1 }}>{toast.text}</span>
+          <span className="grow">{toast.text}</span>
           {toast.action && (
-            <button
-              type="button"
-              className="button-secondary"
+            <Button
               onClick={() => {
                 const run = toast.action?.run
                 dismiss()
@@ -35,17 +33,9 @@ export function ToastView() {
               }}
             >
               {toast.action.label}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="live-icon-button"
-            aria-label="Dismiss"
-            onClick={dismiss}
-            style={{ border: 0, background: 'none' }}
-          >
-            <Ico name="x" size={14} />
-          </button>
+          <IconButton label="Dismiss" icon="x" size={14} onClick={dismiss} />
         </div>
       )}
     </>

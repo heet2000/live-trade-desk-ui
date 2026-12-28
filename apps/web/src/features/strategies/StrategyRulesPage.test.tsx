@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { StrategyRulesPage } from './StrategyRulesPage'
 import { PLAN_B } from '../../test/strategyData'
 

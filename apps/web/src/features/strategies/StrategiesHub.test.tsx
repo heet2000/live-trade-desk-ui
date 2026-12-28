@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useDesk } from '@desk/live-stream'
 import { instrument, snapshot, trade } from '../../test/liveData'
 import { PLAN_B } from '../../test/strategyData'
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { StrategiesHub } from './StrategiesHub'
 
 const banner = () => screen.findByRole('link', { name: /^Gold Petal Plan B, / })

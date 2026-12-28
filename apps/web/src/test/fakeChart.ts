@@ -8,6 +8,16 @@ interface Point {
   [field: string]: unknown
 }
 
+class FakePriceLine {
+  options: Record<string, unknown>
+  constructor(options: Record<string, unknown>) {
+    this.options = options
+  }
+  applyOptions(options: Record<string, unknown>) {
+    Object.assign(this.options, options)
+  }
+}
+
 export class FakeSeries {
   data: Point[] = []
   options: Record<string, unknown> = {}
@@ -41,6 +51,16 @@ export class FakeSeries {
   }
   priceToCoordinate = (price: number) => 200 - price
   coordinateToPrice = (y: number) => 200 - y
+  priceLines: FakePriceLine[] = []
+  createPriceLine(options: Record<string, unknown>) {
+    const line = new FakePriceLine(options)
+    this.priceLines.push(line)
+    return line
+  }
+  removePriceLine(line: FakePriceLine) {
+    if (!this.priceLines.includes(line)) throw new Error('this line is not on the series')
+    this.priceLines = this.priceLines.filter((other) => other !== line)
+  }
   primitive: ISeriesPrimitive | null = null
   attachPrimitive(primitive: ISeriesPrimitive) {
     this.primitive = primitive
@@ -108,5 +128,6 @@ export const createChart = () => new FakeChart()
 export const CandlestickSeries = 'candles'
 export const LineSeries = 'line'
 export const HistogramSeries = 'volume'
+export const LineStyle = { Solid: 0, Dotted: 1, Dashed: 2 }
 export const CrosshairMode = { Normal: 0, Magnet: 1 }
 export const TickMarkType = { Year: 0, Month: 1, DayOfMonth: 2, Time: 3, TimeWithSeconds: 4 }

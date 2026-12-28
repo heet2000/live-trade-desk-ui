@@ -2,11 +2,24 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { ErrorBanner, Ico, Loading, PageHeader, Panel, Segmented, Switch } from '@desk/ui-kit'
+import {
+  Button,
+  ErrorBanner,
+  Field,
+  Icon,
+  Loading,
+  Notice,
+  PageHeader,
+  Panel,
+  Segmented,
+  Switch,
+} from '@desk/ui-kit'
 import { keys, useMe, useSettings, type UserSettings } from '../shared/queries'
 import { api } from '@desk/api-client'
-import { useUi } from '../lib/ui'
+import { useDisplaySettings } from '../lib/displaySettings'
 import { FyersPanel } from '../features/fyers/FyersPanel'
+import { RiskPanel } from '../features/risk/RiskPanel'
+import './settings.css'
 
 export function SettingsPage() {
   const settings = useSettings()
@@ -20,11 +33,16 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
   const navigate = useNavigate()
   const account = useMe()
   const signOut = async () => {
-    await api('/api/auth/logout', { method: 'POST' })
+    try {
+      await api('/api/auth/logout', { method: 'POST' })
+    } catch (error) {
+      setError(error) // still signed in
+      return
+    }
     queryClient.clear()
     await navigate('/login')
   }
-  const { setTimeZone, setTheme } = useUi()
+  const { setTimeZone, setTheme } = useDisplaySettings()
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState<string | null>(null)
@@ -56,29 +74,24 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Display, alerts and your broker login"
+        subtitle="Display, alerts, risk limits and your broker login"
         actions={
           <>
             <span className="muted">{account.data?.display_name}</span>
-            <button type="button" className="button-secondary" onClick={() => void signOut()}>
-              <Ico name="signout" /> Sign out
-            </button>
-            <button type="button" className="button" onClick={() => void save()}>
+            <Button onClick={() => void signOut()}>
+              <Icon name="signout" /> Sign out
+            </Button>
+            <Button kind="primary" onClick={() => void save()}>
               Save changes
-            </button>
+            </Button>
           </>
         }
       />
       <ErrorBanner error={error} />
-      {saved && (
-        <div className="notice" role="status">
-          {saved}
-        </div>
-      )}
-      <div className="two-columns" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
+      {saved && <Notice>{saved}</Notice>}
+      <div className="settings-panels">
         <Panel title="Display">
-          <div className="field">
-            <span className="field-label">Time zone</span>
+          <Field label="Time zone">
             <Segmented
               label="Time zone"
               value={display.timezone}
@@ -92,9 +105,8 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
                 setTimeZone(value)
               }}
             />
-          </div>
-          <div className="field">
-            <span className="field-label">Theme</span>
+          </Field>
+          <Field label="Theme">
             <Segmented
               label="Theme"
               value={display.theme}
@@ -108,7 +120,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
                 setTheme(value)
               }}
             />
-          </div>
+          </Field>
           <span className="muted">
             The time zone only changes how times are shown. System follows your computer&apos;s light or dark
             setting.
@@ -124,7 +136,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
             }}
           />
           {alerts.telegram && (
-            <div style={{ paddingLeft: 16 }}>
+            <div className="settings-inset">
               <Switch
                 label="Fills"
                 checked={alerts.telegram_fills}
@@ -150,6 +162,7 @@ function SettingsForm({ initial }: { initial: UserSettings }) {
           )}
         </Panel>
       </div>
+      <RiskPanel />
       <FyersPanel />
     </>
   )

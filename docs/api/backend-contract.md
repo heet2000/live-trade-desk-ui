@@ -28,7 +28,8 @@ which it labels "about".
 | `GET /api/v1/strategies` | `StrategyOut[]`: today one row, Gold Petal Plan B |
 | `GET /api/v1/strategies/{id}` | `StrategyOut`; 404 for an unknown id |
 | `GET /api/v1/strategies/{id}/rules.pdf` | the owner's rule book, `application/pdf`, exactly as they wrote it |
-| `GET /api/v1/strategies/{id}/pnl` | `StrategyPnl`: every closed paper trade, and the result by day and month; 404 for an unknown id |
+| `GET /api/v1/strategies/{id}/pnl` | `StrategyPnl`: the result by day and month; 404 for an unknown id |
+| `GET /api/v1/strategies/{id}/trades?day&cursor&limit` | `TradePage`: the closed paper trades, a page at a time; 404 for an unknown id |
 
 ```json
 {
@@ -45,12 +46,17 @@ which it labels "about".
 `state` is `PAPER_TRADING` or `PAUSED`. The "Open trades" figure counts Live trades (section 3) by `strategyId`, so
 `LiveTrade.strategyId` equals this id.
 
-`StrategyPnl`: `{"strategyId", "currency", "total", "months", "days", "trades"}`.
+`StrategyPnl`: `{"strategyId", "currency", "total", "months", "days"}`.
 
 - `total`: `{"pnl", "trades", "won", "lost"}`, in rupees after costs. A trade that made exactly 0 is neither won nor lost.
 - `months` (`"month": "2026-12"`) and `days` (`"day": "2026-12-30"`): the same four numbers for each month and day with
   a closed trade, oldest first. A trade counts on the MCX trading date (India) on which it was closed.
-- `trades`: newest first, all of them: `{"tradeKey", "day", "instrument", "contract", "strategyName", "side", "qty",
+
+`TradePage`: `{"trades", "nextCursor"}`. `limit` is 50 unless given. `day` (`2026-12-30`) gives the trades of one day.
+To get older ones, send `nextCursor` back as `cursor`; `null`: that was all. A cursor the backend does not know answers
+422 `BAD_CURSOR`. A trade that closes in between moves nothing.
+
+- `trades`: newest first: `{"tradeKey", "day", "instrument", "contract", "strategyName", "side", "qty",
   "unit", "openedAt", "entry", "closedAt", "exit", "reason", "costs", "pnl"}`. `reason` is as in section 3.2. A part
   close is a trade of its own.
 
@@ -62,7 +68,7 @@ Live Trades is the home page: every **open paper trade**, grouped by instrument 
 live P&L in rupees. Today that is one instrument, MCX Gold Petal, traded by the parts of Plan B (HAB, MRB, Trend
 Trade). The shapes allow more instruments, so the page does not need to change for them.
 
-The frontend types are in `packages/live-stream/src/live-types.ts`; they come from the
+The frontend types are in `packages/live-stream/src/liveTypes.ts`; they come from the
 backend's OpenAPI schema (`make gen-types`) and match this section.
 
 ### 3.1 Common rules
@@ -108,7 +114,13 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 | `lastPriceAt` | string \| null | time of `last` |
 | `bookedToday` | number | rupees booked today in this instrument, after costs |
 | `trades` | `LiveTrade[]` | open trades, oldest first |
+| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each and the text under it says it in words. Sent again with every snapshot, so a new price shows at once. Empty while the market is closed, new trades are held back or the engine is not running. An older backend leaves it out: no lines |
 | `closedToday` | `LiveClosedTrade[]` | trades closed today (India trading day), newest first |
+
+`LivePlannedEntry`: `{strategyId, strategyName, side: "buy" | "sell", price, trigger: "touch" | "candle_close",
+candle: string | null, note}`. `buy` opens above `price`, `sell` below it; with `candle_close` a candle of the length
+`candle` ("5m") must close beyond it first. `note` says where the price comes from ("Checkpoint 10:30"). A strategy
+without a price to wait for sends nothing.
 
 `LiveTrade`
 
@@ -240,6 +252,9 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
   `time` is the exchange's time of the trade in epoch **seconds**: it decides the candle. `qty` is
   the quantity traded since the update before, `0` when only the bid or the ask changed. `volume` (today), `bid` and
   `ask` can be `null`. An index has `volume: null` and `qty: 0` in every tick: each one is a new value.
+- `depth` is in a frame when the bids or the asks changed (then `ticks` may be `[]`), and in the `snapshot` when the
+  backend knows them: `{"at", "bids": [{"price", "qty", "orders"}, ...], "asks": [...]}`, the best price first, always
+  **all** levels, so the newest replaces the one before. At most 5 on each side. `orders` can be `null`. An index and an older backend send none.
 - The frontend shows the price and the P&L at the newest tick. Trades still open and close on `live:summary`.
 - A backend without this channel answers `BAD_CHANNEL`; the page then works with `live:summary` alone.
 
@@ -260,17 +275,19 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
 
 ## 6. Every endpoint this app calls
 
-- Sign-in: `POST /api/auth/login`, `/api/auth/demo`, `/api/auth/forgot`, `/api/auth/logout`, `GET /api/auth/me`.
+- Sign-in: `POST /api/auth/login`, `/api/auth/demo`, `/api/auth/forgot`, `/api/auth/logout`, `GET /api/auth/me`,
+  `GET /api/auth/options`.
 - Live: `GET /api/v1/live`, `POST /api/v1/live/trades/{tradeKey}/close`, `PATCH /api/v1/live/trades/{tradeKey}/levels`,
   `GET /api/v1/live/trades/{tradeKey}/prices`, `POST /api/v1/live/instruments/{instrumentId}/close-all`,
   `POST /api/v1/live/kill-switch`, WebSocket `/api/v1/ws`.
 - Charts: `GET /api/v1/charts`, `GET /api/v1/charts/{instrumentId}/candles`.
 - Drawings: `GET /api/v1/drawings`, `PUT /api/v1/drawings/{instrumentId}`.
 - Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`,
-  `/api/v1/strategies/{id}/pnl`.
+  `/api/v1/strategies/{id}/pnl`, `/api/v1/strategies/{id}/trades`.
+- The desk: `GET /api/v1/health`, `GET /api/v1/activity`, `GET` and `PUT /api/v1/risk`.
 - Settings: `GET` and `PUT /api/settings`.
 - The broker (in Settings; today FYERS): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
-  `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `PUT /api/v1/fyers/sync-options`,
+  `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `GET /api/v1/fyers/gaps`, `PUT /api/v1/fyers/sync-options`,
   `POST /api/v1/fyers/sync`.
 
 The broker sends the browser back to `/api/v1/fyers/callback` on this app's address.
@@ -316,3 +333,46 @@ compares both at sign-in, when its tab is shown again and a second after a drawi
   the list was made from, `0` when there was no row. 409 `DRAWINGS_CHANGED` when another device saved meanwhile: the app
   reads again, merges by drawing and saves again. 404 `INSTRUMENT_NOT_FOUND`; 422 above 500 drawings or 20,000 points.
 - A backend without these two answers 404: the drawings then stay in the browser.
+
+---
+
+## 8. Desk health and activity
+
+### 8.1 `GET /api/v1/health`
+
+`{"status", "checkedAt", "parts", "numbers"}`. Asked every 10 seconds while the page is open.
+
+- `parts`: `[{"key", "name", "status", "message", "lastSeen"}]`. `status` is `ok`, `warning` or `down`; the page shows
+  `name` and `message` as they come. `lastSeen` can be `null`.
+- `numbers`: `requests`, `failedRequests`, `requestP95Ms`, `queryP95Ms`, `openPages`, `engineStepMs`, `lastPriceAgeS`,
+  `pricesWaiting`, `jobsWaiting`, `jobsGivenUp`, `oldestJobS`, `alertsLost`, `taskRestarts`. `null`: not known, shown
+  as a dash.
+
+### 8.2 `GET /api/v1/fyers/gaps`
+
+`[{"name", "description", "first", "last", "missing", "missingCount", "early", "earlyCount"}]`, one row for each index and
+commodity with a price file. `missing` and `early` are the newest days, oldest first; the counts are of all.
+
+### 8.3 `GET /api/v1/activity?who=everyone&cursor=…`
+
+`{"items": [{"key", "at", "kind", "message", "actor"}], "nextCursor"}`, newest first. `who`: `everyone`, `people` or
+`rules`. `actor` is the email of the person who did it, `null` when the rules did. The page has a word for each `kind`
+it knows and shows a new one as it is. `cursor` works as in section 2.
+
+---
+
+## 9. Risk limits: `GET` and `PUT /api/v1/risk`
+
+`{"dailyLossPercent", "maxDrawdownPercent", "maxOpenTrades", "trendRiskPercent", "account"}`. Percent, not fractions;
+`null`: the limit is off. `PUT` sets all four at once and also takes `countDrawdownAfresh`.
+
+`account`: `{"value", "lostToday", "lostTodayPercent", "drawdown", "drawdownPercent", "openTrades", "heldBack",
+"engineRunning"}`, or `null` before the engine ran for the first time. `heldBack` says why no new trade may open now.
+
+---
+
+## 10. Sign-in page: `GET /api/auth/options`
+
+`{"demo": true}`. `false`: the page has no **Open demo workspace** button. A backend without this address (404) always
+has the demo. After too many wrong passwords `POST /api/auth/login` answers 429 `TOO_MANY_TRIES`; the page shows its
+message.

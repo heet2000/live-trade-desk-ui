@@ -2,14 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useUi } from '../../lib/ui'
-import { pnlTrade, strategyPnl } from '../../test/pnlData'
+import { useDisplaySettings } from '../../lib/displaySettings'
+import { pnlRoutes, pnlTrade } from '../../test/pnlData'
 import { PLAN_B } from '../../test/strategyData'
-import { mockApi, renderPage, reply } from '../../test/utils'
+import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { PnlPage } from './PnlPage'
 
 const URL_B = 'GET /api/v1/strategies/gold-petal-plan-b/pnl'
-const data = strategyPnl([
+const data = pnlRoutes([
   pnlTrade(1, '2026-11-27', 90),
   pnlTrade(2, '2026-12-22', 1000),
   pnlTrade(3, '2026-12-22', 200, { strategyName: 'MRB', reason: 'target' }),
@@ -18,7 +18,7 @@ const data = strategyPnl([
   pnlTrade(6, '2026-12-28', 0),
 ])
 const open = (routes: Record<string, unknown> = {}, url = '/pnl') => {
-  const calls = mockApi({ 'GET /api/v1/strategies': [PLAN_B], [URL_B]: data, ...routes })
+  const calls = mockApi({ 'GET /api/v1/strategies': [PLAN_B], ...data, ...routes })
   renderPage(<PnlPage />, '/pnl', url)
   return calls
 }
@@ -30,7 +30,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T10:00:00Z') })
-  useUi.setState({ timeZone: 'Asia/Kolkata' })
+  useDisplaySettings.setState({ timeZone: 'Asia/Kolkata' })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -58,9 +58,11 @@ describe('P&L', () => {
   })
 
   it('lists every trade, newest first, and those of one day when it is picked', async () => {
-    open()
+    const calls = open()
     await cell(/^22 Dec/)
-    expect(rows()).toHaveLength(6)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(6)
+    })
     expect([...(rows()[1]?.children ?? [])].map((child) => child.textContent)).toEqual([
       ...[
         '24 Dec, 12:00',
@@ -75,13 +77,20 @@ describe('P&L', () => {
     ])
     await userEvent.click(await cell(/^22 Dec/))
     expect(await cell(/^22 Dec/)).toHaveAttribute('aria-pressed', 'true')
-    expect(rows()).toHaveLength(2)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(2)
+    })
+    expect(calls.at(-1)?.url).toBe('/api/v1/strategies/gold-petal-plan-b/trades?day=2026-12-22')
     expect(screen.getByText('2 trades closed on 22 Dec 2026')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Show all days' }))
-    expect(rows()).toHaveLength(6)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(6)
+    })
     await userEvent.click(await cell(/^23 Dec/))
     await userEvent.click(await cell(/^23 Dec/)) // a second click: all again
-    expect(rows()).toHaveLength(6)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(6)
+    })
   })
 
   it('goes back to the first month with a trade and forward to this month', async () => {
@@ -94,7 +103,9 @@ describe('P&L', () => {
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeInTheDocument()
     expect(await cell(/^27 Nov 2026: profit \+₹90/)).toHaveAttribute('data-level', '4') // its month's biggest
     expect(before).toBeDisabled()
-    expect(rows()).toHaveLength(6) // the picked day went with its month
+    await waitFor(() => {
+      expect(rows()).toHaveLength(6) // the picked day went with its month
+    })
     await userEvent.click(after)
     expect(screen.getByRole('heading', { name: 'December 2026' })).toBeInTheDocument()
   })
@@ -103,7 +114,7 @@ describe('P&L', () => {
     const other = { ...PLAN_B, strategyId: 'other', name: 'Other plan' }
     const calls = open({
       'GET /api/v1/strategies': [PLAN_B, other],
-      'GET /api/v1/strategies/other/pnl': strategyPnl([], 'other'),
+      ...pnlRoutes([], 'other'),
     })
     await cell(/^22 Dec/)
     const list = screen.getByRole('combobox', { name: 'Strategy' })
@@ -115,14 +126,14 @@ describe('P&L', () => {
     await userEvent.selectOptions(list, 'Other plan')
     expect(await screen.findByText(/^No closed trades yet/)).toBeInTheDocument()
     expect(list).toHaveValue('other')
-    expect(calls.at(-1)?.url).toBe('/api/v1/strategies/other/pnl')
+    expect(calls.map((call) => call.url)).toContain('/api/v1/strategies/other/pnl')
   })
 
   it('opens with the strategy of the address', async () => {
     const other = { ...PLAN_B, strategyId: 'other', name: 'Other plan' }
     const both = {
       'GET /api/v1/strategies': [PLAN_B, other],
-      'GET /api/v1/strategies/other/pnl': strategyPnl([], 'other'),
+      ...pnlRoutes([], 'other'),
     }
     open(both, '/pnl?strategy=other')
     await waitFor(() => {
@@ -132,11 +143,28 @@ describe('P&L', () => {
 
   it('shows 50 trades at a time', async () => {
     const many = Array.from({ length: 70 }, (_, index) => pnlTrade(index, '2026-12-22', 1))
-    open({ [URL_B]: strategyPnl(many) })
-    await cell(/^22 Dec/)
+    const calls = open(pnlRoutes(many))
+    const more = await screen.findByRole('button', { name: 'Show more' })
     expect(rows()).toHaveLength(50)
-    await userEvent.click(screen.getByRole('button', { name: 'Show 20 more' }))
-    expect(rows()).toHaveLength(70)
+    expect(screen.getByText('70 trades, newest first')).toBeInTheDocument()
+    await userEvent.click(more)
+    await waitFor(() => {
+      expect(rows()).toHaveLength(70)
+    })
+    expect(calls.at(-1)?.url).toBe('/api/v1/strategies/gold-petal-plan-b/trades?cursor=50')
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('keeps the calendar when only the list of trades fails', async () => {
+    const trades = 'GET /api/v1/strategies/gold-petal-plan-b/trades'
+    open({ [trades]: reply(500, { detail: 'too slow' }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('too slow')
+    expect(await cell(/^22 Dec/)).toBeInTheDocument()
+  })
+
+  it('says when the backend is too old for the list of trades', async () => {
+    open({ 'GET /api/v1/strategies/gold-petal-plan-b/trades': reply(404, { detail: 'Not Found' }) })
+    expect(await screen.findByText(/^The list of trades needs a newer backend/)).toBeInTheDocument()
   })
 
   it('says what is missing: an older backend, an error, no strategy', async () => {

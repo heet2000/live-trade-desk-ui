@@ -13,7 +13,7 @@ import {
   type Point,
   type Tool,
 } from './drawings'
-import { price } from './model'
+import { price } from './tradeNumbers'
 import type { PriceRange } from './priceZoom'
 import { useToast } from './toastStore'
 

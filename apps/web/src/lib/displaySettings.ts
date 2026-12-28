@@ -7,7 +7,7 @@ export type Theme = 'dark' | 'light'
 /** What the user picked: a fixed theme, or follow the computer's light/dark appearance. */
 export type ThemePreference = Theme | 'system'
 
-interface UiState {
+interface DisplaySettings {
   timeZone: TimeZone
   themePreference: ThemePreference
   /** The theme in use now (the system's when themePref is 'system'). */
@@ -51,7 +51,7 @@ export function applyTheme(theme: Theme): void {
 const initialPreference = stored<ThemePreference>('desk.theme', 'system')
 
 /** Display preferences used everywhere (time zone, theme). Saved on the server in Settings too. */
-export const useUi = create<UiState>()((set) => ({
+export const useDisplaySettings = create<DisplaySettings>()((set) => ({
   timeZone: stored<TimeZone>('desk.tz', 'America/New_York'),
   themePreference: initialPreference,
   theme: resolveTheme(initialPreference),
@@ -72,11 +72,11 @@ export function watchSystemTheme(): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined
   const mediaQuery = window.matchMedia(DARK_QUERY)
   const onChange = () => {
-    const { themePreference } = useUi.getState()
+    const { themePreference } = useDisplaySettings.getState()
     if (themePreference !== 'system') return
     const theme = systemTheme()
     applyTheme(theme)
-    useUi.setState({ theme })
+    useDisplaySettings.setState({ theme })
   }
   mediaQuery.addEventListener('change', onChange)
   return () => {

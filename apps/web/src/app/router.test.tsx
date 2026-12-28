@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { mockApi } from '../test/utils'
+import { mockApi } from '../test/mockPage'
 import { createRoutes } from './router'
 
 const account = { id: 1, email: 'demo@example.test', display_name: 'Demo' }

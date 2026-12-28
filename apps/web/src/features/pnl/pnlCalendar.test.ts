@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { addMonths, inrShort, level, monthName, todayInIndia, weeks } from './pnl'
+import { addMonths, inrShort, level, monthName, todayInIndia, weeks } from './pnlCalendar'
 
 it('weeks: Monday first, with the days of other months left empty', () => {
   const decoder = weeks('2026-12') // 1 December 2026 is a Tuesday
