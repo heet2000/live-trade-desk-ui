@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useDisplaySettings } from '../lib/displaySettings'
 import { mockApi, renderPage, reply } from '../test/mockPage'
@@ -21,52 +21,87 @@ const routes = (extra: Record<string, unknown> = {}) => ({
 const pick = async (group: string, button: string) =>
   within(await screen.findByRole('group', { name: group })).getByRole('button', { name: button })
 
+/** The backend answers with what it is sent. */
+const echo = (_url: string, init?: RequestInit) =>
+  (typeof init?.body === 'string' ? JSON.parse(init.body) : null) as unknown
+const saves = (calls: ReturnType<typeof mockApi>) =>
+  calls.filter((call) => call.method === 'PUT').map((call) => call.body)
+
+beforeEach(() => {
+  useDisplaySettings.setState({ timeZone: 'America/New_York', themePreference: 'dark' })
+})
+
 describe('Settings', () => {
-  it('has the display, the alerts, the risk limits and the broker, and nothing else', async () => {
+  it('has the risk limits, the broker, the price history and the display', async () => {
     mockApi(routes())
     renderPage(<SettingsPage />)
     await screen.findByRole('group', { name: 'Time zone' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      'Display',
-      'Alerts',
       'Risk limits',
-      'Broker and market data',
+      'Broker login',
+      'Price history',
+      'Display',
     ])
+    expect(screen.getByRole('region', { name: 'Alerts' })).toBeInTheDocument()
   })
 
-  it('sends every changed setting and applies the time zone and theme here at once', async () => {
+  it('saves each change at once, and applies the time zone and theme here', async () => {
+    const calls = mockApi(routes({ 'PUT /api/settings': echo }))
+    const user = userEvent.setup()
+    renderPage(<SettingsPage />)
+    await user.click(await pick('Time zone', 'UTC'))
+    await waitFor(() => {
+      expect(saves(calls)).toEqual([{ ...settings, display: { timezone: 'UTC', theme: 'dark' } }])
+    })
+    await user.click(await pick('Theme', 'Light'))
+    expect(screen.queryByRole('switch', { name: 'Fills' })).toBeNull() // only with the alerts on
+    await user.click(screen.getByRole('switch', { name: 'Telegram alerts' }))
+    await user.click(await screen.findByRole('switch', { name: 'Fills' }))
+    await waitFor(() => {
+      expect(saves(calls)).toHaveLength(4)
+    })
+    expect(saves(calls).at(-1)).toEqual({
+      display: { timezone: 'UTC', theme: 'light' },
+      alerts: { ...settings.alerts, telegram: true, telegram_fills: false },
+    })
+    expect(useDisplaySettings.getState()).toMatchObject({ timeZone: 'UTC', themePreference: 'light' })
+  })
+
+  it('two quick changes are both kept, and sent one after the other', async () => {
+    let answerFirst: () => void = () => undefined
+    const first = new Promise<void>((resolve) => {
+      answerFirst = resolve
+    })
     const calls = mockApi(
       routes({
-        'PUT /api/settings': (_url: string, init?: RequestInit) =>
-          (typeof init?.body === 'string' ? JSON.parse(init.body) : null) as unknown,
+        'PUT /api/settings': async (url: string, init?: RequestInit) => {
+          await first
+          return echo(url, init)
+        },
       }),
     )
     const user = userEvent.setup()
     renderPage(<SettingsPage />)
     await user.click(await pick('Time zone', 'UTC'))
-    await user.click(await pick('Theme', 'Light'))
-    await user.click(screen.getByRole('switch', { name: 'Telegram alerts' }))
-    for (const name of ['Fills', 'Stops and exits', 'Warnings and pauses'])
-      await user.click(screen.getByRole('switch', { name }))
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
-
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-      display: { timezone: 'UTC', theme: 'light' },
-      alerts: { telegram: true, telegram_fills: false, telegram_stops: false, telegram_limits: false },
+    await waitFor(async () => {
+      expect(await pick('Time zone', 'UTC')).toHaveAttribute('aria-pressed', 'true') // before the answer
     })
-    expect(useDisplaySettings.getState().timeZone).toBe('UTC')
-    expect(useDisplaySettings.getState().themePreference).toBe('light')
+    await user.click(await pick('Theme', 'Light'))
+    expect(saves(calls)).toHaveLength(1)
+    answerFirst()
+    await waitFor(() => {
+      expect(saves(calls).at(-1)).toMatchObject({ display: { timezone: 'UTC', theme: 'light' } })
+    })
   })
 
-  it('a refused save shows the reason and keeps the draft', async () => {
+  it('a refused change shows the reason and goes back to what is saved', async () => {
     mockApi(routes({ 'PUT /api/settings': reply(422, { detail: 'The settings were refused.' }) }))
     const user = userEvent.setup()
     renderPage(<SettingsPage />)
-    await user.click(await pick('Time zone', 'India (IST)'))
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(await pick('Time zone', 'India'))
     expect(await screen.findByText(/The settings were refused\./)).toBeInTheDocument()
-    expect(await pick('Time zone', 'India (IST)')).toHaveAttribute('aria-pressed', 'true')
+    expect(await pick('Time zone', 'New York')).toHaveAttribute('aria-pressed', 'true')
+    expect(useDisplaySettings.getState().timeZone).toBe('America/New_York')
   })
 
   it('signs out and goes to the sign-in page', async () => {

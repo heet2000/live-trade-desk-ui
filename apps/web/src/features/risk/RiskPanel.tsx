@@ -1,116 +1,186 @@
 import { useState } from 'react'
 
-import { isMissingApi } from '@desk/api-client'
-import { Button, Checkbox, ErrorBanner, Figures, Loading, Notice, Panel, TextField } from '@desk/ui-kit'
+import {
+  Button,
+  Chip,
+  ErrorBanner,
+  Figures,
+  LoadError,
+  Loading,
+  Notice,
+  Panel,
+  SwitchButton,
+  TextField,
+} from '@desk/ui-kit'
 import { inr } from '../../shared/trading'
-import { LIMITS, limitOf, useRisk, useSaveRisk, type LimitName, type Risk } from './riskLimits'
+import { LIMITS, limitOf, useRisk, useSaveRisk, type Risk } from '../../shared/riskLimits'
 
-/** Limits for the whole paper account. They only keep new trades from opening. */
+/** Limits for the whole paper account. They only keep new trades from opening. Every change is saved at once. */
 export function RiskPanel() {
   const risk = useRisk()
   return (
-    <Panel title="Risk limits" subtitle="They stop new trades. Open trades keep their stops.">
-      {isMissingApi(risk.error) ? (
-        <Notice>Risk limits need a newer backend. Update the backend and restart it.</Notice>
-      ) : (
-        <ErrorBanner error={risk.error} />
-      )}
+    <Panel
+      title="Risk limits"
+      subtitle="They stop new trades. Open trades keep their stops."
+      actions={risk.data && <LimitsChip risk={risk.data} />}
+    >
+      {risk.error && <LoadError error={risk.error} missing="Risk limits need" />}
       {risk.isPending && <Loading />}
       {risk.data && <Limits risk={risk.data} />}
     </Panel>
   )
 }
 
+function LimitsChip({ risk }: { risk: Risk }) {
+  const on = LIMITS.filter(({ name }) => typeof risk[name] === 'number').length
+  if (on === 0)
+    return (
+      <Chip tone="warn" icon="warn">
+        All {LIMITS.length} are off
+      </Chip>
+    )
+  return (
+    <Chip tone="positive" icon="check">
+      {on} of {LIMITS.length} on
+    </Chip>
+  )
+}
+
 const percent = (value: number) => `${value.toFixed(2)}%`
+/** "₹1,500 (1.50%)"; only "₹0" when nothing is lost. */
+const loss = (amount: number, share: number) =>
+  Math.round(amount) === 0 ? inr(0) : `${inr(amount, false)} (${percent(share)})`
 
 function Limits({ risk }: { risk: Risk }) {
   const save = useSaveRisk()
-  const [texts, setTexts] = useState(
-    () =>
-      Object.fromEntries(LIMITS.map(({ name }) => [name, String(risk[name] ?? '')])) as Record<
-        LimitName,
-        string
-      >,
-  )
-  const [afresh, setAfresh] = useState(false)
-  const values = LIMITS.map(({ name, whole }) => [name, limitOf(texts[name], whole)] as const)
-  const wrong = new Set(values.filter(([, value]) => value === undefined).map(([name]) => name))
   const { account } = risk
+  const saved = {
+    dailyLossPercent: risk.dailyLossPercent ?? null,
+    maxDrawdownPercent: risk.maxDrawdownPercent ?? null,
+    maxOpenTrades: risk.maxOpenTrades ?? null,
+    trendRiskPercent: risk.trendRiskPercent ?? null,
+  }
   return (
     <>
       {account && (
         <>
           <Figures
+            plain
             items={[
-              { label: 'Account value', value: inr(account.value, false) },
-              {
-                label: 'Lost today',
-                value: `${inr(account.lostToday, false)} (${percent(account.lostTodayPercent)})`,
-              },
-              {
-                label: 'Below the highest value',
-                value: `${inr(account.drawdown, false)} (${percent(account.drawdownPercent)})`,
-              },
-              { label: 'Open trades', value: account.openTrades },
+              { label: 'Account', value: inr(account.value, false) },
+              { label: 'Lost today', value: loss(account.lostToday, account.lostTodayPercent) },
+              { label: 'Below highest', value: loss(account.drawdown, account.drawdownPercent) },
             ]}
           />
-          {account.heldBack && <Notice>No new trade opens now: {account.heldBack}.</Notice>}
+          {account.heldBack && <Notice tone="warn">No new trade opens now: {account.heldBack}.</Notice>}
           {!account.engineRunning && (
-            <Notice>The trading engine is not running. These are its last numbers.</Notice>
+            <Notice tone="warn">The trading engine is not running. These are its last numbers.</Notice>
           )}
         </>
       )}
-      <form
-        className="stack"
-        onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate(
-            { ...Object.fromEntries(values), countDrawdownAfresh: afresh },
-            {
-              onSuccess: () => {
-                setAfresh(false)
-              },
-            },
-          )
-        }}
-      >
-        <div className="form-grid with-notes">
-          {LIMITS.map(({ name, label, note, whole }) => (
-            <TextField
-              key={name}
-              label={label}
-              inputMode={whole ? 'numeric' : 'decimal'}
-              autoComplete="off"
-              placeholder="Off"
-              value={texts[name]}
-              invalid={wrong.has(name)}
-              noteTone={wrong.has(name) ? 'negative' : ''}
-              note={
-                wrong.has(name)
-                  ? whole
-                    ? 'Enter a whole number from 1 to 100, or leave it empty.'
-                    : 'Enter a number above 0 and up to 100, or leave it empty.'
-                  : note
-              }
-              onChange={(event) => {
-                const text = event.target.value
-                setTexts((old) => ({ ...old, [name]: text }))
-                save.reset()
+      <div className="limit-cards">
+        {LIMITS.map((limit) => (
+          <LimitCard
+            key={limit.name}
+            limit={limit}
+            saved={saved[limit.name]}
+            busy={save.isPending}
+            onSave={(value) => {
+              save.mutate({ ...saved, [limit.name]: value, countDrawdownAfresh: false })
+            }}
+          />
+        ))}
+      </div>
+      <ErrorBanner error={save.error} />
+      {saved.maxDrawdownPercent !== null && (
+        <Notice
+          action={
+            <Button
+              disabled={save.isPending}
+              onClick={() => {
+                save.mutate({ ...saved, countDrawdownAfresh: true })
               }}
-            />
-          ))}
-        </div>
-        <Checkbox checked={afresh} onChange={setAfresh}>
-          Count the drawdown from the account value now. New trades can then open again.
-        </Checkbox>
-        <ErrorBanner error={save.error} />
-        {save.isSuccess && <Notice>Risk limits saved.</Notice>}
-        <div className="step-actions">
-          <Button kind="primary" type="submit" disabled={save.isPending || wrong.size > 0}>
-            Save risk limits
-          </Button>
-        </div>
-      </form>
+            >
+              Count from now
+            </Button>
+          }
+        >
+          The drawdown is counted from the highest value of the account. Count it from the value now, and new
+          trades can open again.
+        </Notice>
+      )}
     </>
+  )
+}
+
+/** One limit: a switch, and its number. A number is saved when the field is left or with Enter. */
+function LimitCard({
+  limit,
+  saved,
+  busy,
+  onSave,
+}: {
+  limit: (typeof LIMITS)[number]
+  saved: number | null
+  busy: boolean
+  onSave: (value: number | null) => void
+}) {
+  /** What is typed and not saved yet. null: the field shows what is saved. */
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? String(saved ?? '')
+  const on = saved !== null || draft !== null
+  const value = limitOf(text, limit.whole)
+  const wrong = value === undefined
+  const store = () => {
+    if (draft === null || wrong) return
+    setDraft(null)
+    if (value !== saved) onSave(value)
+  }
+  return (
+    <form
+      className="limit-card"
+      onSubmit={(event) => {
+        event.preventDefault()
+        store()
+      }}
+    >
+      <TextField
+        // switched on: the number is the next thing to type
+        key={String(on)}
+        autoFocus={draft === ''}
+        label={limit.label}
+        action={
+          <SwitchButton
+            label={`${limit.label}: on`}
+            checked={on}
+            disabled={busy}
+            onChange={(checked) => {
+              setDraft(checked ? '' : null)
+              if (!checked && saved !== null) onSave(null)
+            }}
+          />
+        }
+        mono
+        unit={limit.unit}
+        inputMode={limit.whole ? 'numeric' : 'decimal'}
+        autoComplete="off"
+        placeholder={on ? 'Type a number' : 'Off'}
+        disabled={!on}
+        value={text}
+        invalid={wrong}
+        noteTone={wrong ? 'negative' : ''}
+        note={
+          wrong
+            ? limit.whole
+              ? 'Enter a whole number from 1 to 100.'
+              : 'Enter a number above 0 and up to 100.'
+            : limit.note
+        }
+        onChange={(event) => {
+          setDraft(event.target.value)
+        }}
+        onBlur={store}
+      />
+    </form>
   )
 }
