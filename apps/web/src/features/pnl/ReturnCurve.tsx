@@ -35,8 +35,10 @@ export function ReturnCurve({ days, today }: { days: PnlDay[]; today: string }) 
     .map((point, index) => `${((left(index) * WIDTH) / 100).toFixed(1)} ${top(point.sum).toFixed(2)}`)
     .join('L')
   const last = results.at(-1)
+  const lastTone = last ? tone(last.sum) : ''
+  const curveTone = lastTone === 'positive' || lastTone === 'negative' ? lastTone : 'muted'
   const shown = pointed === null ? undefined : points[pointed]
-  const marked = pointed === null ? points.length - 1 : pointed
+  const marked = pointed ?? points.length - 1
   return (
     <Panel
       title="Return curve"
@@ -47,7 +49,7 @@ export function ReturnCurve({ days, today }: { days: PnlDay[]; today: string }) 
           value={period}
           options={PERIODS.filter((option) => !phone || option.short).map((option) => ({
             value: option.value,
-            label: (phone && option.short) || option.label,
+            label: phone ? (option.short ?? option.label) : option.label,
           }))}
           onChange={(value) => {
             setPeriod(value)
@@ -61,7 +63,7 @@ export function ReturnCurve({ days, today }: { days: PnlDay[]; today: string }) 
           className="curve-stage"
           role="img"
           aria-label={`${inr(last.sum)} from ${shortDay(results[0]?.day ?? last.day)} to ${shortDay(last.day)}`}
-          data-tone={tone(last.sum) || 'muted'}
+          data-tone={curveTone}
         >
           <div
             className="curve-plot"

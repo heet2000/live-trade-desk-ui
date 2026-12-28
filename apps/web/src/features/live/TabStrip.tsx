@@ -30,7 +30,7 @@ export function TabStrip(props: Props) {
   // the open tab is always in sight, also when there are many
   useEffect(() => {
     const open = ref.current?.querySelector('[aria-selected="true"]')
-    open?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    open?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [props.active])
 
   // Move a dragged tab past its neighbours once the pointer crosses half a tab.
