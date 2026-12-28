@@ -7,9 +7,9 @@ import type { LiveSnapshot } from '@desk/live-stream'
 import { instrument, snapshot, trade } from '../../test/liveData'
 import { mockApi, renderPage, reply } from '../../test/mockPage'
 import { LivePage } from './LivePage'
-import { ToastView } from './ToastView'
+import { ToastView } from '../../shared/ToastView'
 import { EMPTY_TABS, useTabs } from './tabs'
-import { useToast } from './toastStore'
+import { useToast } from '../../shared/toastStore'
 
 /** Every action on the Live page against a mocked API: nothing here touches a real paper account. */
 
@@ -30,7 +30,7 @@ const page = () =>
 
 const toastText = async (text: string | RegExp) => {
   await waitFor(() => {
-    expect(document.querySelector('.live-toast')?.textContent).toMatch(text)
+    expect(document.querySelector('.toast')?.textContent).toMatch(text)
   })
 }
 const posts = (calls: ReturnType<typeof mockApi>, method = 'POST') =>
@@ -59,8 +59,23 @@ const two = () =>
     ],
   })
 
-async function openGold(user: ReturnType<typeof userEvent.setup>) {
+type Person = ReturnType<typeof userEvent.setup>
+
+async function openGold(user: Person) {
   await user.click(await screen.findByRole('tab', { name: /Gold Petal/ }))
+}
+
+/** The details of the first trade, where it can be changed and closed. */
+async function openTrade(user: Person) {
+  await openGold(user)
+  await user.click(screen.getByRole('button', { name: /^Buy 3 g, HAB, / }))
+  return within(screen.getByRole('complementary', { name: 'Trade details' }))
+}
+
+/** One entry of the menu of a tab. */
+async function fromTabMenu(user: Person, tab: RegExp, entry: string | RegExp) {
+  fireEvent.contextMenu(await screen.findByRole('tab', { name: tab }))
+  await user.click(screen.getByRole('menuitem', { name: entry }))
 }
 
 describe('Live page: stop and target', () => {
@@ -135,16 +150,15 @@ describe('Live page: stop and target', () => {
     await toastText('Saving the stop and target failed. The stop must be below the live price.')
   })
 
-  it('Move stop to entry from the row menu says so', async () => {
+  it('Move stop to entry says so', async () => {
     const calls = mockApi({
       'GET /api/v1/live': snapshot([instrument({ last: 9860 })]),
       'PATCH /api/v1/live/trades/gp-1/levels': trade({ stop: 9800 }),
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'More for Buy 3 g, HAB' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Move stop to entry' }))
+    const panel = await openTrade(user)
+    await user.click(panel.getByRole('button', { name: 'Move stop to entry' }))
     await toastText(/^Stop moved to entry, 9,?800\./)
     expect(posts(calls, 'PATCH')[0]?.body).toEqual({ stop: 9800, target: 9900 })
   })
@@ -153,45 +167,40 @@ describe('Live page: stop and target', () => {
     mockApi({ 'GET /api/v1/live': snapshot() })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'More for Buy 3 g, HAB' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Change stop or target' }))
-    const panel = screen.getByRole('complementary', { name: 'Trade details' })
-    await user.clear(within(panel).getByLabelText('Stop'))
-    await user.type(within(panel).getByLabelText('Stop'), '9760')
+    const panel = await openTrade(user)
+    await user.clear(panel.getByLabelText('Stop'))
+    await user.type(panel.getByLabelText('Stop'), '9760')
     await user.keyboard('{Escape}')
-    expect(within(panel).getByLabelText('Stop')).toHaveValue('9,750')
+    expect(panel.getByLabelText('Stop')).toHaveValue('9,750')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('complementary', { name: 'Trade details' })).not.toBeInTheDocument()
   })
 })
 
 describe('Live page: closing', () => {
-  it('closes part of a trade from the row menu and says what stays open', async () => {
+  it('closes part of a trade and says what stays open', async () => {
     const calls = mockApi({
       'GET /api/v1/live': snapshot(),
       'POST /api/v1/live/trades/gp-1/close': { accepted: ['gp-1'] },
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'More for Buy 3 g, HAB' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Close part' }))
+    const panel = await openTrade(user)
+    await user.click(panel.getByRole('button', { name: 'Close part' }))
     const dialog = screen.getByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /^Close 1 g/ }))
     await toastText('Closing 1 g. 2 g stays open.')
     expect(posts(calls)[0]?.body).toEqual({ qty: 1 })
   })
 
-  it('closes all trades of a tab and can pause their strategies, with progress until both are gone', async () => {
+  it('closes all trades of a tab and can pause their strategies, and says of each that it closes until it is gone', async () => {
     const calls = mockApi({
       'GET /api/v1/live': snapshot([two()]),
       'POST /api/v1/live/instruments/MCX-GOLDPETAL/close-all': { accepted: ['gp-1', 'gp-2'] },
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close all 2 trades' }))
+    await fromTabMenu(user, /^Gold Petal/, 'Close all 2 trades')
     const dialog = screen.getByRole('dialog', { name: 'Close all 2 Gold Petal trades?' })
     await user.click(within(dialog).getByRole('checkbox', { name: /Also pause .* for today/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Close 2 trades' }))
@@ -199,7 +208,7 @@ describe('Live page: closing', () => {
     await waitFor(() => {
       expect(posts(calls)[0]?.body).toEqual({ pauseStrategies: true })
     })
-    expect(await screen.findByRole('button', { name: 'Closing 0 of 2' })).toBeDisabled()
+    expect(await screen.findAllByText('Closing…')).toHaveLength(2)
 
     const closedToday = [
       {
@@ -213,7 +222,7 @@ describe('Live page: closing', () => {
       },
     ]
     push(snapshot([instrument({ trades: [two().trades[1] ?? trade()], closedToday })]))
-    expect(await screen.findByRole('button', { name: 'Closing 1 of 2' })).toBeInTheDocument()
+    expect(screen.getAllByText('Closing…')).toHaveLength(1)
 
     push(
       snapshot([
@@ -235,7 +244,7 @@ describe('Live page: closing', () => {
         }),
       ]),
     )
-    expect(await screen.findByText('No open trades in Gold Petal')).toBeInTheDocument()
+    expect(await screen.findByText('No open trades')).toBeInTheDocument()
     // one trade per snapshot: one toast each, the last one about ORB
     await toastText('Closed Sell 2 g, ORB. Booked +₹50.')
   })
@@ -247,10 +256,9 @@ describe('Live page: closing', () => {
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close all 2 trades' }))
+    await fromTabMenu(user, /^Gold Petal/, 'Close all 2 trades')
     await user.click(screen.getByRole('button', { name: 'Close 2 trades' }))
-    await screen.findByRole('button', { name: 'Closing 0 of 2' })
+    await screen.findAllByText('Closing…')
     push(
       snapshot([
         instrument({
@@ -279,9 +287,7 @@ describe('Live page: closing', () => {
       ]),
     )
     await toastText('Closed 2 Gold Petal trades. Booked +₹110.')
-    // the trades stay on this page, under Closed today
-    expect(screen.getByText('No open trades in Gold Petal')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Journal/ })).toBeNull()
+    expect(screen.getByText('No open trades')).toBeInTheDocument()
   })
 
   it('a refused close-all shows the reason and sends nothing more', async () => {
@@ -293,8 +299,7 @@ describe('Live page: closing', () => {
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close all 2 trades' }))
+    await fromTabMenu(user, /^Gold Petal/, 'Close all 2 trades')
     await user.click(screen.getByRole('button', { name: 'Close 2 trades' }))
     await toastText('Close all failed. MCX is closed now.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -305,8 +310,8 @@ describe('Live page: closing', () => {
     mockApi({ 'GET /api/v1/live': snapshot() })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    const panel = await openTrade(user)
+    await user.click(panel.getByRole('button', { name: 'Close trade' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' }))
     await toastText('Close needs a newer backend. Update the backend and restart it.')
   })
@@ -320,8 +325,8 @@ describe('Live page: closing', () => {
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    const panel = await openTrade(user)
+    await user.click(panel.getByRole('button', { name: 'Close trade' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' }))
     await toastText('Close failed. This trade is no longer open.')
   })
@@ -397,14 +402,14 @@ describe('Live page: tabs', () => {
     mockApi({ 'GET /api/v1/live': snapshot([instrument(), silver]) })
     const user = userEvent.setup()
     page()
-    await user.click(await screen.findByRole('button', { name: 'Hide Gold Petal tab' }))
+    await fromTabMenu(user, /^Gold Petal/, /^Hide tab/)
     await toastText('Gold Petal tab hidden. Its 1 trade is still running.')
     expect(screen.queryByRole('tab', { name: /Gold Petal/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('tab', { name: /Gold Petal/ })).toBeInTheDocument()
   })
 
-  it('the + menu finds a hidden market and opens its tab again', async () => {
+  it('Open a tab finds a hidden instrument, with its trades first, and opens its tab again', async () => {
     mockApi({
       'GET /api/v1/live': snapshot([
         instrument(),
@@ -414,40 +419,21 @@ describe('Live page: tabs', () => {
     })
     const user = userEvent.setup()
     page()
-    await user.click(await screen.findByRole('button', { name: 'Hide Silver Mini tab' }))
+    await fromTabMenu(user, /^Silver Mini/, /^Hide tab/)
     await user.click(screen.getByRole('button', { name: 'Open a tab' }))
-    const menu = screen.getByRole('menu', { name: 'Open a tab' })
-    expect(within(menu).getByText('Hidden, still trading')).toBeInTheDocument()
-    expect(within(menu).getByText('No open trades')).toBeInTheDocument()
+    const dialog = within(screen.getByRole('dialog', { name: 'Open a tab' }))
+    const names = dialog.getAllByRole('listitem').map((item) => item.textContent)
+    expect(names).toEqual(['Silver Mini1 trade, +₹20MCX', 'CrudeMCX'])
 
-    await user.type(within(menu).getByRole('searchbox', { name: 'Find an instrument' }), 'zinc')
-    expect(within(menu).getByText('No instrument matches that name')).toBeInTheDocument()
-    await user.clear(within(menu).getByRole('searchbox'))
-    await user.type(within(menu).getByRole('searchbox'), 'silv')
-    await user.click(within(menu).getByRole('menuitem', { name: /Silver Mini/ }))
+    const search = dialog.getByRole('searchbox', { name: 'Find an instrument' })
+    expect(search).toHaveFocus()
+    await user.type(search, 'zinc')
+    expect(dialog.getByText('No instrument matches that.')).toBeInTheDocument()
+    await user.clear(search)
+    await user.type(search, 'silv')
+    await user.click(dialog.getByRole('button', { name: /Silver Mini/ }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('tab', { name: /Silver Mini/, selected: true })).toBeInTheDocument()
-  })
-
-  it('a filter shows one strategy and the sort button cycles its order', async () => {
-    mockApi({ 'GET /api/v1/live': snapshot([two()]) })
-    const user = userEvent.setup()
-    page()
-    await openGold(user)
-    const bar = screen.getByRole('toolbar', { name: 'Filter by strategy' })
-    await user.click(within(bar).getByRole('button', { name: /^ORB/ }))
-    expect(screen.queryByRole('button', { name: /^Buy 3 g, HAB, / })).not.toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: /^ORB/ })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(bar).getByRole('button', { name: /^All/ }))
-    expect(screen.getByRole('button', { name: /^Buy 3 g, HAB, / })).toBeInTheDocument()
-
-    const sort = within(bar).getByRole('button', { name: /^Sort: / })
-    const first = sort.getAttribute('aria-label')
-    await user.click(sort)
-    expect(
-      within(bar)
-        .getByRole('button', { name: /^Sort: / })
-        .getAttribute('aria-label'),
-    ).not.toBe(first)
   })
 })
 
@@ -458,7 +444,7 @@ describe('Live page: tab strip by keyboard and pointer', () => {
       name,
       trades: [trade({ tradeKey: `${id}-1`, strategyName: 'ORB', qty: 1 })],
     })
-  const order = () => screen.getAllByRole('tab').map((tab) => tab.querySelector('.tab-name')?.textContent)
+  const order = () => screen.getAllByRole('tab').map((tab) => tab.querySelector('span')?.textContent)
 
   afterEach(() => {
     vi.restoreAllMocks()
@@ -539,9 +525,23 @@ describe('Live page: tab strip by keyboard and pointer', () => {
     expect(screen.queryByRole('tab', { name: /^Zinc/ })).not.toBeInTheDocument()
   })
 
-  it('on a narrow desk the tabs that do not fit go under "N more"', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('live-strip') ? 1000 : 0
+  it('a click on the tab that is open opens its menu: a finger has no right click', async () => {
+    mockApi({ 'GET /api/v1/live': snapshot() })
+    const user = userEvent.setup()
+    page()
+    await openGold(user)
+    expect(screen.queryByRole('menu')).toBeNull()
+    await openGold(user)
+    expect(screen.getByRole('menu', { name: 'Tab' })).toBeInTheDocument()
+  })
+
+  it('shows every tab, however many there are, and brings the open one into sight', async () => {
+    const scrolled: (string | undefined)[] = []
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: HTMLElement) {
+        scrolled.push(this.dataset.tab)
+      },
     })
     const names = ['Gold Petal', 'Silver Mini', 'Zinc', 'Crude', 'Copper']
     mockApi({
@@ -549,16 +549,11 @@ describe('Live page: tab strip by keyboard and pointer', () => {
         names.map((name, index) => (index ? market(`MCX-${String(index)}`, name) : instrument())),
       ),
     })
-    const user = userEvent.setup()
     page()
-    const more = await screen.findByRole('button', { name: /^2 more/ })
-    expect(order()).toEqual(['All live', 'Gold Petal', 'Silver Mini', 'Zinc'])
-    await user.click(more)
-    const menu = screen.getByRole('menu', { name: 'More tabs' })
-    await user.click(within(menu).getByRole('menuitem', { name: /^Copper/ }))
-    // the chosen tab takes the last visible place, so the active tab is never hidden in the overflow
-    expect(order()).toEqual(['All live', 'Gold Petal', 'Silver Mini', 'Copper'])
-    expect(screen.getByRole('tab', { name: /^Copper/ })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(await screen.findByRole('tab', { name: /^Copper/ }))
+    expect(order()).toEqual(['All live', ...names])
+    expect(scrolled.at(-1)).toBe('MCX-4')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 })
 
@@ -571,8 +566,8 @@ describe('Live page: a double click sends once', () => {
     })
     const user = userEvent.setup()
     page()
-    await openGold(user)
-    await user.click(screen.getByRole('button', { name: 'Close Buy 3 g, HAB' }))
+    const panel = await openTrade(user)
+    await user.click(panel.getByRole('button', { name: 'Close trade' }))
     const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'Close trade' })
     fireEvent.click(close)
     fireEvent.click(close)
@@ -581,11 +576,9 @@ describe('Live page: a double click sends once', () => {
     })
     expect(posts(calls)).toHaveLength(1)
 
-    await user.click(screen.getByRole('button', { name: /^Buy 3 g, HAB, / }))
-    const panel = screen.getByRole('complementary', { name: 'Trade details' })
-    await user.clear(within(panel).getByLabelText('Stop'))
-    await user.type(within(panel).getByLabelText('Stop'), '9790')
-    const save = within(panel).getByRole('button', { name: 'Save' })
+    await user.clear(panel.getByLabelText('Stop'))
+    await user.type(panel.getByLabelText('Stop'), '9790')
+    const save = panel.getByRole('button', { name: 'Save' })
     fireEvent.click(save)
     fireEvent.click(save)
     await toastText('Saved. The new levels are live.')

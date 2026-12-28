@@ -6,6 +6,8 @@ const listed = (instrumentId: string, name: string, exchange: string) => ({
   ...{ instrumentId, name, description: exchange, exchange, priceDecimals: 0 },
   ...{ lastDay: '2026-12-24', last: 9820, prevClose: 9800 },
 })
+/** The first one of the menu. */
+const EMOJI = '🎯'
 const END = Date.parse('2026-12-24T10:00:00Z') / 1000
 const candles = (timeframe: string) => {
   const step = timeframe === '1h' ? 3600 : 300
@@ -81,7 +83,10 @@ const openNifty = async (page: Page) => {
   const tab = page.getByRole('tab', { name: /^Nifty 50/ })
   if (!(await tab.count())) {
     await page.getByRole('button', { name: 'Open a tab' }).click()
-    await page.getByRole('menuitem', { name: /Nifty 50/ }).click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Nifty 50/ })
+      .click()
   } else await tab.click()
   await expect(page.getByRole('img', { name: /^Nifty 50/ })).toBeVisible()
   await expect(page.locator('.plot')).toHaveAttribute('aria-busy', 'false')
@@ -100,11 +105,34 @@ const pull = async (page: Page, ...path: [number, number][]) => {
   }
   await page.mouse.up()
 }
-const tool = (page: Page, name: string | RegExp) =>
-  page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name }).click()
+const openTools = (page: Page) =>
+  page
+    .getByRole('toolbar', { name: 'Drawing tools' })
+    .getByRole('button', { name: /^More tools/ })
+    .click()
+/** Everything behind "More tools": the other tools, the look of the chart and what is done to all drawings. */
+const fromMenu = async (page: Page, name: string | RegExp) => {
+  await openTools(page)
+  const menu = page.getByRole('menu', { name: 'More tools' })
+  await menu
+    .getByRole('menuitemradio', { name, exact: true })
+    .or(menu.getByRole('menuitem', { name, exact: true }))
+    .click()
+}
+const ON_THE_BAR = ['Trend line', 'Horizontal line', 'Brush', 'Measure']
+const tool = (page: Page, name: string) =>
+  ON_THE_BAR.includes(name)
+    ? page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name }).click()
+    : fromMenu(page, name)
 const chosen = (page: Page) => page.getByRole('toolbar', { name: 'Chosen drawing' })
-const count = (page: Page, expected: number) =>
-  expect(page.getByRole('button', { name: `Remove all drawings (${expected})` })).toBeVisible()
+/** The menu says how many there are; without a drawing there is nothing to remove. */
+const count = async (page: Page, expected: number) => {
+  await openTools(page)
+  const remove = page.getByRole('menuitem', { name: /^Remove all drawings/ })
+  if (expected) await expect(remove).toHaveText(`Remove all drawings (${String(expected)})`)
+  else await expect(remove).toHaveCount(0)
+  await page.keyboard.press('Escape')
+}
 /** Is the canvas painted in the theme's blue at this place (the colour of a new drawing)? */
 const blueAt = async (page: Page, x: number, y: number) =>
   page.locator('.live-chart .canvas').evaluate(
@@ -144,14 +172,14 @@ const blueAt = async (page: Page, x: number, y: number) =>
 test('levels marked on Nifty are there after closing its tab and after a reload', async ({ page }) => {
   const errors = await open(page)
   await openNifty(page)
-  await tool(page, 'More lines')
-  await page.getByRole('menuitemradio', { name: 'Horizontal line' }).click()
+  await tool(page, 'Horizontal line')
   expect(await blueAt(page, 200, 150)).toBe(false)
   await pull(page, [300, 150])
   await count(page, 1)
   await expect.poll(() => blueAt(page, 200, 150)).toBe(true)
 
-  await page.getByRole('button', { name: 'Hide Nifty 50 tab' }).click()
+  await page.getByRole('tab', { name: /^Nifty 50/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Hide tab' }).click()
   await expect(page.getByRole('tab', { name: /^Nifty 50/ })).toHaveCount(0)
   await expect(page.getByRole('img', { name: /^Gold Petal/ })).toBeVisible()
   await count(page, 0)
@@ -167,7 +195,7 @@ test('levels marked on Nifty are there after closing its tab and after a reload'
   // the same price on another time frame and on the line chart
   await page.getByRole('button', { name: '1h', exact: true }).click()
   await expect(page.locator('.plot')).toHaveAttribute('aria-busy', 'false')
-  await page.getByRole('button', { name: 'Line', exact: true }).click()
+  await fromMenu(page, 'Line')
   await count(page, 1)
   expect(errors).toEqual([])
 })
@@ -226,14 +254,14 @@ test('every tool draws on the real chart', async ({ page }) => {
   await pull(page, [220, 340])
   await page.keyboard.type('support')
   await page.keyboard.press('Enter')
-  await tool(page, /^Emoji/)
+  await fromMenu(page, EMOJI)
   await pull(page, [330, 340])
   await count(page, 7)
   await tool(page, 'Measure')
   await pull(page, [700, 300], [760, 250])
   await count(page, 7) // a measurement is not kept
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/draw.png` })
-  await tool(page, /^Remove all/)
+  await fromMenu(page, /^Remove all/)
   await count(page, 0)
   expect(errors).toEqual([])
 })
@@ -241,8 +269,7 @@ test('every tool draws on the real chart', async ({ page }) => {
 /** The price in the middle of the chart, as the cross shows it: a horizontal line made and read back. */
 const priceAt = async (page: Page, y: number) => {
   await page.evaluate(() => localStorage.removeItem('desk.live.drawings.MCX-GOLDPETAL'))
-  await tool(page, 'More lines')
-  await page.getByRole('menuitemradio', { name: 'Horizontal line' }).click()
+  await tool(page, 'Horizontal line')
   await pull(page, [300, y])
   return page.evaluate(() => {
     const all = JSON.parse(localStorage.getItem('desk.live.drawings.MCX-GOLDPETAL') ?? '[]') as {
@@ -276,7 +303,6 @@ test('a double click on the price scale fits the prices again', async ({ page })
   // after zooming in
   await tool(page, 'Zoom in')
   await pull(page, [200, 100], [400, 250])
-  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible()
   expect(await span()).toBeLessThan(fitted * 0.8)
   await tool(page, 'Zoom out') // other candles than at first: about the same height
   await expect.poll(async () => Math.abs((await span()) / fitted - 1)).toBeLessThan(0.2)
@@ -325,7 +351,7 @@ test('the wheel on the prices zooms only the prices; Reset view brings both back
   await pull(page, [500, 100], [620, 100])
   expect(Math.log((await span()) / fitted)).toBeCloseTo(1.5, 1)
 
-  await page.getByRole('button', { name: 'Reset view' }).click()
+  await fromMenu(page, 'Reset view')
   await expect.poll(() => times(page)).toBe(firstTimes)
   await expect.poll(span).toBeCloseTo(fitted, -1)
   expect(errors).toEqual([])
@@ -355,8 +381,8 @@ test('new ticks keep a zoom of the prices, and another time frame shows every ca
   const [top, zoomed] = [await priceAt(page, 60), await span()]
   await page.mouse.move(5, 5) // the legend shows the newest candle again
   for (const price of [9700, 9990, 9850]) tick(price)
-  await expect(page.locator('.ohlc')).toContainText('C 9,850')
-  await expect(page.locator('.ohlc')).toContainText('H 9,990')
+  await expect(page.locator('.price-readout')).toContainText('C 9,850')
+  await expect(page.locator('.price-readout')).toContainText('H 9,990')
   expect(await priceAt(page, 60)).toBe(top)
   expect(await span()).toBe(zoomed)
   await page.getByRole('button', { name: '1h', exact: true }).click()
@@ -371,7 +397,6 @@ test('Zoom out goes back to exactly the same times and prices', async ({ page })
   const [firstTimes, firstPrices] = [await times(page), await prices(page)]
   await tool(page, 'Zoom in')
   await pull(page, [200, 100], [400, 250])
-  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible()
   expect(await times(page)).not.toBe(firstTimes)
   await tool(page, 'Zoom out')
   expect(await times(page)).toBe(firstTimes)
@@ -392,24 +417,33 @@ test('what is drawn in one browser is on the chart in another one of the same ac
 
   await open(second, undefined, account)
   await count(second, 1)
-  await second.getByRole('button', { name: 'Remove all drawings (1)' }).click()
+  await fromMenu(second, 'Remove all drawings (1)')
   await expect.poll(() => account.get('MCX-GOLDPETAL')?.items.length).toBe(0)
   await first.reload()
   await count(first, 0)
   await Promise.all([desk.close(), laptop.close()])
 })
 
-test('phone width: the tools are a row above the chart, and a finger draws', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
-  const page = await context.newPage()
-  await open(page)
-  const bounds = await box(page)
-  await tool(page, 'Trend line')
-  await page.touchscreen.tap(bounds.x + 100, bounds.y + 150)
-  await page.touchscreen.tap(bounds.x + 220, bounds.y + 100)
-  await count(page, 1)
-  const bar = await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox()
-  expect((bar?.y ?? 999) + (bar?.height ?? 0)).toBeLessThanOrEqual(bounds.y + 1)
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/draw-p.png` })
-  await context.close()
+test('phone width: the drawings are there to look at, without the tools', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const line = {
+    ...{ id: 'line', tool: 'level', colour: 'info' },
+    points: [{ time: END, price: 9800 }],
+  }
+  const account = new Map<string, AccountDrawings>([
+    ['MCX-GOLDPETAL', { instrumentId: 'MCX-GOLDPETAL', version: 1, items: [line] }],
+  ])
+  await open(page, undefined, account)
+  await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toHaveCount(0)
+  const { height } = await box(page)
+  await expect
+    .poll(async () => {
+      for (let y = 20; y < height - 30; y += 4) if (await blueAt(page, 100, y)) return true
+      return false
+    })
+    .toBe(true)
+  // the look of the chart is behind the time frames
+  await page.getByRole('group', { name: 'Time frame' }).getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitemradio', { name: 'Line', exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Gold Petal, 5m line' })).toBeVisible()
 })

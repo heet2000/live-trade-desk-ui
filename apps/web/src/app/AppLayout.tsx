@@ -8,20 +8,17 @@ import { useMe, useSettings } from '../shared/queries'
 import { useDisplaySettings } from '../lib/displaySettings'
 import { DeskStreamContext, useChannels } from '../shared/stream'
 import { ConnectionNotice } from '../features/live/ConnectionNotice'
-import { KillSwitchButton } from '../features/live/KillSwitch'
-import { useOpenTradeCount } from '../features/live/liveQueries'
 import { syncDrawings } from '../features/live/drawingSync'
-import { ToastView } from '../features/live/ToastView'
-import '../features/live/live.css'
+import { ToastView } from '../shared/ToastView'
 import './layout.css'
 
 /** The left rail of the design (the bottom bar on a phone). */
 const LINKS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Live paper trade', icon: 'radio', end: true },
+  { to: '/', label: 'Live', icon: 'radio', end: true },
   { to: '/strategies', label: 'Strategies', icon: 'layers' },
   { to: '/pnl', label: 'P&L', icon: 'calendar' },
-  { to: '/desk', label: 'Desk health', icon: 'pulse' },
-  { to: '/settings', label: 'Settings', icon: 'gear' },
+  { to: '/desk', label: 'Health', icon: 'pulse' },
+  { to: '/settings', label: 'Settings', icon: 'sliders' },
 ]
 
 /** Shown only while the first page of a visit loads (a lazy page opened by its address). */
@@ -97,7 +94,6 @@ export function AppLayout() {
 
 function Rail() {
   useChannels([LIVE_CHANNEL])
-  const open = useOpenTradeCount()
   return (
     <nav aria-label="Pages" className="rail">
       <div className="rail-logo" aria-hidden="true">
@@ -107,15 +103,8 @@ function Rail() {
         <NavLink key={link.to} to={link.to} end={link.end} className="rail-nav">
           <Icon name={link.icon} size={20} />
           {link.label}
-          {link.to === '/' && open > 0 && (
-            <span className="rail-badge number" aria-label={`${String(open)} open trades`}>
-              {open}
-            </span>
-          )}
         </NavLink>
       ))}
-      <span className="rail-paper">Paper</span>
-      <KillSwitchButton className="rail-nav rail-kill" />
     </nav>
   )
 }

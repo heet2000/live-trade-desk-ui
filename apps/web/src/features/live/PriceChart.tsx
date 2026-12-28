@@ -1,12 +1,15 @@
-import { Button, Segmented } from '@desk/ui-kit'
+import { Button } from '@desk/ui-kit'
 import {
   CandlestickSeries,
   createChart,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   TickMarkType,
+  type AutoscaleInfo,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type LogicalRange,
   type UTCTimestamp,
@@ -16,15 +19,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@desk/api-client'
 import { useDesk, type LiveInstrument } from '@desk/live-stream'
 import { useDisplaySettings } from '../../lib/displaySettings'
-import { price, signed } from './tradeNumbers'
+import { useScreenSize } from '../../shared/useScreenSize'
+import { price } from './tradeNumbers'
 import { wheelOnPrices } from './priceZoom'
 import { fetchCandles } from './chartApi'
 import { CandleBook, isDaily, TIMEFRAMES, type Bar, type Timeframe } from './candles'
 import { useChartView, type ChartStyle } from './chartView'
 import { DrawControl } from './drawControl'
-import { DrawOver, DrawTools } from './DrawTools'
-import { NextEntries } from './NextEntries'
-import { PriceLines } from './priceLines'
+import { ChartToolbar } from './ChartToolbar'
+import { DrawOver } from './DrawOver'
+import { LevelLayer, rangeWithPlans } from './levelLayer'
 import { tradeLines } from './tradeLines'
 
 /** Load older candles when fewer than this are left of the screen. */
@@ -47,7 +51,9 @@ interface Parts {
   candles: ISeriesApi<'Candlestick'>
   line: ISeriesApi<'Line'>
   volume: ISeriesApi<'Histogram'>
-  priceLines: PriceLines
+  levels: LevelLayer
+  /** The price now, on the series that is on the screen. */
+  lastPrice: { series: ISeriesApi<'Candlestick'> | ISeriesApi<'Line'>; line: IPriceLine } | null
 }
 
 const toChartTime = (time: number) => time as UTCTimestamp
@@ -61,14 +67,14 @@ function colours(element: HTMLElement) {
     return getComputedStyle(probe).color
   }
   const palette = {
-    background: read('bg'),
+    background: read('panel'),
     text: read('text-2'),
     grid: read('border-soft'),
-    border: read('border'),
     cross: read('muted'),
     pos: read('pos'),
     neg: read('neg'),
     info: read('info'),
+    sell: read('sell'),
     act: read('act'),
     ink: read('text'),
     panel: read('panel'),
@@ -112,12 +118,12 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 
 /** The chart as it was, on top of the new one, fading out: one time frame flows into the next. */
 function fadeFrom(chart: IChartApi, box: HTMLElement) {
-  box.querySelectorAll('.live-fade').forEach((oldPicture) => {
+  box.querySelectorAll('.chart-fade').forEach((oldPicture) => {
     oldPicture.remove()
   })
   if (calm()) return
   const old = chart.takeScreenshot()
-  old.className = 'live-fade'
+  old.className = 'chart-fade'
   old.setAttribute('aria-hidden', 'true')
   box.append(old)
   const run = old.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -146,7 +152,8 @@ export default function PriceChart({
 }) {
   const { instrumentId: id, name, priceDecimals: decimals } = instrument
   const theme = useDisplaySettings((state) => state.theme)
-  const { timeframe, style, set } = useChartView()
+  const { timeframe, style } = useChartView()
+  const screen = useScreenSize()
   const box = useRef<HTMLDivElement>(null)
   const parts = useRef<Parts | null>(null)
   const draw = useRef<DrawControl | null>(null)
@@ -233,11 +240,13 @@ export default function PriceChart({
         lastValueVisible: false,
         priceLineVisible: false,
       }),
-      candles: chart.addSeries(CandlestickSeries),
-      line: chart.addSeries(LineSeries, { lineWidth: 2 }),
-      priceLines: new PriceLines(),
+      candles: chart.addSeries(CandlestickSeries, { lastValueVisible: false, priceLineVisible: false }),
+      line: chart.addSeries(LineSeries, { lineWidth: 2, lastValueVisible: false, priceLineVisible: false }),
+      levels: new LevelLayer(),
+      lastPrice: null,
     }
     chartParts.volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
+    chartParts.candles.attachPrimitive(chartParts.levels)
     parts.current = chartParts
 
     chart.subscribeCrosshairMove((move) => {
@@ -297,9 +306,9 @@ export default function PriceChart({
       layout: {
         background: { color: palette.background },
         textColor: palette.text,
-        fontFamily: 'Inter, system-ui, sans-serif',
+        fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
       },
-      grid: { vertLines: { color: palette.grid }, horzLines: { color: palette.grid } },
+      grid: { vertLines: { visible: false }, horzLines: { color: palette.grid } },
       // the price line follows the mouse; the library's own default pulls it to the candle's close
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -308,8 +317,8 @@ export default function PriceChart({
       },
     })
     const priceFormat = {
-      type: 'price' as const,
-      precision: decimals,
+      type: 'custom' as const,
+      formatter: (value: number) => price(value, decimals),
       minMove: 10 ** -decimals,
     }
     chartParts.candles.applyOptions({
@@ -349,12 +358,46 @@ export default function PriceChart({
     const chartParts = parts.current
     if (!chartParts || !box.current) return
     const palette = colours(box.current)
-    chartParts.priceLines.show(
-      style === 'line' ? chartParts.line : chartParts.candles,
-      JSON.parse(lines) as ReturnType<typeof tradeLines>,
-      { buy: palette.info, sell: palette.text, stop: palette.neg, target: palette.pos },
+    const wanted = JSON.parse(lines) as ReturnType<typeof tradeLines>
+    chartParts.levels.show(
+      wanted,
+      {
+        ...{ buy: palette.info, sell: palette.sell, stop: palette.neg, target: palette.pos },
+        panel: palette.panel,
+      },
+      screen === 'phone',
     )
-  }, [lines, style, theme])
+    const planned = wanted.filter((line) => line.planned).map((line) => line.price)
+    const series = style === 'line' ? chartParts.line : chartParts.candles
+    series.applyOptions({
+      autoscaleInfoProvider: (candles: () => AutoscaleInfo | null) => rangeWithPlans(candles(), planned),
+    })
+  }, [lines, style, theme, screen])
+
+  // ------------------------------------------------------------ the price now: a dotted line with its label
+  const { last: lastPrice } = instrument
+  useEffect(() => {
+    const chartParts = parts.current
+    if (!chartParts || !box.current || !lastPrice) return
+    const series = style === 'line' ? chartParts.line : chartParts.candles
+    const palette = colours(box.current)
+    const options = {
+      price: lastPrice,
+      color: palette.cross,
+      lineWidth: 1 as const,
+      lineStyle: LineStyle.Dotted,
+      axisLabelVisible: true,
+      axisLabelColor: palette.ink,
+      axisLabelTextColor: palette.panel,
+      title: '',
+    }
+    if (chartParts.lastPrice?.series === series) {
+      chartParts.lastPrice.line.applyOptions(options)
+      return
+    }
+    chartParts.lastPrice?.series.removePriceLine(chartParts.lastPrice.line)
+    chartParts.lastPrice = { series, line: series.createPriceLine(options) }
+  }, [lastPrice, style, theme])
 
   // ------------------------------------------------------------ the time frame
   useEffect(() => {
@@ -478,88 +521,53 @@ export default function PriceChart({
   }
 
   const bar = hover && hover.time !== last?.time ? hover : last // the running candle: always as it is now
-  const shownPrice = (value: number) => price(value, decimals)
   return (
-    <section className="live-chart" aria-label={`${instrument.name} chart`}>
-      <div className="tools">
-        <Segmented
-          slim
-          label="Time frame"
-          value={timeframe}
-          options={TIMEFRAMES.map((option) => ({ value: option, label: option }))}
-          onChange={(option) => {
-            set({ timeframe: option })
-          }}
+    <section className="panel live-chart" aria-label={`${instrument.name} chart`}>
+      <ChartToolbar
+        instrument={instrument}
+        screen={screen}
+        resetView={resetView}
+        zoomOut={() => {
+          draw.current?.zoomOut()
+        }}
+      >
+        {bar && !error && (
+          <div className="price-readout number" aria-label="Prices of the candle">
+            {style === 'candles' && (
+              <>
+                O <b>{price(bar.open, decimals)}</b> H <b>{price(bar.high, decimals)}</b> L{' '}
+                <b>{price(bar.low, decimals)}</b>{' '}
+              </>
+            )}
+            C <b>{price(bar.close, decimals)}</b>
+          </div>
+        )}
+      </ChartToolbar>
+      <div className="plot" aria-busy={busy}>
+        <div
+          ref={box}
+          className="canvas"
+          role="img"
+          aria-label={`${instrument.name}, ${timeframe} ${style}`}
         />
-        <span className="grow" />
-        <Button
-          kind="quiet"
-          title="Back to the newest candles. A double click on the prices resets only the prices."
-          onClick={resetView}
-        >
-          Reset view
-        </Button>
-        <Segmented
-          slim
-          label="Chart style"
-          value={style}
-          options={[
-            { value: 'candles' as const, label: 'Candles' },
-            { value: 'line' as const, label: 'Line' },
-          ]}
-          onChange={(chartStyle) => {
-            set({ style: chartStyle })
-          }}
-        />
-      </div>
-      <NextEntries instrument={now} />
-      <div className="stage">
-        <DrawTools
-          instrument={instrument}
-          zoomOut={() => {
-            draw.current?.zoomOut()
-          }}
-        />
-        <div className="plot" aria-busy={busy}>
-          <div
-            ref={box}
-            className="canvas"
-            role="img"
-            aria-label={`${instrument.name}, ${timeframe} ${style}`}
-          />
-          {bar && !error && (
-            <div className="ohlc number">
-              {style === 'candles' && (
-                <>
-                  O <b>{shownPrice(bar.open)}</b> H <b>{shownPrice(bar.high)}</b> L{' '}
-                  <b>{shownPrice(bar.low)}</b>{' '}
-                </>
-              )}
-              C <b>{shownPrice(bar.close)}</b>{' '}
-              <span className={bar.close < bar.open ? 'negative' : 'positive'}>
-                {signed(bar.close - bar.open, decimals)}
-              </span>
-            </div>
-          )}
-          <DrawOver instrument={instrument} control={() => draw.current} />
-          {busy && <i className="loading-line" />}
-          {error && (
-            <div className="chart-error" role="alert">
-              <p>Could not load the chart. {error}</p>
-              <Button
-                onClick={() => {
-                  setFailed(null)
-                  setAttempt((previous) => previous + 1)
-                }}
-              >
-                Load again
-              </Button>
-            </div>
-          )}
-        </div>
+        <DrawOver instrument={instrument} control={() => draw.current} />
+        {busy && <i className="loading-line" />}
+        {error && (
+          <div className="chart-error" role="alert">
+            <p>Could not load the chart. {error}</p>
+            <Button
+              onClick={() => {
+                setFailed(null)
+                setAttempt((previous) => previous + 1)
+              }}
+            >
+              Load again
+            </Button>
+          </div>
+        )}
       </div>
       {until !== null && (
-        <p className="note">
+        <p className="muted chart-note">
           Candles up to {formats(timeframe, timeZone).full(until)}. Log in to your broker in Settings to get
           newer ones.
         </p>

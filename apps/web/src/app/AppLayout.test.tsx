@@ -45,7 +45,7 @@ beforeEach(() => {
 })
 
 describe('left rail', () => {
-  it('links every page, counts open trades on Live, says Paper', async () => {
+  it('links every page', async () => {
     mockApi({ 'GET /api/auth/me': account, 'GET /api/v1/live': snapshot() })
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
@@ -57,21 +57,25 @@ describe('left rail', () => {
       '/desk',
       '/settings',
     ])
-    expect(within(rail).getByRole('link', { name: /^Live paper trade/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    expect(await within(rail).findByLabelText('1 open trades')).toBeInTheDocument()
-    expect(within(rail).getByText('Paper')).toBeInTheDocument()
-    expect(within(rail).getByRole('button', { name: /Kill switch/ })).toBeInTheDocument()
+    expect(within(rail).getByRole('link', { name: 'Live' })).toHaveAttribute('aria-current', 'page')
   })
+
+  it.each(['/', '/strategies', '/pnl', '/desk', '/settings'])(
+    'has the kill switch and the word Paper on %s',
+    async (url) => {
+      mockApi({ 'GET /api/auth/me': account, 'GET /api/v1/live': snapshot(), 'GET /api/v1/strategies': [] })
+      open(url)
+      expect(await screen.findByRole('button', { name: 'Kill switch' })).toBeInTheDocument()
+      expect(screen.getByText('Paper')).toBeInTheDocument()
+    },
+  )
 
   it('has no theme button: the theme is in Settings only', async () => {
     mockApi({ 'GET /api/auth/me': account })
     open('/')
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
     expect(within(rail).queryByText(/theme/i)).toBeNull()
-    expect(within(rail).getAllByRole('button')).toHaveLength(1) // the kill switch
+    expect(within(rail).queryByRole('button')).toBeNull()
   })
 
   it('opens one WebSocket', async () => {
@@ -152,8 +156,8 @@ describe('old addresses', () => {
     ['/terminal', '/', 'Live paper trades'],
     ['/registry', '/strategies', 'Strategies'],
     ['/gold-petal', '/strategies', 'Strategies'],
-    ['/s/gold-petal-plan-b', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B'],
-    ['/strategies/gold-petal-plan-b/engine', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B'],
+    ['/s/gold-petal-plan-b', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B rules'],
+    ['/strategies/gold-petal-plan-b/engine', '/strategies/gold-petal-plan-b', 'Gold Petal Plan B rules'],
     ['/s/gold-dual-regime', '/strategies/gold-dual-regime', 'No such strategy'],
     ['/backtests', '/', 'Live paper trades'],
     ['/journal/gold', '/', 'Live paper trades'],

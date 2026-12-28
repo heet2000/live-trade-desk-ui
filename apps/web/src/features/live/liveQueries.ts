@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@desk/api-client'
 import { useDesk } from '@desk/live-stream'
@@ -53,17 +53,4 @@ export function closeInstrument(instrumentId: string, pauseStrategies: boolean) 
     headers: once(),
     json: { pauseStrategies },
   })
-}
-
-export function stopEverything() {
-  return api<Accepted>(`${BASE}/kill-switch`, { method: 'POST', headers: once(), json: { confirm: 'STOP' } })
-}
-
-export const useStopEverything = () => useMutation({ mutationFn: stopEverything })
-
-/** Open trades across every instrument, for the badge on Live in the left rail. */
-export function useOpenTradeCount(): number {
-  return useDesk(
-    (state) => state.live?.instruments.reduce((sum, instrument) => sum + instrument.trades.length, 0) ?? 0,
-  )
 }

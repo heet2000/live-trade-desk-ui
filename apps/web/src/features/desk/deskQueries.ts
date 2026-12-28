@@ -1,11 +1,14 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
 import { api, type Schemas } from '@desk/api-client'
 import type { DotTone } from '@desk/ui-kit'
+import { dayName } from '../../shared/days'
 
 export type HealthPart = Schemas['HealthPart']
 export type HealthNumbers = Schemas['HealthNumbers']
 export type CandleGaps = Schemas['CandleGaps']
+export type PriceFeedToday = Schemas['PriceFeedToday']
+export type ActivityGroup = Schemas['ActivityGroup']
 export type Who = 'everyone' | 'people' | 'rules'
 
 /** Every part of the desk (contract: docs/api/backend-contract.md, section 8). */
@@ -26,18 +29,17 @@ export function useCandleGaps() {
   })
 }
 
-/** What happened and who did it, newest first, a page at a time. */
-export function useActivity(who: Who) {
-  return useInfiniteQuery({
-    queryKey: ['activity', who],
-    queryFn: ({ pageParam }) => {
+/** What happened on one day in India and who did it (contract: section 8). null: today. */
+export function useDayActivity(day: string | null, who: Who) {
+  return useQuery({
+    queryKey: ['activity', day, who],
+    queryFn: () => {
       const query = new URLSearchParams({ who })
-      if (pageParam) query.set('cursor', pageParam)
-      return api<Schemas['ActivityPage']>(`/api/v1/activity?${query.toString()}`)
+      if (day) query.set('day', day)
+      return api<Schemas['ActivityDay']>(`/api/v1/activity/day?${query.toString()}`)
     },
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-    refetchInterval: 30_000,
+    refetchInterval: day === null ? 30_000 : false,
+    placeholderData: (previous) => previous,
   })
 }
 
@@ -51,22 +53,6 @@ export const STATUS_TONE: Record<HealthPart['status'], DotTone> = {
   warning: 'warn',
   down: 'negative',
 }
-
-const KIND_WORD: Record<string, string> = {
-  day: 'New day',
-  levels: 'Price levels',
-  signal: 'Signal',
-  skip: 'Skipped',
-  entry: 'Opened',
-  exit: 'Closed',
-  stop_moved: 'Stop moved',
-  limit: 'Limit reached',
-  alert: 'Warning',
-  paused: 'Paused',
-  paper_trading: 'Resumed',
-}
-/** A kind that this version of the app does not know shows as the backend names it. */
-export const kindWord = (kind: string) => KIND_WORD[kind] ?? kind.replaceAll('_', ' ')
 
 const NOT_KNOWN = '—'
 
@@ -88,19 +74,13 @@ export const seconds = (value: number | null) =>
         ? `${String(Math.floor(value / 60))} min`
         : `${String(Math.floor(value / 3600))} h`
 
-const dayFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'UTC',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
 const NAMED = 3
 
 /** "None", "26 Jan 2026", or "12: 24 Dec 2026, 23 Dec 2026, 22 Dec 2026 and older". The days come oldest first. */
 export function daysInWords(days: string[], total: number): string {
   if (total === 0) return 'None'
   const newest = days.slice(-NAMED).reverse()
-  const names = newest.map((day) => dayFormat.format(new Date(day))).join(', ')
+  const names = newest.map((day) => dayName(day)).join(', ')
   return total > newest.length ? `${String(total)}: ${names} and older` : names
 }
 

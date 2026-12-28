@@ -18,8 +18,8 @@ After any code change, use the regression-tests skill before you commit: it says
 - **No secrets in code or Git.** Use `.env`; commit only `.env.example`.
 - **Look up library docs (Context7) before writing code with a library.** Use the latest stable versions.
 - **Design:** every screen follows the desk design (`docs/design/`): tokens in `packages/ui-kit/src/theme.css`
-  only (never a raw colour in a component), light and dark from the same token, the left rail, container queries
-  for phone width, visible focus, `prefers-reduced-motion` respected, a sign or word next to every colour.
+  only (never a raw colour in a component), light and dark from the same token, the left rail, media
+  queries for tablet (≤ 1100 px) and phone (≤ 760 px), the same widths as `shared/useScreenSize.ts`, visible focus, `prefers-reduced-motion` respected, a sign or word next to every colour.
 - **API contract first.** A screen that needs an endpoint the backend does not have yet uses the contract in
   `docs/api/backend-contract.md` and says that it needs a newer backend on 404/501.
 - **Every new piece of work goes on its own branch.** Create a custom branch from `main` first, then do all

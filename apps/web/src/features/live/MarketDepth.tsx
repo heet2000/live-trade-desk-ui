@@ -1,18 +1,15 @@
 import type { CSSProperties } from 'react'
 
 import type { LiveDepth, LiveInstrument } from '@desk/live-stream'
-import { price, tickTime } from './tradeNumbers'
+import { Panel } from '@desk/ui-kit'
+import { price, qty, unitName } from './tradeNumbers'
 
 type Level = LiveDepth['bids'][number]
 
 /** The page shows this many at most; a market with few orders can have less. */
 const MOST_LEVELS = 5
-/** After this long without a change the panel says when the last one came. */
-const QUIET_MS = 10_000
 
-const amount = (value: number | null | undefined) => value?.toLocaleString('en-IN') ?? '–'
-
-/** The cells of one side, the price next to the middle. The bar behind the quantity: longer is more. */
+/** The cells of one side, the price next to the middle. The bar behind them: longer is more. */
 function SideCells({
   side,
   level,
@@ -24,79 +21,75 @@ function SideCells({
   most: number
   decimals: number
 }) {
-  const share = { '--share': `${level ? (level.qty / most) * 100 : 0}%` } as CSSProperties
+  const share = { '--share': `${String(level ? (level.qty / most) * 100 : 0)}%` } as CSSProperties
   const cells = [
-    <td key="orders" className="number dimmed">
-      {amount(level?.orders)}
-    </td>,
-    <td key="quantity" className="number depth-quantity" style={share}>
-      {amount(level?.qty)}
-    </td>,
-    <td key="price" className={`number ${side === 'bid' ? 'positive' : 'negative'}`}>
+    <span key="quantity" className="number">
+      {level?.qty.toLocaleString('en-IN') ?? '–'}
+    </span>,
+    <b key="price" className={`number ${side === 'bid' ? 'positive' : 'negative'}`}>
       {level ? price(level.price, decimals) : '–'}
-    </td>,
+    </b>,
   ]
-  return side === 'bid' ? cells : cells.reverse()
+  return (
+    <td className={`depth-${side}`} style={share}>
+      <div>{side === 'bid' ? cells : cells.reverse()}</div>
+    </td>
+  )
 }
+
+const sum = (levels: Level[]) => levels.reduce((amount, level) => amount + level.qty, 0)
 
 /** The best bids and asks, best price first. Every change is on the screen at once. */
 export function MarketDepth({
   instrument,
   depth,
-  timeZone,
-  now,
-  noDepth,
 }: {
   instrument: LiveInstrument
   depth: LiveDepth | undefined
-  timeZone: string
-  now: number
-  /** An index: nobody can buy or sell it, so it has no bids and asks. */
-  noDepth: boolean
 }) {
   const bids = depth?.bids.slice(0, MOST_LEVELS) ?? []
   const asks = depth?.asks.slice(0, MOST_LEVELS) ?? []
   const levels = Math.max(bids.length, asks.length)
   const most = Math.max(1, ...bids.map((level) => level.qty), ...asks.map((level) => level.qty))
+  const unit = unitName(instrument)
   return (
-    <section className="market-depth" aria-label="Bids and asks">
-      {depth && levels > 0 ? (
-        <table>
-          <caption>
-            Best {levels} bids and asks
-            {now - depth.at > QUIET_MS && (
-              <span className="dimmed">
-                {' '}
-                · last change {tickTime(depth.at, timeZone, new Date(now)).slice(0, -4)}
-              </span>
-            )}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Orders</th>
-              <th scope="col">Quantity</th>
-              <th scope="col">Bid</th>
-              <th scope="col">Ask</th>
-              <th scope="col">Quantity</th>
-              <th scope="col">Orders</th>
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: levels }, (_, row) => (
-              <tr key={row}>
-                <SideCells side="bid" level={bids[row]} most={most} decimals={instrument.priceDecimals} />
-                <SideCells side="ask" level={asks[row]} most={most} decimals={instrument.priceDecimals} />
+    <Panel label="Bids and asks" className="market-depth">
+      {levels > 0 ? (
+        <>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <div>
+                    <span>{unit}</span>
+                    <span>Bid</span>
+                  </div>
+                </th>
+                <th scope="col">
+                  <div>
+                    <span>Ask</span>
+                    <span>{unit}</span>
+                  </div>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {Array.from({ length: levels }, (_, row) => (
+                <tr key={row}>
+                  <SideCells side="bid" level={bids[row]} most={most} decimals={instrument.priceDecimals} />
+                  <SideCells side="ask" level={asks[row]} most={most} decimals={instrument.priceDecimals} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="depth-totals">
+            <span className="positive">{qty(instrument, sum(bids))} to buy</span>
+            <span className="negative">{qty(instrument, sum(asks))} to sell</span>
+          </div>
+        </>
       ) : (
-        <p>
-          {noDepth
-            ? 'An index has no bids and asks.'
-            : `No bids and asks yet. They show up here while ${instrument.exchange} is open.`}
-        </p>
+        <p className="muted">No bids and asks yet. They show up here while {instrument.exchange} is open.</p>
       )}
-    </section>
+    </Panel>
   )
 }

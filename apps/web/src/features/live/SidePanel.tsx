@@ -5,8 +5,19 @@ import { api } from '@desk/api-client'
 import type { LiveInstrument, LivePrices, LiveTrade } from '@desk/live-stream'
 import { Button, Columns, IconButton, TextField } from '@desk/ui-kit'
 import { checkEdit, editFor, type Edit } from './levelEdit'
-import { Side } from './InstrumentView'
-import { historyText, inr, pnl, pnlAt, price, qty, riskMultiple, tone, when } from './tradeNumbers'
+import {
+  canStopToEntry,
+  historyText,
+  inr,
+  pnl,
+  pnlAt,
+  price,
+  qty,
+  riskMultiple,
+  signed,
+  tone,
+  when,
+} from './tradeNumbers'
 
 /** Price of the instrument since the trade opened (GET /api/v1/live/trades/{key}/prices); optional: without it no line. */
 function usePrices(tradeKey: string, tick: number) {
@@ -29,6 +40,7 @@ export function SidePanel({
   onEdit,
   onCancelEdit,
   onSave,
+  onStopToEntry,
   onClosePart,
   onClose,
   onDismiss,
@@ -42,6 +54,7 @@ export function SidePanel({
   onEdit: (edit: Edit) => void
   onCancelEdit: () => void
   onSave: () => void
+  onStopToEntry: () => void
   onClosePart: () => void
   onClose: () => void
   onDismiss: () => void
@@ -123,23 +136,22 @@ export function SidePanel({
   const current = edit ?? editFor(instrument, trade)
 
   return (
-    <aside className="live-side" aria-label="Trade details" ref={ref}>
+    <aside className="trade-panel" aria-label="Trade details" ref={ref}>
       <header>
-        <Side trade={trade} />
-        <h2>
+        <h2 data-side={trade.side}>
+          <span className="side-word">{trade.side === 'buy' ? 'Buy' : 'Sell'}</span>{' '}
           {qty(instrument, trade.qty)}, {trade.strategyName}
         </h2>
         <span className="grow" />
         <IconButton label="Close panel" icon="x" data-close-panel onClick={onDismiss} />
       </header>
-      <div className="live-panel-total">
+      <div className="trade-panel-total">
         <span className={`number ${tone(value)}`}>{inr(value)}</span>
         <span className="dimmed">
-          {multiple < 0 ? '−' : '+'}
-          {Math.abs(multiple).toFixed(1)} R, opened {when(trade.openedAt, timeZone).replace('Today, ', '')}
+          {signed(multiple, 2)}R, opened {when(trade.openedAt, timeZone).replace('Today, ', '')}
         </span>
       </div>
-      <div className="live-sparkline" role="img" aria-label="Price since entry with entry, stop and target">
+      <div className="trade-sparkline" role="img" aria-label="Price since entry with entry, stop and target">
         {path && (
           <svg viewBox="0 0 280 150" preserveAspectRatio="none">
             <path
@@ -201,6 +213,11 @@ export function SidePanel({
           }}
         />
       </Columns>
+      {canStopToEntry(instrument, trade) && !dirty && (
+        <Button disabled={saving} onClick={onStopToEntry}>
+          Move stop to entry
+        </Button>
+      )}
       {!trade.can.editLevels && <p className="muted">This strategy sets its own stop and target.</p>}
       <Columns>
         {edit && dirty ? (
@@ -225,7 +242,7 @@ export function SidePanel({
           </>
         )}
       </Columns>
-      <div className="live-history">
+      <div className="trade-history">
         <h3>History</h3>
         {trade.history
           .slice()

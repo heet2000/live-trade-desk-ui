@@ -3,19 +3,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from '@desk/api-client'
 
 export type FyersStatus = Schemas['FyersStatus']
-export type FyersConfigIn = Schemas['FyersConfigIn']
-export type FyersDatasets = Schemas['FyersDatasets']
-export type FyersSyncRun = Schemas['FyersSyncRun']
+type FyersConfigIn = Schemas['FyersConfigIn']
+export type FyersDataset = Schemas['FyersDataset']
+type FyersDatasets = Schemas['FyersDatasets']
+type FyersSyncRun = Schemas['FyersSyncRun']
 
 const KEY = ['fyers'] as const
-const syncing = (run: FyersSyncRun | null | undefined) =>
+export const isSyncing = (run: FyersSyncRun | null | undefined) =>
   run?.status === 'queued' || run?.status === 'running'
 
 export function useFyers() {
   return useQuery({
     queryKey: KEY,
     queryFn: () => api<FyersStatus>('/api/v1/fyers'),
-    refetchInterval: (query) => (syncing(query.state.data?.sync) ? 2000 : false),
+    refetchInterval: (query) => (isSyncing(query.state.data?.sync) ? 2000 : false),
   })
 }
 

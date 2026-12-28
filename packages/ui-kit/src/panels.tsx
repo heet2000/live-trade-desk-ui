@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { errorMessage } from '@desk/api-client'
-import { Row, Stack } from './controls'
+import { errorMessage, isMissingApi } from '@desk/api-client'
+import { Notice, Row, Stack, type DotTone } from './controls'
 
 export function Panel({
   title,
@@ -10,6 +10,7 @@ export function Panel({
   children,
   className = '',
   label,
+  ...rest
 }: {
   title?: ReactNode
   subtitle?: ReactNode
@@ -17,20 +18,22 @@ export function Panel({
   children: ReactNode
   className?: string
   label?: string
+  'data-tone'?: DotTone
 }) {
   return (
     <section
+      {...rest}
       className={`panel ${className}`}
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
     >
       {(title ?? actions) && (
-        <div className="panel-head">
-          <Stack gap="tiny">
+        <Stack gap="tiny">
+          <div className="panel-head">
             {title && <h2 className="section-title">{title}</h2>}
-            {subtitle && <span className="muted">{subtitle}</span>}
-          </Stack>
-          {actions && <Row>{actions}</Row>}
-        </div>
+            {actions && <Row>{actions}</Row>}
+          </div>
+          {subtitle && <span className="muted">{subtitle}</span>}
+        </Stack>
       )}
       {children}
     </section>
@@ -41,25 +44,23 @@ export function Segmented<T extends string | number>({
   label,
   options,
   value,
-  slim = false,
   onChange,
 }: {
   label: string
   options: { value: T; label: string }[]
   value: T
-  /** Low and without a frame, for a toolbar. */
-  slim?: boolean
-  onChange: (value: T) => void
+  /** `element`: the button that was pressed, for a menu under it. */
+  onChange: (value: T, element: HTMLElement) => void
 }) {
   return (
-    <div role="group" aria-label={label} className={`segmented${slim ? ' slim' : ''}`}>
+    <div role="group" aria-label={label} className="segmented">
       {options.map((option) => (
         <button
           key={String(option.value)}
           type="button"
           aria-pressed={option.value === value}
-          onClick={() => {
-            onChange(option.value)
+          onClick={(event) => {
+            onChange(option.value, event.currentTarget)
           }}
         >
           {option.label}
@@ -69,15 +70,42 @@ export function Segmented<T extends string | number>({
   )
 }
 
+/** The switch alone, for a place that has its own words: `label` is its name for a screen reader. */
+export function SwitchButton({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (value: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="switch"
+      disabled={disabled}
+      onClick={() => {
+        onChange(!checked)
+      }}
+    />
+  )
+}
+
 export function Switch({
   label,
   description,
-  checked,
-  onChange,
+  ...rest
 }: {
   label: string
   description?: string
   checked: boolean
+  disabled?: boolean
   onChange: (value: boolean) => void
 }) {
   return (
@@ -86,16 +114,7 @@ export function Switch({
         <span>{label}</span>
         {description && <span className="muted">{description}</span>}
       </Stack>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        className="switch"
-        onClick={() => {
-          onChange(!checked)
-        }}
-      />
+      <SwitchButton label={label} {...rest} />
     </div>
   )
 }
@@ -109,6 +128,12 @@ export function ErrorBanner({ error }: { error: unknown }) {
   )
 }
 
+/** What went wrong while something loaded. A backend that is older than the app does not know the address. */
+export function LoadError({ error, missing }: { error: unknown; missing: string }) {
+  if (!isMissingApi(error)) return <ErrorBanner error={error} />
+  return <Notice>{missing} a newer backend. Update the backend and restart it.</Notice>
+}
+
 export function Loading({ height = 120 }: { height?: number }) {
   return <div className="skeleton" style={{ height }} aria-label="Loading" />
 }
@@ -116,24 +141,4 @@ export function Loading({ height = 120 }: { height?: number }) {
 /** One grey shape of a page that loads, in the place of what comes. */
 export function Skeleton({ width, height = 12 }: { width: number; height?: number }) {
   return <i className="skeleton" style={{ width, height }} aria-hidden="true" />
-}
-
-export function PageHeader({
-  title,
-  subtitle,
-  actions,
-}: {
-  title: string
-  subtitle?: ReactNode
-  actions?: ReactNode
-}) {
-  return (
-    <header className="page-header">
-      <Stack gap="tiny">
-        <h1 className="page-title">{title}</h1>
-        {subtitle && <span className="muted">{subtitle}</span>}
-      </Stack>
-      {actions && <Row>{actions}</Row>}
-    </header>
-  )
 }

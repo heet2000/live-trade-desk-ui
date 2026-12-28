@@ -19,7 +19,7 @@ export function ToastView() {
         {toast?.text ?? ''}
       </div>
       {toast && (
-        <div className="live-toast" key={toast.id}>
+        <div className="toast" key={toast.id}>
           <span className={toast.tone}>
             <Icon name={toast.icon} size={18} />
           </span>

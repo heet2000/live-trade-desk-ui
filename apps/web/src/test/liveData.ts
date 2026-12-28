@@ -52,6 +52,7 @@ export function snapshot(
     currency: 'INR',
     feed: { status: 'live', lastTickAt: '2026-12-24T05:00:00Z' },
     strategiesRunning: 1,
+    strategiesPaused: 0,
     instruments,
     ...over,
   }

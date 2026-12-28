@@ -1,40 +1,127 @@
-/* P&L: a month by day, the darker the bigger, and the list of closed trades. */
+/* P&L: how the closed trades add up, a month by day, the rules, and the list of trades. */
 .pnl {
-  container: pnl / inline-size;
+  display: grid;
+  grid-template:
+    'figures figures'
+    'curve month'
+    'history rules' / minmax(0, 1fr) var(--side-width);
+  gap: var(--gap-panels);
+  align-items: stretch;
 }
-.pnl .page-header .field {
-  min-width: 240px;
+.pnl > .figures {
+  grid-area: figures;
 }
+.page-actions .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gap-medium);
+}
+
+/* ---------------------------------------------------------------- return curve */
+.return-curve {
+  grid-area: curve;
+}
+.curve-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+  padding: 12px 64px 0 0;
+}
+.curve-plot {
+  position: relative;
+  flex: 1;
+}
+.curve-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.curve-line {
+  position: absolute;
+  inset-inline: 0 -6px;
+  border-top: 1px solid var(--border-soft);
+}
+.curve-line[data-zero] {
+  border-color: var(--border-strong);
+}
+.curve-line span {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: -9px;
+  font-size: var(--font-tiny);
+  color: var(--muted);
+}
+.curve-mark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.curve-value {
+  position: absolute;
+  top: -6px;
+  translate: -50% 0;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--panel);
+  font-size: var(--font-small);
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.curve-days {
+  position: relative;
+  height: 28px;
+}
+.curve-days span {
+  position: absolute;
+  top: 10px;
+  translate: -50% 0;
+  font-size: var(--font-tiny);
+  color: var(--muted);
+}
+.curve-days span:last-child:not(:first-child) {
+  translate: -100% 0;
+}
+.curve-empty {
+  margin: auto;
+  font-size: var(--font-body);
+}
+
+/* ---------------------------------------------------------------- the month */
 .pnl-month {
+  grid-area: month;
+  gap: var(--gap-small);
+}
+.month-head,
+.month-foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--gap-small);
 }
-.pnl-month h2 {
-  min-width: 130px;
-  text-align: center;
-}
-.pnl-month-total {
-  display: flex;
-  align-items: baseline;
-  gap: var(--gap-small);
-}
-.pnl-month-total b {
-  font-size: var(--font-heading);
+.month-foot {
+  margin-top: auto;
 }
 .pnl-calendar {
   table-layout: fixed;
-  border-spacing: 6px;
+  border-spacing: 5px;
   /* the gaps around the outer cells line up with the panel */
-  margin: 0 -6px;
-  width: calc(100% + 12px);
+  margin: 0 -5px;
+  width: calc(100% + 10px);
 }
 .pnl-calendar th {
+  padding: 0;
   font-size: var(--font-small);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-normal);
   color: var(--muted);
-  text-align: left;
-  padding: 0 8px;
 }
 .pnl-calendar td {
   padding: 0;
@@ -42,111 +129,135 @@
 .pnl-day {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 76px;
-  padding: 6px 8px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-large);
-  background: var(--bg);
+  height: 50px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel));
   color: var(--muted);
   font-size: var(--font-small);
-  text-align: left;
 }
 button.pnl-day {
-  cursor: pointer;
-  background: var(--panel-2);
+  background: color-mix(in srgb, var(--tone, var(--muted)) var(--strength), var(--panel));
   color: var(--text);
+  cursor: pointer;
 }
 .pnl-day b {
-  font-size: var(--font-medium);
-  margin-top: auto;
-}
-.pnl-day small {
   font-size: var(--font-tiny);
+  font-weight: var(--weight-semibold);
+}
+.pnl-day:is(button):hover {
+  border-color: var(--border-strong);
 }
 .pnl-calendar td[data-today] .pnl-day {
-  border: 2px solid var(--accent);
+  border-color: var(--accent);
 }
 .pnl-day[aria-pressed='true'] {
-  outline: 3px solid var(--info);
+  outline: 2px solid var(--info);
   outline-offset: 1px;
 }
-.pnl [data-tone='positive'][data-level='1'] {
-  background: var(--pos-1);
+
+/* ---------------------------------------------------------------- by rule, and the trades */
+.pnl-by-rule {
+  grid-area: rules;
 }
-.pnl [data-tone='positive'][data-level='2'] {
-  background: var(--pos-2);
+.pnl-by-rule ul,
+.trade-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.pnl [data-tone='positive'][data-level='3'] {
-  background: var(--pos-3);
-}
-.pnl [data-tone='positive'][data-level='4'] {
-  background: var(--pos-4);
-}
-.pnl [data-tone='negative'][data-level='1'] {
-  background: var(--neg-1);
-}
-.pnl [data-tone='negative'][data-level='2'] {
-  background: var(--neg-2);
-}
-.pnl [data-tone='negative'][data-level='3'] {
-  background: var(--neg-3);
-}
-.pnl [data-tone='negative'][data-level='4'] {
-  background: var(--neg-4);
-}
-.pnl-day:is([data-level='1'], [data-level='2']) {
-  color: var(--on-day-light);
-}
-.pnl-day:is([data-level='3'], [data-level='4']) {
-  color: var(--on-day-dark);
-}
-.pnl-day .narrow {
-  display: none;
-}
-.pnl-legend {
+.pnl-by-rule ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
+  flex-direction: column;
+  gap: 20px;
 }
-.pnl-legend i {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-small);
-  border: 1px solid var(--border);
-  vertical-align: -2px;
+.pnl-by-rule li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--gap-small);
+  font-size: var(--font-medium);
 }
-@container pnl (max-width: 620px) {
-  .pnl .page-header .field {
-    min-width: 0;
-    width: 100%;
+.pnl-by-rule .number {
+  font-weight: var(--weight-medium);
+}
+.pnl-by-rule .meter {
+  grid-column: 1 / -1;
+}
+.trade-history-panel {
+  grid-area: history;
+  padding: var(--gap-medium) 0 0;
+  gap: 0;
+}
+.trade-history-panel > :not(.table-wrap, .trade-rows, .more-button) {
+  padding: 4px var(--gap-large);
+}
+.trade-history-panel > .muted {
+  padding-bottom: var(--gap-large);
+}
+.trade-history-panel table.data th {
+  border-top: 0;
+}
+.trade-history-panel table.data td {
+  height: 44px;
+}
+.trade-history-panel table.data .number {
+  font-size: var(--font-medium);
+}
+.trade-history-panel table.data tr:last-child td {
+  border-bottom: 0;
+}
+.trade-history-panel .more-button {
+  margin: var(--gap-medium) 0;
+}
+.trade-history-panel b {
+  font-weight: var(--weight-semibold);
+}
+.trade-rows {
+  margin-top: var(--gap-small);
+}
+.trade-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-medium);
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.trade-rows div > .number {
+  display: block;
+  margin-top: 3px;
+}
+
+@media (max-width: 1100px) {
+  .pnl {
+    grid-template:
+      'figures figures'
+      'curve curve'
+      'month rules'
+      'history history' / minmax(0, 1fr) minmax(0, 1fr);
   }
-  .pnl .panel {
-    padding: 12px;
+  .curve-stage {
+    min-height: 260px;
   }
-  .pnl-calendar {
-    border-spacing: 3px;
-    margin: 0 -3px;
-    width: calc(100% + 6px);
+  .page-actions .field > :last-child {
+    flex: 1;
   }
-  .pnl-calendar th {
-    padding: 0 4px;
-    font-size: var(--font-tiny);
+}
+@media (max-width: 760px) {
+  .pnl {
+    grid-template:
+      'figures'
+      'curve'
+      'month'
+      'rules'
+      'history' / minmax(0, 1fr);
   }
-  .pnl-day {
-    height: 52px;
-    padding: 4px;
-    border-radius: var(--radius-medium);
-  }
-  .pnl-day .wide {
-    display: none;
-  }
-  .pnl-day .narrow {
-    display: block;
-    font-size: var(--font-tiny);
-    letter-spacing: -0.03em;
+  .curve-stage {
+    min-height: 200px;
+    padding-right: 56px;
   }
 }

@@ -92,37 +92,6 @@ export function move(state: TabsState, id: string, step: -1 | 1): TabsState {
   return { ...state, tabs }
 }
 
-/**
- * Which tabs fit in `room` px. Tabs shrink from 216 px to 150 px (the active one keeps 206); the rest go
- * into "N more". The active tab always stays visible: it swaps with the last visible one.
- */
-export function fit(
-  tabs: string[],
-  active: string,
-  room: number,
-): { visible: string[]; overflow: string[]; width: number; activeWidth: number } {
-  const tabCount = tabs.length
-  if (!tabCount) return { visible: [], overflow: [], width: 216, activeWidth: 216 }
-  let width = Math.min(216, room / tabCount)
-  let activeWidth = width
-  if (width < 206 && tabCount > 1) {
-    activeWidth = 206
-    width = (room - 206) / (tabCount - 1)
-  }
-  if (width >= 150) return { visible: tabs, overflow: [], width, activeWidth }
-  const count = Math.max(1, Math.floor((room - 150 - 206) / 150) + 1)
-  let visible = tabs.slice(0, count)
-  let overflow = tabs.slice(count)
-  if (overflow.includes(active)) {
-    const last = visible[visible.length - 1]
-    visible = visible.slice(0, -1).concat(active)
-    overflow = overflow
-      .filter((instrumentId) => instrumentId !== active)
-      .concat(last === undefined ? [] : [last])
-  }
-  return { visible, overflow, width: 150, activeWidth: 206 }
-}
-
 // ------------------------------------------------------------------ store (saved in this browser)
 
 const KEY = 'desk.live.tabs'

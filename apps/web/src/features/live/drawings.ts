@@ -20,7 +20,6 @@ export const POINTS = {
 } as const
 
 export type Tool = keyof typeof POINTS
-export type LineTool = 'trend' | 'arrow' | 'ray' | 'extended' | 'level' | 'vertical' | 'box'
 /** What the mouse does on the chart. Measure and zoom leave nothing behind. */
 export type Mode = Tool | 'cursor' | 'measure' | 'zoom'
 
@@ -100,9 +99,7 @@ interface Options {
   stay: boolean
   /** Nothing can be moved or removed. */
   locked: boolean
-  /** The last choice of each group. */
-  line: LineTool
-  position: 'long' | 'short'
+  /** The last one that was placed. */
   emoji: string
   colour: Colour
 }
@@ -111,13 +108,10 @@ const DEFAULTS: Options = {
   magnet: false,
   stay: false,
   locked: false,
-  line: 'trend',
-  position: 'long',
   emoji: '🎯',
   colour: 'info',
 }
 
-export const LINES: LineTool[] = ['trend', 'arrow', 'ray', 'extended', 'level', 'vertical', 'box']
 export const EMOJI = [
   '🎯',
   '🚀',
@@ -148,8 +142,6 @@ export function savedOptions(): Options {
     magnet: saved.magnet === true,
     stay: saved.stay === true,
     locked: saved.locked === true,
-    line: LINES.find((option) => option === saved.line) ?? DEFAULTS.line,
-    position: saved.position === 'short' ? 'short' : 'long',
     emoji: EMOJI.find((option) => option === saved.emoji) ?? DEFAULTS.emoji,
     colour: COLOURS.find((option) => option === saved.colour) ?? DEFAULTS.colour,
   }
@@ -208,9 +200,9 @@ export const useDrawings = create<DrawStore>()((set, get) => ({
   },
   option: (changes) => {
     set(changes)
-    const { magnet, stay, locked, line, position, emoji, colour } = get()
+    const { magnet, stay, locked, emoji, colour } = get()
     try {
-      localStorage.setItem(OPTIONS, JSON.stringify({ magnet, stay, locked, line, position, emoji, colour }))
+      localStorage.setItem(OPTIONS, JSON.stringify({ magnet, stay, locked, emoji, colour }))
     } catch {
       // storage unavailable: the choice still holds for this visit
     }

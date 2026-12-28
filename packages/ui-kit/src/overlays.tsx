@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 
-import { Button } from './controls'
+import { Button, IconButton, type DotTone } from './controls'
+import { Icon, type IconName } from './icons'
 import type { MenuAt } from './menuPlace'
 
 /** A modal dialog: focus starts on Cancel (or the first field), Tab stays inside, Esc or the scrim cancels, and focus
@@ -10,6 +11,9 @@ export function Dialog({
   text,
   onCancel,
   focusField = false,
+  wide = false,
+  icon,
+  closeButton = false,
   children,
 }: {
   title: string
@@ -17,6 +21,11 @@ export function Dialog({
   text?: ReactNode
   onCancel: () => void
   focusField?: boolean
+  wide?: boolean
+  /** A picture on a tile, over the title. */
+  icon?: { name: IconName; tone: DotTone }
+  /** A cross beside the title, for a dialog without a Cancel button. */
+  closeButton?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -41,7 +50,7 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className="dialog"
+        className={wide ? 'dialog wide-dialog' : 'dialog'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -60,9 +69,17 @@ export function Dialog({
           items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
         }}
       >
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {text && <p>{text}</p>}
+        {icon && (
+          <span className="icon-tile" data-tone={icon.tone}>
+            <Icon name={icon.name} size={22} />
+          </span>
+        )}
+        <div className="dialog-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {text && <p>{text}</p>}
+          </div>
+          {closeButton && <IconButton label="Close" icon="x" onClick={onCancel} />}
         </div>
         {children}
       </div>
@@ -122,37 +139,41 @@ export function DialogButtons({
 export function Menu({
   position,
   label,
-  wide = false,
   onClose,
   children,
 }: {
   position: MenuAt
   label: string
-  wide?: boolean
   onClose: () => void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // The page around it can be drawn again many times a second (live prices), each time with a new onClose. That must
+  // not move the focus.
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     const first = ref.current?.querySelector<HTMLElement>('input, button')
     first?.focus()
     const onDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose()
+      if (ref.current && !ref.current.contains(event.target as Node)) closeRef.current()
     }
     document.addEventListener('pointerdown', onDown)
     return () => {
       document.removeEventListener('pointerdown', onDown)
       if (back?.isConnected) back.focus()
     }
-  }, [onClose])
+  }, [])
   return (
     <div
       ref={ref}
-      className={`menu${wide ? ' wide-menu' : ''}`}
+      className="menu"
       role="menu"
       aria-label={label}
-      style={{ left: position.x, top: position.y }}
+      style={{ left: position.x, top: position.y, '--menu-top': `${String(position.y)}px` } as CSSProperties}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()

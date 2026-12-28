@@ -1,17 +1,21 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { isMissingApi } from '@desk/api-client'
-import { ErrorBanner, Figures, Loading, Notice, PageHeader, SelectField } from '@desk/ui-kit'
+import { ErrorBanner, Figures, LoadError, Loading, SelectField } from '@desk/ui-kit'
 import { useDisplaySettings } from '../../lib/displaySettings'
+import { PageTop } from '../../shared/PageTop'
 import { useRegistry } from '../../shared/registry'
+import { useStrategyPnl, type StrategyPnl } from '../../shared/strategyPnl'
 import { inr, tone } from '../../shared/trading'
 import { Calendar } from './Calendar'
-import { History } from './History'
-import { todayInIndia, useStrategyPnl, type StrategyPnl } from './pnlCalendar'
+import { PnlByRule } from './PnlByRule'
+import { todayInIndia } from './pnlCalendar'
+import { biggestFall } from './curvePoints'
+import { ReturnCurve } from './ReturnCurve'
+import { TradeHistory } from './TradeHistory'
 import './pnl.css'
 
-/** Profit and loss of one strategy's closed paper trades: a month by day, and every trade. */
+/** Profit and loss of one strategy's closed paper trades: how it adds up, a month by day, and every trade. */
 export function PnlPage() {
   const registry = useRegistry()
   const [params, setParams] = useSearchParams()
@@ -20,12 +24,12 @@ export function PnlPage() {
   const pnl = useStrategyPnl(picked?.strategyId)
 
   return (
-    <div className="stack pnl">
-      <PageHeader
+    <>
+      <PageTop
         title="P&L"
         subtitle="Closed paper trades, after costs"
         actions={
-          rows.length > 0 && (
+          rows.length > 1 && (
             <SelectField
               label="Strategy"
               value={picked?.strategyId}
@@ -43,18 +47,14 @@ export function PnlPage() {
         }
       />
       <ErrorBanner error={registry.error} />
-      {isMissingApi(pnl.error) ? (
-        <Notice>P&L needs a newer backend. Update the backend and restart it.</Notice>
-      ) : (
-        <ErrorBanner error={pnl.error} />
-      )}
+      {pnl.error && <LoadError error={pnl.error} missing="P&L needs" />}
       {registry.isSuccess && !rows.length && <p className="muted">There are no strategies yet.</p>}
       {pnl.data ? (
         <Results key={pnl.data.strategyId} data={pnl.data} />
       ) : (
         (registry.isPending || (picked && pnl.isPending)) && <Loading height={400} />
       )}
-    </div>
+    </>
   )
 }
 
@@ -64,17 +64,21 @@ function Results({ data }: { data: StrategyPnl }) {
   const today = todayInIndia()
   const [month, setMonth] = useState(today.slice(0, 7))
   const [day, setDay] = useState<string | null>(null)
-  const { total } = data
+  const { total, days } = data
+  const fall = biggestFall(days)
+  const best = Math.max(0, ...days.map((result) => result.pnl))
+  const won = days.filter((result) => Math.round(result.pnl) > 0).length
   return (
-    <>
+    <div className="pnl">
       <Figures
         items={[
           { label: 'Total P&L', value: inr(total.pnl), tone: tone(total.pnl) },
-          { label: 'Closed trades', value: total.trades },
-          { label: 'Won', value: total.won },
-          { label: 'Lost', value: total.lost },
+          { label: 'Winning days', value: `${String(won)} of ${String(days.length)}` },
+          { label: 'Biggest fall', value: inr(fall), tone: tone(fall) },
+          { label: 'Best day', value: inr(best), tone: tone(best) },
         ]}
       />
+      <ReturnCurve days={days} today={today} />
       <Calendar
         data={data}
         today={today}
@@ -86,16 +90,18 @@ function Results({ data }: { data: StrategyPnl }) {
         day={day}
         onDay={setDay}
       />
-      <History
+      {/* an older backend does not send it */}
+      {data.rules && <PnlByRule results={data.rules} month={month} />}
+      <TradeHistory
         key={day}
         strategyId={data.strategyId}
-        count={(day ? data.days.find((result) => result.day === day) : total)?.trades ?? 0}
+        count={(day ? days.find((result) => result.day === day) : total)?.trades ?? 0}
         day={day}
         timeZone={timeZone}
         onAll={() => {
           setDay(null)
         }}
       />
-    </>
+    </div>
   )
 }

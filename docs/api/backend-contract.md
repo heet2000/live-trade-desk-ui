@@ -1,10 +1,10 @@
 # What this app expects from the backend: API contract
 
-Version 4 · 28 December 2026
+Version 5 · 28 December 2026
 
 The backend is the **Live-Trading-Dashboard** repository (github.com/heet2000/Live-Trading-Dashboard). It runs strategies
-on paper at live market prices (today one, **Gold Petal Plan B**). This app has four pages: **Live paper trade** (home), **Strategies**, **P&L** and
-**Settings**. A change to anything below needs a matching change in the other repository.
+on paper at live market prices (today one, **Gold Petal Plan B**). This app has five pages: **Live** (home), **Strategies**, **P&L**, **Desk
+health** and **Settings**. A change to anything below needs a matching change in the other repository.
 
 ---
 
@@ -27,6 +27,7 @@ which it labels "about".
 |---|---|
 | `GET /api/v1/strategies` | `StrategyOut[]`: today one row, Gold Petal Plan B |
 | `GET /api/v1/strategies/{id}` | `StrategyOut`; 404 for an unknown id |
+| `GET /api/v1/strategies/{id}/rules` | `StrategyRules`: the rules as data; 404 `RULES_NOT_FOUND` for a strategy without them. Without it (also an older backend) the page shows the PDF alone |
 | `GET /api/v1/strategies/{id}/rules.pdf` | the owner's rule book, `application/pdf`, exactly as they wrote it |
 | `GET /api/v1/strategies/{id}/pnl` | `StrategyPnl`: the result by day and month; 404 for an unknown id |
 | `GET /api/v1/strategies/{id}/trades?day&cursor&limit` | `TradePage`: the closed paper trades, a page at a time; 404 for an unknown id |
@@ -46,11 +47,21 @@ which it labels "about".
 `state` is `PAPER_TRADING` or `PAUSED`. The "Open trades" figure counts Live trades (section 3) by `strategyId`, so
 `LiveTrade.strategyId` equals this id.
 
-`StrategyPnl`: `{"strategyId", "currency", "total", "months", "days"}`.
+`StrategyRules`: `{"strategyId", "shortName", "version", "rules", "chapters"}`.
+
+- `rules`: `{"name", "longName", "strategyName", "idea", "sides", "opensAt", "summary", "facts", "chapter"}`.
+  `strategyName` is the short label of its trades and next entries (section 3.2). `opensAt` is set for a rule that waits
+  for a time and not for a price. `summary` (the most important) and `facts` (all) are `[{"label", "text"}]`; every rule
+  of a book has the same labels in `facts`.
+- `chapters`: `{"number", "title", "page"}`; `page` is the page in the PDF, from 1.
+
+`StrategyPnl`: `{"strategyId", "currency", "total", "months", "days", "rules"}`.
 
 - `total`: `{"pnl", "trades", "won", "lost"}`, in rupees after costs. A trade that made exactly 0 is neither won nor lost.
 - `months` (`"month": "2026-12"`) and `days` (`"day": "2026-12-30"`): the same four numbers for each month and day with
   a closed trade, oldest first. A trade counts on the MCX trading date (India) on which it was closed.
+- `rules`: `{"month", "strategyName", "pnl", "trades", "won", "lost"}`, one for each rule and month. An older backend
+  leaves it out: no "P&L by rule".
 
 `TradePage`: `{"trades", "nextCursor"}`. `limit` is 50 unless given. `day` (`2026-12-30`) gives the trades of one day.
 To get older ones, send `nextCursor` back as `cursor`; `null`: that was all. A cursor the backend does not know answers
@@ -95,6 +106,7 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 | `currency` | `"INR"` | always rupees |
 | `feed` | `{status: "live" \| "stale" \| "offline", lastTickAt: string \| null}` | `stale` when no price arrived for 5 s while a market of an open trade is open. `offline` when a trade is open and the engine has been silent for more than 15 s: nothing checks stops and targets, and the page says so |
 | `strategiesRunning` | int | strategies in paper trading, for "waiting for a signal" |
+| `strategiesPaused` | int | strategies that a person stopped or paused. More than 0: the page offers **Start again**. An older backend leaves it out; the kill switch is then locked, because that backend closes every trade |
 | `instruments` | `LiveInstrument[]` | instruments with an open trade, a trade closed today, or a running strategy |
 
 `LiveInstrument`
@@ -114,15 +126,17 @@ backend's OpenAPI schema (`make gen-types`) and match this section.
 | `lastPriceAt` | string \| null | time of `last` |
 | `bookedToday` | number | rupees booked today in this instrument, after costs |
 | `trades` | `LiveTrade[]` | open trades, oldest first |
-| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each and the text under it says it in words. Sent again with every snapshot, so a new price shows at once. Still there while new trades are held back, then with `heldBack: true`. Empty while the market is closed or the engine is not running. An older backend leaves it out: no lines |
+| `plannedEntries` | `LivePlannedEntry[]` | the next entry of each rule and side, for any strategy: the chart draws a dashed line for each, and a card or a list under the chart says it in words. Sent again with every snapshot, so a new price shows at once. Still there while new trades are held back, then with `heldBack: true`. Empty while the market is closed or the engine is not running. An older backend leaves it out: no lines |
 | `entriesNote` | string \| null | a sentence beside the next entries: why they cannot trade now, or why there are none. `null` or left out: nothing to say |
+| `heldBack` | string \| null | why no new trade opens in it now; reads well after "because" |
+| `contractDaysLeft` | int \| null | trading days until the contract ends, today not counted; 0: today is the last. Left out or `null`: not known |
 | `closedToday` | `LiveClosedTrade[]` | trades closed today (India trading day), newest first |
 
 `LivePlannedEntry`: `{strategyId, strategyName, side: "buy" | "sell", price, trigger: "touch" | "candle_close",
 candle: string | null, note, heldBack?}`. `buy` opens above `price`, `sell` below it; with `candle_close` a candle of the length
 `candle` ("5m") must close beyond it first. `note` says where the price comes from ("Checkpoint 10:30"). A strategy
-without a price to wait for sends nothing. `heldBack: true`: the price is only to look at, no new trade may open now; the
-line says "on hold" and `entriesNote` gives the reason.
+without a price to wait for sends nothing. `heldBack: true`: the price is only to look at, no new trade may open now;
+`entriesNote` gives the reason.
 
 `LiveTrade`
 
@@ -130,13 +144,14 @@ line says "on hold" and `entriesNote` gives the reason.
 |---|---|---|
 | `tradeKey` | string | opaque, URL-safe, unique, stable for the trade's life (for example `gp-1842`) |
 | `strategyId` | string | the strategy's id (section 2) |
-| `strategyName` | string | short label for rows and filter chips ("HAB", "MRB", "Trend Trade") |
+| `strategyName` | string | short label for rows and chart lines ("HAB", "MRB", "Trend Trade") |
 | `side` | `"buy" \| "sell"` | |
 | `qty` | number | units still open |
 | `qtyOpened` | number | units at entry |
 | `entry` | number | average entry price |
 | `stop` | number | current stop |
-| `target` | number \| null | null: exits on a trailing stop only |
+| `target` | number \| null | null: exits on its stop or an exit signal only |
+| `trails` | bool | the stop follows the price. `false` without a target: the page writes "None", else "Trails" |
 | `initialRisk` | number | price distance entry → first stop (> 0), for R multiples |
 | `openedAt` | string (UTC) | |
 | `status` | `"open" \| "closing" \| "close_failed"` | `closing` while a close is in flight |
@@ -195,8 +210,17 @@ Answer 202 `{"accepted": [tradeKeys…]}`. Errors: 404 `INSTRUMENT_NOT_FOUND`, 5
 
 ### 3.7 `POST /api/v1/live/kill-switch`
 
-Body `{"confirm": "STOP"}` (exactly; else 422 `CONFIRM_REQUIRED`). Closes **every** open trade at market
-and pauses the strategy for the rest of today's trading day. Closed trades get `reason: "kill_switch"`. Answer 202 `{"accepted": [tradeKeys…]}`. Write it to the audit trail.
+Body `{"confirm": "STOP", "closeTrades": boolean, "untilResumed": boolean}` (`confirm` exactly; else 422
+`CONFIRM_REQUIRED`). No strategy opens a new trade from then on.
+
+- `closeTrades: true` closes **every** open trade at market, with `reason: "kill_switch"`; `false` keeps them, and the
+  engine goes on checking their stops.
+- `untilResumed: true` lasts until a person starts trading again; `false` ends with today's trading day.
+- Left out, both are as before: trades close, for today. This app always sends both, with `untilResumed: true`.
+
+Answer 202 `{"accepted": [tradeKeys…]}`: the trades that are closing. It is in the audit trail.
+
+`POST /api/v1/live/resume` (no body) starts every stopped strategy again, on paper. Answer `{"strategies": [strategyIds…]}`, those that were stopped.
 
 ### 3.8 `GET /api/v1/live/trades/{tradeKey}/prices?points=60` → `{"points": [{"t": string, "p": number}]}`
 
@@ -250,7 +274,7 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
 - On subscribe (and `resync`): a `snapshot` with the last 200 trades, `[]` when there are none. Then `delta` frames
   with the ticks since the frame before, usually one; a slow browser gets more in one frame.
 - `marketOpen` of a tick: `false` when its exchange is closed and the broker sent the last value again. The page then says
-  "Market closed", keeps the price on top, and puts the tick into no candle and not into the list. Left out: open.
+  "Market closed", keeps the price on top, and puts the tick into no candle. Left out: open.
 - `tick`: `{"id", "at", "time", "price", "qty", "volume", "bid", "ask", "marketOpen"}`. `id` only goes up; a tick can come twice (after a
   reconnect), the frontend drops the second by `id`. `at` is when it reached the desk, in ms since 1970 UTC;
   `time` is the exchange's time of the trade in epoch **seconds**: it decides the candle. `qty` is
@@ -283,12 +307,13 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
   `GET /api/auth/options`.
 - Live: `GET /api/v1/live`, `POST /api/v1/live/trades/{tradeKey}/close`, `PATCH /api/v1/live/trades/{tradeKey}/levels`,
   `GET /api/v1/live/trades/{tradeKey}/prices`, `POST /api/v1/live/instruments/{instrumentId}/close-all`,
-  `POST /api/v1/live/kill-switch`, WebSocket `/api/v1/ws`.
+  `POST /api/v1/live/kill-switch`, `POST /api/v1/live/resume`, WebSocket `/api/v1/ws`.
 - Charts: `GET /api/v1/charts`, `GET /api/v1/charts/{instrumentId}/candles`.
 - Drawings: `GET /api/v1/drawings`, `PUT /api/v1/drawings/{instrumentId}`.
-- Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules.pdf`,
+- Strategies: `GET /api/v1/strategies`, `/api/v1/strategies/{id}`, `/api/v1/strategies/{id}/rules`,
+  `/api/v1/strategies/{id}/rules.pdf`,
   `/api/v1/strategies/{id}/pnl`, `/api/v1/strategies/{id}/trades`.
-- The desk: `GET /api/v1/health`, `GET /api/v1/activity`, `GET` and `PUT /api/v1/risk`.
+- The desk: `GET /api/v1/health`, `GET /api/v1/activity/day`, `GET` and `PUT /api/v1/risk`.
 - Settings: `GET` and `PUT /api/settings`.
 - The broker (in Settings; today FYERS): `GET /api/v1/fyers`, `PUT /api/v1/fyers/config`, `POST /api/v1/fyers/login`,
   `POST` and `DELETE /api/v1/fyers/token`, `GET /api/v1/fyers/datasets`, `GET /api/v1/fyers/gaps`, `PUT /api/v1/fyers/sync-options`,
@@ -307,7 +332,7 @@ generates the types from the result.
 
 Every instrument with candles: `[{"instrumentId", "name", "description", "exchange", "priceDecimals", "lastDay",
 "last", "prevClose"}]`. `lastDay` (date in India), `last` and `prevClose` (the close of the day before) can be `null`.
-They fill the "+" menu; an instrument in no `live:summary` frame gets a tab with its chart and no trades.
+They fill the "Open a tab" window; an instrument in no `live:summary` frame gets a tab with its chart and no trades.
 
 ### 7.2 `GET /api/v1/charts/{instrumentId}/candles?timeframe=5m&before=<epoch s>&limit=500`
 
@@ -344,24 +369,27 @@ compares both at sign-in, when its tab is shown again and a second after a drawi
 
 ### 8.1 `GET /api/v1/health`
 
-`{"status", "checkedAt", "parts", "numbers"}`. Asked every 10 seconds while the page is open.
+`{"status", "checkedAt", "parts", "numbers", "priceFeed"}`. Asked every 10 seconds while the page is open.
 
 - `parts`: `[{"key", "name", "status", "message", "lastSeen"}]`. `status` is `ok`, `warning` or `down`; the page shows
   `name` and `message` as they come. `lastSeen` can be `null`.
 - `numbers`: `requests`, `failedRequests`, `requestP95Ms`, `queryP95Ms`, `openPages`, `engineStepMs`, `lastPriceAgeS`,
   `pricesWaiting`, `jobsWaiting`, `jobsGivenUp`, `oldestJobS`, `alertsLost`, `taskRestarts`. `null`: not known, shown
   as a dash.
+- `priceFeed`: `{"opensAt", "closesAt", "drops", "staleAfterS"}`: the trading day (both times `null` on a day without
+  trading) and the moments today at which live prices stopped, oldest first. `null` or left out: not known, no time line.
 
 ### 8.2 `GET /api/v1/fyers/gaps`
 
 `[{"name", "description", "first", "last", "missing", "missingCount", "early", "earlyCount"}]`, one row for each index and
 commodity with a price file. `missing` and `early` are the newest days, oldest first; the counts are of all.
 
-### 8.3 `GET /api/v1/activity?who=everyone&cursor=…`
+### 8.3 `GET /api/v1/activity/day?day=2026-12-28&who=everyone`
 
-`{"items": [{"key", "at", "kind", "message", "actor"}], "nextCursor"}`, newest first. `who`: `everyone`, `people` or
-`rules`. `actor` is the email of the person who did it, `null` when the rules did. The page has a word for each `kind`
-it knows and shows a new one as it is. `cursor` works as in section 2.
+`{"day", "previousDay", "groups": [{"kind", "message", "actor", "count", "times"}]}`. Without `day`: today in India.
+The same thing by the same person is one group; `times` are its newest moments, newest first, and `count` is all of
+them. `previousDay` is the newest earlier day with something in it, or `null`. `who`: `everyone`, `people` or `rules`.
+`actor` is the email of the person who did it, `null` when the rules did.
 
 ---
 

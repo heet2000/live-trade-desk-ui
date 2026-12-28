@@ -40,13 +40,13 @@ const unclear = (names: string[]) =>
 it('every CSS class, keyframe and container has a clear name', () => {
   expect(Object.keys(stylesheets).length).toBeGreaterThan(4)
   const names = Object.values(stylesheets).flatMap(namesOfCss)
-  expect(names).toEqual(expect.arrayContaining(['live-trade-name', 'live-toast-enter', 'button-secondary']))
+  expect(names).toEqual(expect.arrayContaining(['trade-card-head', 'toast-enter', 'button-secondary']))
   expect(unclear(names)).toEqual([])
 })
 
 it('every class in a component has a clear name', () => {
   const names = Object.values(components).flatMap(namesOfTsx)
-  expect(names).toEqual(expect.arrayContaining(['live-trade-name', 'page-title']))
+  expect(names).toEqual(expect.arrayContaining(['trade-card-head', 'page-title']))
   expect(unclear(names)).toEqual([])
 })
 

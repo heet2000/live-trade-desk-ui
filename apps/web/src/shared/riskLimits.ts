@@ -25,27 +25,31 @@ export function useSaveRisk() {
 
 export type LimitName = 'dailyLossPercent' | 'maxDrawdownPercent' | 'maxOpenTrades' | 'trendRiskPercent'
 
-export const LIMITS: { name: LimitName; label: string; note: string; whole?: boolean }[] = [
+export const LIMITS: { name: LimitName; label: string; unit: string; note: string; whole?: boolean }[] = [
   {
     name: 'dailyLossPercent',
-    label: 'Daily loss limit, %',
-    note: 'No new trades today once the account is down this much since the day began, open trades included.',
+    label: 'Daily loss limit',
+    unit: '%',
+    note: 'No new trades today once the account is down this much.',
   },
   {
     name: 'maxDrawdownPercent',
-    label: 'Drawdown limit, %',
-    note: 'No new trades once the account is this much below its highest value.',
+    label: 'Drawdown limit',
+    unit: '%',
+    note: 'No new trades this far below the highest value.',
   },
   {
     name: 'maxOpenTrades',
     label: 'Most open trades',
+    unit: 'trades',
     note: 'Counted over all rules together.',
     whole: true,
   },
   {
     name: 'trendRiskPercent',
-    label: 'Most a trend trade may lose, %',
-    note: 'Of the balance, at its stop. Empty: the size of the rule book.',
+    label: 'Most a trend trade may lose',
+    unit: '%',
+    note: 'Of the balance, at its stop.',
   },
 ]
 

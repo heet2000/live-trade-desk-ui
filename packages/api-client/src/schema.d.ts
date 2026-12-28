@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Of Day
+         * @description One day, equal lines put together: what happened, how often and when.
+         */
+        get: operations["activity_of_day_api_v1_activity_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charts": {
         parameters: {
             query?: never;
@@ -500,9 +520,30 @@ export interface paths {
         put?: never;
         /**
          * Kill Switch
-         * @description Close every trade and pause every strategy for today.
+         * @description Pause every strategy, for today or until a person starts it again, and close every trade unless
+         *     `closeTrades` is false.
          */
         post: operations["kill_switch_api_v1_live_kill_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume
+         * @description Start every paused strategy again, on paper. The rules and the risk limits still decide what trades.
+         */
+        post: operations["resume_api_v1_live_resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -647,6 +688,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/strategies/{strategy_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Strategy Rules
+         * @description The rule book in short: every rule in a few words, and the chapters of the PDF.
+         */
+        get: operations["strategy_rules_api_v1_strategies__strategy_id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/strategies/{strategy_id}/rules.pdf": {
         parameters: {
             query?: never;
@@ -732,6 +793,50 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        /** ActivityDay */
+        ActivityDay: {
+            /**
+             * Day
+             * Format: date
+             * @description a day in India
+             */
+            day: string;
+            /**
+             * Groups
+             * @description the one that happened last comes first
+             */
+            groups: components["schemas"]["ActivityGroup"][];
+            /**
+             * Previousday
+             * @description the last day before with something in it; null: none
+             */
+            previousDay: string | null;
+        };
+        /**
+         * ActivityGroup
+         * @description The same thing, by the same person, on one day: one line of the page.
+         */
+        ActivityGroup: {
+            /**
+             * Actor
+             * @description the email of the person who did it; null: the desk itself
+             */
+            actor: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @description as in the list of single items
+             */
+            kind: string;
+            /** Message */
+            message: string;
+            /**
+             * Times
+             * @description when it happened, newest first; at most the newest 100
+             */
+            times: string[];
+        };
         /** ActivityItem */
         ActivityItem: {
             /**
@@ -789,6 +894,18 @@ export interface components {
              * @default true
              */
             telegram_stops: boolean;
+        };
+        /** BookChapter */
+        BookChapter: {
+            /** Number */
+            number: number;
+            /**
+             * Page
+             * @description its page in the PDF, from 1
+             */
+            page: number;
+            /** Title */
+            title: string;
         };
         /** CandleGaps */
         CandleGaps: {
@@ -1491,6 +1608,11 @@ export interface components {
              * @description newest first; the day is an India day
              */
             closedToday: components["schemas"]["LiveClosedTrade"][];
+            /**
+             * Contractdaysleft
+             * @description trading days after today in the contract that is traded; null: it has no contract, or it is not known
+             */
+            contractDaysLeft?: number | null;
             /** Description */
             description: string;
             /**
@@ -1500,6 +1622,11 @@ export interface components {
             entriesNote?: string | null;
             /** Exchange */
             exchange: string;
+            /**
+             * Heldback
+             * @description why no rule may open a new trade now, also while the market is closed; it reads well after `because`. Null: new trades may open
+             */
+            heldBack?: string | null;
             /**
              * Instrumentid
              * @description URL-safe id, e.g. MCX-GOLDPETAL
@@ -1539,11 +1666,23 @@ export interface components {
         /** LiveKillIn */
         LiveKillIn: {
             /**
+             * Closetrades
+             * @description false: open trades stay, with their stops and targets
+             * @default true
+             */
+            closeTrades: boolean;
+            /**
              * Confirm
              * @description must be exactly "STOP"
              * @default
              */
             confirm: string;
+            /**
+             * Untilresumed
+             * @description true: the strategies stay paused until a person starts them again; false: until the next trading day
+             * @default false
+             */
+            untilResumed: boolean;
         };
         /** LiveLevelsIn */
         LiveLevelsIn: {
@@ -1612,6 +1751,14 @@ export interface components {
             /** Points */
             points: components["schemas"]["LivePricePoint"][];
         };
+        /** LiveResumed */
+        LiveResumed: {
+            /**
+             * Strategies
+             * @description ids of the strategies that were paused and trade again
+             */
+            strategies: string[];
+        };
         /** LiveSnapshot */
         LiveSnapshot: {
             /**
@@ -1628,6 +1775,11 @@ export interface components {
             feed: components["schemas"]["LiveFeed"];
             /** Instruments */
             instruments: components["schemas"]["LiveInstrument"][];
+            /**
+             * Strategiespaused
+             * @description they open no new trade; `/api/v1/live/resume` starts them again
+             */
+            strategiesPaused?: number;
             /** Strategiesrunning */
             strategiesRunning: number;
         };
@@ -1740,6 +1892,11 @@ export interface components {
              * @description stable id: gp- and the engine's trade id
              */
             tradeKey: string;
+            /**
+             * Trails
+             * @description true: there is no target, the stop follows the price
+             */
+            trails?: boolean;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1796,6 +1953,36 @@ export interface components {
              * @description rupees booked, after costs
              */
             pnl: number;
+            /** Trades */
+            trades: number;
+            /**
+             * Won
+             * @description trades that made money
+             */
+            won: number;
+        };
+        /** PnlRuleMonth */
+        PnlRuleMonth: {
+            /**
+             * Lost
+             * @description trades that lost money
+             */
+            lost: number;
+            /**
+             * Month
+             * @description YYYY-MM, India
+             */
+            month: string;
+            /**
+             * Pnl
+             * @description rupees booked, after costs
+             */
+            pnl: number;
+            /**
+             * Strategyname
+             * @description the rule that opened the trades, as in `trades`
+             */
+            strategyName: string;
             /** Trades */
             trades: number;
             /**
@@ -1892,6 +2079,29 @@ export interface components {
             unit: string;
         };
         /**
+         * PriceFeedToday
+         * @description The live prices of today, a day in India.
+         */
+        PriceFeedToday: {
+            /** Closesat */
+            closesAt: string | null;
+            /**
+             * Drops
+             * @description when the prices got too old and the desk connected again by itself, oldest first
+             */
+            drops: string[];
+            /**
+             * Opensat
+             * @description when the market opens today; null: it stays closed
+             */
+            opensAt: string | null;
+            /**
+             * Staleafters
+             * @description older than this many seconds is too old
+             */
+            staleAfterS: number;
+        };
+        /**
          * RiskAccount
          * @description At the last finished candle, in rupees.
          */
@@ -1973,6 +2183,16 @@ export interface components {
              */
             trendRiskPercent?: number | null;
         };
+        /** RuleFact */
+        RuleFact: {
+            /**
+             * Label
+             * @description e.g. Entry
+             */
+            label: string;
+            /** Text */
+            text: string;
+        };
         /** SignInOptions */
         SignInOptions: {
             /**
@@ -2018,9 +2238,69 @@ export interface components {
              * @description months with a closed trade, oldest first
              */
             months: components["schemas"]["PnlMonth"][];
+            /**
+             * Rules
+             * @description each rule in each month with a closed trade of it, oldest first
+             */
+            rules?: components["schemas"]["PnlRuleMonth"][];
             /** Strategyid */
             strategyId: string;
             total: components["schemas"]["PnlTotal"];
+        };
+        /** StrategyRule */
+        StrategyRule: {
+            /**
+             * Chapter
+             * @description its chapter in the book
+             */
+            chapter: number;
+            /**
+             * Facts
+             * @description all facts, for a table: every rule of the book has the same labels in the same order
+             */
+            facts: components["schemas"]["RuleFact"][];
+            /**
+             * Idea
+             * @description one short sentence
+             */
+            idea: string;
+            /** Longname */
+            longName: string;
+            /**
+             * Name
+             * @description as the rule book names it
+             */
+            name: string;
+            /**
+             * Opensat
+             * @description when it opens a trade, for a rule that waits for a time; null: it waits for a price
+             */
+            opensAt: string | null;
+            /** Sides */
+            sides: ("buy" | "sell")[];
+            /**
+             * Strategyname
+             * @description the short label that trades and next entries have
+             */
+            strategyName: string;
+            /**
+             * Summary
+             * @description the few facts for a small card
+             */
+            summary: components["schemas"]["RuleFact"][];
+        };
+        /** StrategyRules */
+        StrategyRules: {
+            /** Chapters */
+            chapters: components["schemas"]["BookChapter"][];
+            /** Rules */
+            rules: components["schemas"]["StrategyRule"][];
+            /** Shortname */
+            shortName: string;
+            /** Strategyid */
+            strategyId: string;
+            /** Version */
+            version: number;
         };
         /** SystemHealth */
         SystemHealth: {
@@ -2032,6 +2312,8 @@ export interface components {
             numbers: components["schemas"]["HealthNumbers"];
             /** Parts */
             parts: components["schemas"]["HealthPart"][];
+            /** @description null: the database does not answer */
+            priceFeed?: components["schemas"]["PriceFeedToday"] | null;
             /**
              * Status
              * @description the worst of the parts
@@ -2394,6 +2676,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+        };
+    };
+    activity_of_day_api_v1_activity_day_get: {
+        parameters: {
+            query?: {
+                /** @description a day in India; left out: today */
+                day?: string | null;
+                /** @description people: only what a person did */
+                who?: "everyone" | "people" | "rules";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2930,6 +3246,47 @@ export interface operations {
             };
         };
     };
+    resume_api_v1_live_resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description required: a new UUID for every action of the user */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveResumed"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     close_api_v1_live_trades__trade_key__close_post: {
         parameters: {
             query?: never;
@@ -3254,6 +3611,46 @@ export interface operations {
                 };
             };
             /** @description STRATEGY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strategy_rules_api_v1_strategies__strategy_id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyRules"];
+                };
+            };
+            /** @description STRATEGY_NOT_FOUND, RULES_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;

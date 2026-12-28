@@ -8,7 +8,7 @@ import { instrument } from '../../test/liveData'
 import { mockApi, renderPage } from '../../test/mockPage'
 import { useChartView } from './chartView'
 import { movePoint } from './drawControl'
-import type { DrawLayer, Scene } from './drawLayer'
+import { DrawLayer, type Scene } from './drawLayer'
 import {
   followOtherTabs,
   NEW_SESSION,
@@ -18,8 +18,8 @@ import {
   type Drawing,
 } from './drawings'
 import PriceChart from './PriceChart'
-import { ToastView } from './ToastView'
-import { useToast } from './toastStore'
+import { ToastView } from '../../shared/ToastView'
+import { useToast } from '../../shared/toastStore'
 
 // The stand-in chart: a candle every 10 px from 0, the price is 200 - y. 30 candles of one minute.
 const NIFTY = 'NSE-NIFTY50-INDEX'
@@ -67,10 +67,19 @@ const pull = (...path: [number, number][]) => {
   })
   mouse('pointerup', ...(path.at(-1) ?? [0, 0]))
 }
-const tool = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+const tool = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const openMore = () => userEvent.click(screen.getByRole('button', { name: /^More tools/ }))
+/** A tool or a choice of the menu behind the last button. */
+const fromMenu = async (name: string | RegExp) => {
+  await openMore()
+  await userEvent.click(
+    screen.getByRole(/^(Reset|Zoom out|Remove)/.test(String(name)) ? 'menuitem' : 'menuitemradio', { name }),
+  )
+}
 const kept = (id = NIFTY) => savedDrawings()[id] ?? []
 const scene = () => {
-  const layer = FakeChart.last?.series.candles?.primitive as DrawLayer
+  const layer = FakeChart.last?.series.candles?.primitives.find((item) => item instanceof DrawLayer)
+  if (!layer) throw new Error('no drawings on the chart')
   layer.refresh()
   return (layer as unknown as { scene: Scene }).scene
 }
@@ -96,8 +105,7 @@ beforeEach(() => {
 describe('drawing on the chart', () => {
   it('a marked level is there again after the chart was closed, and only on its own instrument', async () => {
     const first = await show()
-    await tool('More lines')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Horizontal line' }))
+    await tool('Horizontal line')
     click(52, 90)
     expect(kept()).toMatchObject([
       { tool: 'level', points: [{ time: START + 300, price: 110 }], colour: 'info' },
@@ -111,7 +119,6 @@ describe('drawing on the chart', () => {
     gold.unmount()
     await show()
     expect(scene().levels).toEqual([{ y: 90, text: '110', colour: 'info' }])
-    expect(screen.getByRole('button', { name: 'Horizontal line' })).toBeInTheDocument() // the last one used
   })
 
   it('two clicks or one pull make a line; Esc gives up; the same place twice is one point', async () => {
@@ -129,7 +136,7 @@ describe('drawing on the chart', () => {
       { time: START + 120, price: 100 },
       { time: START + 360, price: 120 },
     ])
-    await tool('Fib retracement')
+    await fromMenu('Fib retracement')
     pull([10, 100], [50, 50], [90, 50])
     expect(kept()[1]).toMatchObject({
       tool: 'fib',
@@ -139,7 +146,7 @@ describe('drawing on the chart', () => {
 
   it('a pattern takes five clicks, the brush one stroke', async () => {
     await show()
-    await tool('XABCD pattern')
+    await fromMenu('XABCD pattern')
     for (const [x, y] of [
       [0, 100],
       [20, 50],
@@ -163,8 +170,7 @@ describe('drawing on the chart', () => {
 
   it('a short position comes with stop and target, which stay on their sides', async () => {
     await show()
-    await tool('Long or short')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Short position' }))
+    await fromMenu('Short position')
     click(20, 100)
     const [drawing] = kept()
     expect(drawing?.points).toEqual([
@@ -185,7 +191,7 @@ describe('drawing on the chart', () => {
 
   it('a text is typed on the chart, and can be changed', async () => {
     await show()
-    await tool('Text')
+    await fromMenu('Text')
     click(30, 80)
     await userEvent.type(screen.getByRole('textbox', { name: 'Text on the chart' }), 'support{Enter}')
     expect(kept()).toMatchObject([{ tool: 'text', text: 'support', points: [{ price: 120 }] }])
@@ -194,7 +200,7 @@ describe('drawing on the chart', () => {
     expect(box).toHaveValue('support')
     await userEvent.type(box, ' 1{Enter}')
     expect(kept()[0]?.text).toBe('support 1')
-    await tool('Text')
+    await fromMenu('Text')
     click(90, 80)
     await userEvent.keyboard('{Escape}')
     expect(kept()).toHaveLength(1)
@@ -203,8 +209,7 @@ describe('drawing on the chart', () => {
 
   it('an emoji from the list', async () => {
     await show()
-    await tool('More emoji')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: '🚀' }))
+    await fromMenu('🚀')
     click(30, 80)
     expect(kept()).toMatchObject([{ tool: 'emoji', text: '🚀' }])
     expect(savedOptions().emoji).toBe('🚀')
@@ -238,9 +243,7 @@ describe('drawing on the chart', () => {
     expect(kept()[0]?.colour).toBe('neg')
     fireEvent.keyDown(document.body, { key: 'Delete' })
     expect(kept()).toEqual([])
-    expect(
-      screen.getByText('Drawing removed from Nifty 50.', { selector: '.live-toast *' }),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Drawing removed from Nifty 50.', { selector: '.toast *' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(kept()).toHaveLength(1)
   })
@@ -248,27 +251,28 @@ describe('drawing on the chart', () => {
   it('locked: nothing moves or goes; hidden: nothing shows, until the next tool', async () => {
     await show()
     start([level(100), level(150)])
-    await tool('Lock all drawings')
+    await fromMenu('Lock all drawings')
     pull([50, 100], [50, 80])
     expect(kept()[0]?.points[0]?.price).toBe(100)
-    const all = screen.getByRole('button', { name: 'Remove all drawings (2)' })
-    expect(all).toBeDisabled()
-    await tool('Lock all drawings')
-    await tool('Hide all drawings')
+    await openMore()
+    expect(screen.queryByRole('menuitem', { name: /^Remove all drawings/ })).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await fromMenu('Lock all drawings')
+    await fromMenu('Hide all drawings')
     expect(scene().shapes).toEqual([])
     await tool('Trend line')
     expect(scene().shapes).toHaveLength(2)
-    await userEvent.click(all)
+    await fromMenu('Remove all drawings (2)')
     expect(kept()).toEqual([])
     expect(
-      screen.getByText('2 drawings removed from Nifty 50.', { selector: '.live-toast *' }),
+      screen.getByText('2 drawings removed from Nifty 50.', { selector: '.toast *' }),
     ).toBeInTheDocument()
   })
 
   it('the magnet takes the nearest price of the candle; the tool stays when asked', async () => {
     await show()
-    await tool(/^Magnet/)
-    await tool('Stay in drawing mode')
+    await fromMenu(/^Magnet/)
+    await fromMenu('Stay in drawing mode')
     start([])
     act(() => {
       useDrawings.getState().pick('level')
@@ -287,29 +291,32 @@ describe('drawing on the chart', () => {
     expect(scene().shapes.at(-1)).toMatchObject({ lines: ['+20 (+20.00%)', '3 candles, 3m'] })
     click(300, 300)
     expect(scene().shapes).toEqual([])
-    await tool('Zoom in')
+    await fromMenu('Zoom in')
     pull([20, 100], [100, 40])
     expect(FakeChart.last?.range).toEqual({ from: 1.5, to: 10.5 })
     expect(FakeChart.last?.series.candles?.range).toEqual({ from: 100, to: 160 })
-    await tool('Zoom out')
+    await fromMenu('Zoom out')
     expect(FakeChart.last?.range).toEqual({ from: 500, to: 600 }) // exactly as before
     expect(FakeChart.last?.series.candles?.range).toBe('auto')
-    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    await openMore()
+    expect(screen.queryByRole('menuitem', { name: 'Zoom out' })).toBeNull()
+    await userEvent.keyboard('{Escape}')
 
     // prices that were set by hand come back too, and two zooms in are one zoom out
     const series = FakeChart.last?.series.candles
     if (series) series.range = { from: 50, to: 170 }
     for (let zooms = 0; zooms < 2; zooms++) {
-      await tool('Zoom in')
+      await fromMenu('Zoom in')
       pull([20, 100], [100, 40])
     }
-    await tool('Zoom out')
+    await fromMenu('Zoom out')
     expect(FakeChart.last?.range).toEqual({ from: 500, to: 600 })
     expect(series?.range).toEqual({ from: 50, to: 170 })
-    await tool('Zoom in')
+    await fromMenu('Zoom in')
     pull([20, 100], [100, 40])
-    await userEvent.click(screen.getByRole('button', { name: 'Reset view' }))
-    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    await fromMenu('Reset view')
+    await openMore()
+    expect(screen.queryByRole('menuitem', { name: 'Zoom out' })).toBeNull()
     expect(series?.range).toBe('auto')
     expect(kept()).toEqual([])
   })
@@ -343,7 +350,7 @@ describe('drawing on the chart', () => {
     full.mockRestore()
     unfollow()
     expect(
-      screen.getByText(/^This browser cannot save your drawings/, { selector: '.live-toast *' }),
+      screen.getByText(/^This browser cannot save your drawings/, { selector: '.toast *' }),
     ).toBeInTheDocument()
     expect(scene().levels).toHaveLength(1)
   })
@@ -353,8 +360,13 @@ describe('drawing on the chart', () => {
     const names = within(screen.getByRole('toolbar', { name: 'Drawing tools' }))
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'))
-    expect(names).toHaveLength(19)
-    expect(names.every(Boolean)).toBe(true)
+    expect(names).toEqual(['Cross', 'Trend line', 'Horizontal line', 'Brush', 'Measure', 'More tools'])
+    await fromMenu('Rectangle')
+    // a tool of the menu shows on the button, so the bar always says which one is on
+    expect(screen.getByRole('button', { name: 'More tools, now Rectangle' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 })
 
@@ -365,5 +377,5 @@ it('broken or unknown saved drawings are left out', () => {
   localStorage.setItem('desk.live.drawings.NIFTY', '{broken')
   localStorage.setItem('desk.live.drawTools', 'null')
   expect(savedDrawings()).toEqual({ GOLD: [level(5)], NIFTY: [] })
-  expect(savedOptions()).toMatchObject({ magnet: false, line: 'trend', emoji: '🎯' })
+  expect(savedOptions()).toMatchObject({ magnet: false, colour: 'info', emoji: '🎯' })
 })

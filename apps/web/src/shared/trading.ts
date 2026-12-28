@@ -38,17 +38,22 @@ export const EXIT_WORD: Record<string, string> = {
   other: 'Closed',
 }
 
+/** "09:42", or "09:42:07" with the seconds. */
+export const timeOfDay = (iso: string, timeZone: string, seconds = false) =>
+  new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(seconds ? { second: '2-digit' } : {}),
+    hourCycle: 'h23',
+  })
+
 /** "Today, 09:42", "24 Dec, 10:30", or "9 Dec 2026, 14:00" when not this year, in the
  * chosen time zone. */
 export function when(iso: string, timeZone: string, now = new Date()): string {
   const moment = new Date(iso)
   const day = (instant: Date) => instant.toLocaleDateString('en-CA', { timeZone })
-  const time = moment.toLocaleTimeString('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
+  const time = timeOfDay(iso, timeZone)
   if (day(moment) === day(now)) return `Today, ${time}`
   const otherYear = day(moment).slice(0, 4) !== day(now).slice(0, 4)
   const date = moment.toLocaleDateString('en-GB', {
