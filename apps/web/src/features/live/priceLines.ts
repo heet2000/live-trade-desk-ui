@@ -62,7 +62,9 @@ export class PriceLines {
       } else this.lines.set(key, { line: series.createPriceLine(options), look })
     }
     const planned = wanted.filter((line) => line.planned).map((line) => line.price)
-    series.applyOptions({ autoscaleInfoProvider: (candles) => rangeWithPlans(candles(), planned) })
+    series.applyOptions({
+      autoscaleInfoProvider: (candles: () => AutoscaleInfo | null) => rangeWithPlans(candles(), planned),
+    })
   }
 
   private clear() {
