@@ -10,6 +10,7 @@ import { instrument, snapshot } from '../../test/liveData'
 import { PLAN_B } from '../../test/strategyData'
 import { mockApi, renderPage, reply } from '../../test/mockPage'
 import type { ChartInstrument } from './chartApi'
+import { TIMEFRAMES } from './candles'
 import { savedView, useChartView } from './chartView'
 import { LivePage } from './LivePage'
 import { EMPTY_TABS, useTabs } from './tabs'
@@ -245,7 +246,7 @@ describe('the live chart', () => {
       within(group)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo']])
+    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '3h', '4h', '1d', '1w', '1mo']])
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
@@ -381,7 +382,8 @@ describe('the live chart', () => {
       const calls = mockApi(routes())
       renderPage(<LivePage />)
       await vi.waitFor(() => {
-        expect(calls.filter((call) => call.url.includes('/candles'))).toHaveLength(12) // each time frame once
+        // each time frame once
+        expect(calls.filter((call) => call.url.includes('/candles'))).toHaveLength(TIMEFRAMES.length)
       })
       const minute = () => {
         act(() => {
@@ -389,9 +391,9 @@ describe('the live chart', () => {
         })
         return calls.filter((call) => call.url.includes('/candles')).length
       }
-      expect(minute()).toBe(12)
+      expect(minute()).toBe(TIMEFRAMES.length)
       send('MCX-GOLDPETAL', { id: 1, time: START + 70, price: 95 })
-      expect(minute()).toBe(13)
+      expect(minute()).toBe(TIMEFRAMES.length + 1)
     } finally {
       vi.useRealTimers()
     }

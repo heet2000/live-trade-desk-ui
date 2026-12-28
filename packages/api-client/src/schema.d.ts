@@ -859,7 +859,7 @@ export interface components {
              * Timeframe
              * @enum {string}
              */
-            timeframe: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "1h" | "2h" | "4h" | "1d" | "1w" | "1mo";
+            timeframe: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "30m" | "1h" | "2h" | "3h" | "4h" | "1d" | "1w" | "1mo";
         };
         /**
          * ChartDrawing
@@ -2421,7 +2421,7 @@ export interface operations {
     candles_api_v1_charts__instrument_id__candles_get: {
         parameters: {
             query?: {
-                timeframe?: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "1h" | "2h" | "4h" | "1d" | "1w" | "1mo";
+                timeframe?: "1m" | "2m" | "3m" | "5m" | "10m" | "15m" | "30m" | "1h" | "2h" | "3h" | "4h" | "1d" | "1w" | "1mo";
                 /** @description older than this time */
                 before?: number | null;
                 limit?: number;

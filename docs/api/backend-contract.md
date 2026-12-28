@@ -311,7 +311,7 @@ They fill the "+" menu; an instrument in no `live:summary` frame gets a tab with
 
 ### 7.2 `GET /api/v1/charts/{instrumentId}/candles?timeframe=5m&before=<epoch s>&limit=500`
 
-`timeframe`: `1m 2m 3m 5m 10m 15m 1h 2h 4h 1d 1w 1mo`. Without `before` the newest candles, else those that start
+`timeframe`: `1m 2m 3m 5m 10m 15m 30m 1h 2h 3h 4h 1d 1w 1mo`. Without `before` the newest candles, else those that start
 before it. `limit` is 1 to 2000. An unknown instrument answers 404 `INSTRUMENT_NOT_FOUND`.
 
 `{"instrumentId", "timeframe", "candles": [[t, open, high, low, close, volume], ...], "more", "sessionOpen", "current"}`
