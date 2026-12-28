@@ -29,7 +29,7 @@ export function createRoutes() {
             {
               path: 'strategies',
               lazy: {
-                Component: async () => (await import('../features/strategies/StrategiesHub')).StrategiesHub,
+                Component: async () => (await import('../features/strategies/StrategiesPage')).StrategiesPage,
               },
             },
             {

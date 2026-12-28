@@ -1,8 +1,8 @@
-/* App shell: the design's 76 px left rail and the page. Pages scroll inside .main; Live fills it. */
+/* App shell: the design's 80 px left rail and the page. Pages scroll inside .main; Live fills it. */
 .app {
   height: 100dvh;
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-columns: 80px minmax(0, 1fr);
   overflow: hidden;
 }
 .rail {
@@ -12,32 +12,32 @@
   flex-direction: column;
   align-items: center;
   gap: var(--gap-tiny);
-  padding: 8px 4px 12px;
+  padding: 12px 8px;
   overflow-y: auto;
   scrollbar-width: none;
 }
 .rail-logo {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-large);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: var(--weight-bold);
   display: grid;
   place-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   flex: none;
 }
 .rail-nav {
-  width: 68px;
-  min-height: 58px;
+  width: 64px;
+  min-height: 56px;
   border-radius: var(--radius-large);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: var(--font-tiny);
+  font-size: var(--font-small);
   font-weight: var(--weight-medium);
   line-height: 1.15;
   text-align: center;
@@ -51,7 +51,7 @@
   transition: background 0.15s;
 }
 .rail-nav:hover {
-  background: var(--panel);
+  background: var(--panel-2);
   color: var(--text-2);
 }
 .rail-nav[aria-current='page'] {
@@ -61,45 +61,14 @@
 .rail-nav[aria-current='page'] svg {
   color: var(--act);
 }
-.rail-badge {
-  position: absolute;
-  left: calc(50% + 6px); /* beside the icon, however wide the button is */
-  top: 4px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--font-mini);
-  font-weight: var(--weight-bold);
-  border-radius: var(--radius-large);
-  padding: 1px 5px;
-}
-.rail-paper {
-  margin-top: auto;
-  font-size: var(--font-tiny);
-  font-weight: var(--weight-medium);
-  color: var(--info);
-  background: var(--info-bg);
-  border-radius: var(--radius-panel);
-  padding: 2px 8px;
-  flex: none;
-}
-.rail-kill {
-  background: var(--neg-bg);
-  color: var(--neg);
-  border: 1px solid var(--neg-border);
-}
-.rail-kill:hover {
-  background: var(--neg-bg);
-  color: var(--neg);
-  border-color: var(--neg);
-}
 .main {
   min-width: 0;
   height: 100%;
   overflow: auto;
-  padding: 24px;
+  padding: var(--page-edge);
   display: flex;
   flex-direction: column;
-  gap: var(--gap-large);
+  gap: 14px;
 }
 /* Live Trades uses the whole page: no padding, no page scroll (its list scrolls) */
 .main:has(> .live) {
@@ -114,7 +83,7 @@
 @media (max-width: 760px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) 60px;
+    grid-template-rows: minmax(0, 1fr) 72px;
   }
   .rail {
     order: 2;
@@ -125,8 +94,7 @@
     padding: 0 4px;
     overflow: visible;
   }
-  .rail-logo,
-  .rail-paper {
+  .rail-logo {
     display: none;
   }
   .rail-nav {
@@ -135,28 +103,101 @@
     min-width: 0;
     flex: 1 1 auto;
     padding: 0 5px;
-    font-size: var(--font-mini);
   }
-  .rail-kill {
-    border: 0;
+  .rail-nav[aria-current='page'] {
     background: none;
   }
   .main {
-    padding: 12px;
+    padding: var(--gap-large);
   }
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+/* The top of a page: its name, what belongs to it, and at the right Paper and the kill switch */
+.page-header {
+  display: flex;
+  align-items: center;
   gap: var(--gap-medium);
-  /* inputs line up even when a label wraps to two lines */
-  align-items: end;
 }
-/* a sentence under each input: the lengths differ, so the tops line up */
-.form-grid.with-notes {
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  align-items: start;
+.page-names {
+  flex: 1;
+  min-width: 0;
+}
+.page-names .muted {
+  margin-top: 4px;
+  font-size: var(--font-body);
+}
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-medium);
+}
+.desk-controls .button-danger {
+  --control-height: 40px;
+}
+.narrow-label {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .page-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .page-actions {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .page-header .desk-controls .chip,
+  .wide-label {
+    display: none;
+  }
+  .narrow-label {
+    display: inline;
+  }
+  .page-actions > * {
+    flex: 1;
+  }
+}
+
+/* One message over the page, at the bottom */
+.toast {
+  position: fixed;
+  z-index: 45;
+  left: calc(50% + 40px);
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  min-height: 52px;
+  padding: 8px 10px 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-medium);
+  font-weight: var(--weight-medium);
+  max-width: calc(100% - 24px);
+  width: max-content;
+  animation: toast-enter 0.2s;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+@media (max-width: 760px) {
+  .toast {
+    left: 50%;
+    bottom: 84px;
+    width: calc(100% - 24px);
+  }
 }
 
 /* The first page of a visit is still loading (React Router's HydrateFallback) */

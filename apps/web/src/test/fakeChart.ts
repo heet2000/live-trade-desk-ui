@@ -61,10 +61,14 @@ export class FakeSeries {
     if (!this.priceLines.includes(line)) throw new Error('this line is not on the series')
     this.priceLines = this.priceLines.filter((other) => other !== line)
   }
-  primitive: ISeriesPrimitive | null = null
+  /** What the page draws itself on the series. */
+  primitives: ISeriesPrimitive[] = []
   attachPrimitive(primitive: ISeriesPrimitive) {
-    this.primitive = primitive
-    primitive.attached?.({ requestUpdate: () => primitive.updateAllViews?.() } as SeriesAttachedParameter)
+    this.primitives.push(primitive)
+    primitive.attached?.({
+      series: this,
+      requestUpdate: () => primitive.updateAllViews?.(),
+    } as unknown as SeriesAttachedParameter)
   }
 }
 

@@ -46,6 +46,13 @@ function strategyPnl(trades: Trade[], strategyId = 'gold-petal-plan-b'): Schemas
       month: group,
       ...result,
     })),
+    rules: groupBy((trade) => `${trade.day.slice(0, 7)} ${trade.strategyName}`).map(
+      ({ kind: group, ...result }) => ({
+        month: group.slice(0, 7),
+        strategyName: group.slice(8),
+        ...result,
+      }),
+    ),
     days: groupBy((trade) => trade.day).map(({ kind: group, ...result }) => ({ day: group, ...result })),
   }
 }

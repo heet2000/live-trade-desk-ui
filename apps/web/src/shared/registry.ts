@@ -8,6 +8,7 @@ export type StrategyState = Strategy['state']
 export const registryKeys = {
   all: ['registry'] as const,
   detail: (id: string) => ['registry', id] as const,
+  rules: (id: string) => ['registry', id, 'rules'] as const,
   rulesPdf: (id: string, version: number) => ['registry', id, 'rules.pdf', version] as const,
 }
 
