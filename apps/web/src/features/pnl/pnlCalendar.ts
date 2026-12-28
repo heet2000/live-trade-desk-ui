@@ -1,22 +1,11 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { api, type Schemas } from '@desk/api-client'
+import { startOfDay } from '../../shared/days'
 
-export type StrategyPnl = Schemas['StrategyPnl']
-export type PnlDay = Schemas['PnlDay']
+export type ClosedTrade = Schemas['PnlTrade']
 
-/** The result of one strategy by day and month (contract: docs/api/backend-contract.md, section 2). A trade can close
- * at any moment while the market is open, so the page asks again every half minute. */
-export function useStrategyPnl(id: string | undefined) {
-  return useQuery({
-    queryKey: ['pnl', id],
-    queryFn: () => api<StrategyPnl>(`/api/v1/strategies/${encodeURIComponent(id ?? '')}/pnl`),
-    enabled: id !== undefined,
-    refetchInterval: 30_000,
-  })
-}
-
-/** Its closed trades, newest first, a page at a time; of one day when `day` is set. The pages follow a cursor, so a
+/** The closed trades of a strategy, newest first, a page at a time; of one day when `day` is set. The pages follow a cursor, so a
  * trade that closes in between moves nothing. */
 export function useClosedTrades(id: string, day: string | null) {
   return useInfiniteQuery({
@@ -45,8 +34,9 @@ export function addMonths(month: string, count: number): string {
   return new Date(Date.UTC(year, monthNumber - 1 + count, 1)).toISOString().slice(0, 7)
 }
 
-/** The dates of a month in weeks from Monday to Sunday; null: a day of another month. */
-export function weeks(month: string): (string | null)[][] {
+/** The dates of a month in weeks from Monday; null: a day of another month. Saturday and Sunday are there only with
+ * `weekend`: the market is nearly always closed then. */
+export function weeks(month: string, weekend: boolean): (string | null)[][] {
   const [year = 0, monthNumber = 1] = month.split('-').map(Number)
   const before = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7
   const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
@@ -54,29 +44,26 @@ export function weeks(month: string): (string | null)[][] {
     const dayOfMonth = index - before + 1
     return dayOfMonth >= 1 && dayOfMonth <= days ? `${month}-${String(dayOfMonth).padStart(2, '0')}` : null
   })
-  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7))
+  return Array.from({ length: cells.length / 7 }, (_, week) =>
+    cells.slice(week * 7, week * 7 + (weekend ? 7 : 5)),
+  ).filter((week) => week.some((date) => date !== null))
 }
 
-/** How dark a day is: 1 (small) to 4 (big), against the biggest profit or loss of its month; 0: neither. */
-export function level(pnl: number, biggest: number): number {
+export const isWeekend = (day: string) => [0, 6].includes(startOfDay(day).getUTCDay())
+
+const WEAKEST = 14
+const STRONGEST = 44
+/** How strong the colour of a day is, in percent, against the biggest profit or loss of its month. 0: neither. */
+export function strength(pnl: number, biggest: number): number {
   if (Math.round(pnl) === 0 || biggest <= 0) return 0
-  return Math.min(4, Math.max(1, Math.ceil((Math.abs(pnl) / biggest) * 4)))
+  return Math.round(WEAKEST + (STRONGEST - WEAKEST) * Math.min(1, Math.abs(pnl) / biggest))
 }
 
-const utc = (iso: string) => new Date(`${iso.length === 7 ? `${iso}-01` : iso}T00:00:00Z`)
-
-/** "December 2026" */
-export const monthName = (month: string) =>
-  utc(month).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' })
-
-/** "30 Dec 2026" */
-export const dayName = (day: string) =>
-  utc(day).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
-
-/** A rupee amount for a narrow cell, at most 6 characters: "+₹840", "−₹1.2k", "−₹12k", "+₹2.1L" (lakh). */
-export function inrShort(amount: number): string {
+/** Rupees for a narrow cell, at most 6 characters: "+840", "−1,260", "−12k", "+2.1L" (lakh). */
+export function shortAmount(amount: number): string {
   const rounded = Math.abs(Math.round(amount))
   const sign = rounded === 0 ? '' : amount > 0 ? '+' : '−'
-  const short = (amount: number) => String(amount < 9.95 ? Math.round(amount * 10) / 10 : Math.round(amount))
-  return `${sign}₹${rounded < 1000 ? String(rounded) : rounded < 99_500 ? `${short(rounded / 1000)}k` : `${short(rounded / 100_000)}L`}`
+  const short = (value: number) => String(value < 9.95 ? Math.round(value * 10) / 10 : Math.round(value))
+  if (rounded < 10_000) return `${sign}${rounded.toLocaleString('en-IN')}`
+  return `${sign}${rounded < 99_500 ? `${short(rounded / 1000)}k` : `${short(rounded / 100_000)}L`}`
 }
