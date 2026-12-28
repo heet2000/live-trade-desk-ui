@@ -120,7 +120,7 @@ function Desk({
   const timeZone = useDisplaySettings((state) => state.timeZone)
   const stream = useContext(DeskStreamContext)
   const tell = useToast((state) => state.tell)
-  const { tabs, hidden, active, set } = useTabs()
+  const { tabs, active, set } = useTabs()
   const now = useNow(1_000)
 
   const [selected, setSelected] = useState<string | null>(null)
