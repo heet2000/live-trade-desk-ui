@@ -12,8 +12,10 @@ export const TIMEFRAMES: Timeframe[] = [
   '5m',
   '10m',
   '15m',
+  '30m',
   '1h',
   '2h',
+  '3h',
   '4h',
   '1d',
   '1w',
@@ -27,8 +29,10 @@ const MINUTES: Partial<Record<Timeframe, number>> = {
   '5m': 5,
   '10m': 10,
   '15m': 15,
+  '30m': 30,
   '1h': 60,
   '2h': 120,
+  '3h': 180,
   '4h': 240,
 }
 

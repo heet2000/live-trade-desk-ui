@@ -68,7 +68,15 @@ const charts = [
   listed('MCX-GOLDPETAL', 'Gold Petal', 'MCX', 0, 9820),
   listed('NSE-NIFTY50-INDEX', 'Nifty 50', 'NSE', 2, 24100),
 ]
-const minutes: Record<string, number> = { '1m': 1, '2m': 2, '3m': 3, '5m': 5, '10m': 10, '15m': 15 }
+const minutes: Record<string, number> = {
+  '1m': 1,
+  '2m': 2,
+  '3m': 3,
+  '5m': 5,
+  '10m': 10,
+  '15m': 15,
+  '30m': 30,
+}
 /** 300 candles that go up and down, the newest one now. */
 const candles = (query: URLSearchParams) => {
   const step = (minutes[query.get('timeframe') ?? ''] ?? 60) * 60
@@ -282,7 +290,22 @@ test('the live chart: ticks move it, every time frame and the line work, Nifty h
   sendTicks('delta', [tick(1, 9999)])
   await expect(legend).toContainText('C 9,999')
 
-  for (const timeframe of ['1m', '2m', '3m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo', '5m']) {
+  for (const timeframe of [
+    '1m',
+    '2m',
+    '3m',
+    '10m',
+    '15m',
+    '30m',
+    '1h',
+    '2h',
+    '3h',
+    '4h',
+    '1d',
+    '1w',
+    '1mo',
+    '5m',
+  ]) {
     await chart.getByRole('button', { name: timeframe, exact: true }).click()
     await expect(chart.locator('.plot')).toHaveAttribute('aria-busy', 'false')
   }

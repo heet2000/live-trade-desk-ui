@@ -245,7 +245,7 @@ describe('the live chart', () => {
       within(group)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '1h', '2h', '4h', '1d', '1w', '1mo']])
+    ).toEqual([...['1m', '2m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '3h', '4h', '1d', '1w', '1mo']])
     await waitFor(() => {
       expect(drawn()).toHaveLength(2)
     })
