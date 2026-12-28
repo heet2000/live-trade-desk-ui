@@ -55,8 +55,8 @@ const PATHS = {
       <path d="M14 3v5h5M9 13h6M9 17h6" />
     </>
   ),
-  down: <path d="m6 9 6 6 6-6" />,
-  up: <path d="m18 15-6-6-6 6" />,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  chevronUp: <path d="m18 15-6-6-6 6" />,
   right: <path d="m9 18 6-6-6-6" />,
   dots: (
     <>

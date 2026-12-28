@@ -13,6 +13,7 @@ import {
   FactList,
   Figures,
   HoldButton,
+  Icon,
   IconButton,
   LoadError,
   Menu,
@@ -44,6 +45,19 @@ describe('the shared components', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toHaveClass('button-danger')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'submit')
     expect(screen.getByRole('button', { name: 'Close panel' })).toHaveClass('icon-button')
+  })
+
+  it('renders chevrons in their named directions', () => {
+    const { container } = render(
+      <>
+        <Icon name="chevronDown" />
+        <Icon name="chevronUp" />
+      </>,
+    )
+    const icons = container.querySelectorAll('svg.icon')
+    expect(icons).toHaveLength(2)
+    expect(icons[0]?.querySelector('path')).toHaveAttribute('d', 'm6 9 6 6 6-6')
+    expect(icons[1]?.querySelector('path')).toHaveAttribute('d', 'm18 15-6-6-6 6')
   })
 
   it('a text field has its label, its note, and says when it is wrong', async () => {
