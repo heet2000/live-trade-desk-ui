@@ -73,7 +73,7 @@ export function tick(id: number, price: number, over: Partial<LiveTick> = {}): L
   }
 }
 
-/** Bids and asks, best first, one apart: what the broker sends for MCX has 5 levels. */
+/** Bids and asks, best first, one apart. */
 export function depth(bid: number, over: Partial<LiveDepth> = {}, levels = 5): LiveDepth {
   const level = (price: number, row: number) => ({ price, qty: 10 + row, orders: row + 1 })
   return {

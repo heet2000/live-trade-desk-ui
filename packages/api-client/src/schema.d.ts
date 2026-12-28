@@ -1403,7 +1403,7 @@ export interface components {
         LiveDepth: {
             /**
              * Asks
-             * @description the best (lowest) first, at most 8; your broker decides
+             * @description the best (lowest) first, at most 5
              */
             asks: components["schemas"]["LiveDepthLevel"][];
             /**
@@ -1413,7 +1413,7 @@ export interface components {
             at: number;
             /**
              * Bids
-             * @description the best (highest) first, at most 8; your broker decides
+             * @description the best (highest) first, at most 5
              */
             bids: components["schemas"]["LiveDepthLevel"][];
         };

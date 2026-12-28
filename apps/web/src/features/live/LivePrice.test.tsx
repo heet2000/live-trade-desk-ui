@@ -103,7 +103,7 @@ describe('the best bids and asks beside the ticks', () => {
       .slice(1)
       .map((row) => [...row.children].map((cell) => cell.textContent))
 
-  it('shows every level the broker sends, and each change at once, also without a trade', async () => {
+  it('shows the best 5, and each change at once, also without a trade', async () => {
     await open(quiet)
     expect(screen.getByRole('region', { name: 'Bids and asks' })).toHaveTextContent('No bids and asks yet')
     sendDepth(depth(12396))
@@ -117,13 +117,36 @@ describe('the best bids and asks beside the ticks', () => {
     expect(depthRows()[0]?.[2]).toBe('12,397')
   })
 
-  it('shows 8 at most, and a dash where one side is shorter', async () => {
+  it('shows 5 at most, and a dash where one side is shorter', async () => {
     await open(quiet)
     sendDepth(depth(12396, {}, 20))
-    expect(depthRows()).toHaveLength(8)
+    expect(depthRows()).toHaveLength(5)
     sendDepth(depth(12396, { asks: [{ price: 12399, qty: 1500, orders: null }] }))
     expect(depthRows()[0]?.slice(3)).toEqual(['12,399', '1,500', '–'])
     expect(depthRows()[1]?.slice(3)).toEqual(['–', '–', '–'])
+  })
+
+  it('is the same for every instrument, with its own decimals', async () => {
+    const crude = instrument({
+      instrumentId: 'MCX-CRUDEOIL',
+      name: 'Crude Oil',
+      unit: 'bbl',
+      priceDecimals: 2,
+      trades: [],
+    })
+    await open(snapshot([crude]))
+    sendDepth(depth(12396)) // of Gold Petal: not on this page
+    expect(screen.getByRole('region', { name: 'Bids and asks' })).toHaveTextContent('No bids and asks yet')
+    act(() => {
+      useDesk.getState().applyFrames([
+        {
+          ch: ticksChannel('MCX-CRUDEOIL'),
+          type: 'delta',
+          data: { instrumentId: 'MCX-CRUDEOIL', ticks: [], depth: depth(5100.5) },
+        },
+      ])
+    })
+    expect(depthRows()[0]).toEqual(['1', '10', '5,100.50', '5,103.50', '10', '1'])
   })
 
   it('says when they last changed, and that an index has none', async () => {

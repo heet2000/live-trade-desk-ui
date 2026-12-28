@@ -248,8 +248,7 @@ subscribes to those with an open tab. Every update the broker sends for it, pass
   `ask` can be `null`. An index has `volume: null` and `qty: 0` in every tick: each one is a new value.
 - `depth` is in a frame when the bids or the asks changed (then `ticks` may be `[]`), and in the `snapshot` when the
   backend knows them: `{"at", "bids": [{"price", "qty", "orders"}, ...], "asks": [...]}`, the best price first, always
-  **all** levels, so the newest replaces the one before. The page shows up to 8; the broker decides how many come (5 for
-  MCX). `orders` can be `null`. An index and an older backend send none.
+  **all** levels, so the newest replaces the one before. At most 5 on each side. `orders` can be `null`. An index and an older backend send none.
 - The frontend shows the price and the P&L at the newest tick. Trades still open and close on `live:summary`.
 - A backend without this channel answers `BAD_CHANNEL`; the page then works with `live:summary` alone.
 

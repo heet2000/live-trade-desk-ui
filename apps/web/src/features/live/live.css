@@ -1004,7 +1004,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
 }
 .live-tape .tape-body ol {
-  height: 280px; /* as high as 8 bids and asks */
+  height: 224px;
 }
 .market-depth {
   border-left: 1px solid var(--border);
@@ -1388,9 +1388,6 @@
   }
   .live-tape .tape-body {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .live-tape .tape-body ol {
-    height: 224px;
   }
   .market-depth {
     border-left: 0;

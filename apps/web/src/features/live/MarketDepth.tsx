@@ -5,8 +5,8 @@ import { price, tickTime } from './tradeNumbers'
 
 type Level = LiveDepth['bids'][number]
 
-/** The page shows this many at most. How many there are is up to the broker (5 for MCX). */
-const MOST_LEVELS = 8
+/** The page shows this many at most; a market with few orders can have less. */
+const MOST_LEVELS = 5
 /** After this long without a change the panel says when the last one came. */
 const QUIET_MS = 10_000
 
