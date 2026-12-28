@@ -61,7 +61,7 @@ export function tradeLines(instrument: LiveInstrument, chosen: string | null): T
     ...plannedEntries.map((plan): TradeLine => ({
       key: planKey(plan),
       price: plan.price,
-      title: `${plan.strategyName} ${plan.side === 'buy' ? 'buy above' : 'sell below'}`,
+      title: `${plan.strategyName} ${plan.side === 'buy' ? 'buy above' : 'sell below'}${plan.heldBack ? ', on hold' : ''}`,
       tone: plan.side,
       planned: true,
     })),
