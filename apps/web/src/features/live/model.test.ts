@@ -17,7 +17,7 @@ import {
   priceRange,
   qty,
   roundQty,
-  rMultiple,
+  riskMultiple,
   signed,
   sortRows,
   stopOk,
@@ -56,8 +56,8 @@ describe('Live Trades P&L (gross, from the API pointValue)', () => {
   })
 
   it('R multiple is the move from entry over the first risk', () => {
-    expect(rMultiple(instrument({ last: 9900 }), trade({ entry: 9800, initialRisk: 50 }))).toBe(2)
-    expect(rMultiple(instrument(), trade({ initialRisk: 0 }))).toBe(0)
+    expect(riskMultiple(instrument({ last: 9900 }), trade({ entry: 9800, initialRisk: 50 }))).toBe(2)
+    expect(riskMultiple(instrument(), trade({ initialRisk: 0 }))).toBe(0)
   })
 })
 

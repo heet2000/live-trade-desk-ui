@@ -118,7 +118,7 @@ export function CloseTradeDialog({
   onConfirm: (qty: number | null) => void
 }) {
   const range = partRange(trade.qty)
-  const [chosen, setQ] = useState(() => Math.floor(trade.qty / 2))
+  const [chosen, setChosen] = useState(() => Math.floor(trade.qty / 2))
   // the open quantity can shrink while the dialog is open: what is shown and sent stays in range
   const quantity = range ? clampQty(chosen, range) : 0
   const closing = part ? quantity : trade.qty
@@ -146,7 +146,7 @@ export function CloseTradeDialog({
               type="button"
               aria-label="Less"
               onClick={() => {
-                setQ(clampQty(quantity - 1, range))
+                setChosen(clampQty(quantity - 1, range))
               }}
             >
               −
@@ -158,7 +158,7 @@ export function CloseTradeDialog({
               type="button"
               aria-label="More"
               onClick={() => {
-                setQ(clampQty(quantity + 1, range))
+                setChosen(clampQty(quantity + 1, range))
               }}
             >
               +

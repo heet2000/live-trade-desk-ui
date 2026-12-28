@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import { reactRefresh } from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { CLEAR_WORDS } from './clearNames.js'
 import crypticNames from './crypticNames.json' with { type: 'json' }
 
 /**
@@ -18,6 +19,7 @@ const SHORT_NAMES = ['id', 'ok', 'at', 'x', 'y', '_', 'T', 'it', 'vi', 'ch', 'op
 const NAME_RULES = {
   'id-length': ['error', { min: 3, properties: 'always', exceptions: SHORT_NAMES }],
   'id-denylist': ['error', ...crypticNames],
+  'id-match': ['error', CLEAR_WORDS],
 }
 
 /** The plain JavaScript files outside the packages: scripts/ and the configs. */

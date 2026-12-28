@@ -12,7 +12,7 @@ import {
   price,
   priceRange,
   qty,
-  rMultiple,
+  riskMultiple,
   SORT_LABEL,
   sortRows,
   tone,
@@ -290,7 +290,7 @@ export function InstrumentView(props: Props) {
                 !stale && before !== undefined && before !== value
                   ? `${value > before ? 'rise' : 'fall'}-${flashTurn}`
                   : ''
-              const multiple = rMultiple(instrument, trade)
+              const multiple = riskMultiple(instrument, trade)
               const editing = props.edit?.tradeKey === trade.tradeKey ? props.edit : null
               const typed = editing ? Number.parseFloat(editing.stopText.replace(/,/g, '')) : Number.NaN
               const moved = editing && Number.isFinite(typed) && typed !== trade.stop ? typed : null

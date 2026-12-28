@@ -48,13 +48,16 @@ After any code change, use the regression-tests skill before you commit: it says
 - **Texts on the screen are generic.** Say "your broker", never a broker's name, and never describe the desk as made
   for one market or strategy. Names that come from the API (a strategy, an instrument) stay as they are.
   `src/test/texts.test.ts` checks it. Write short, plain sentences.
-- **Names say what they hold.** Variables, arguments, loop and callback names, fields, props, functions, types,
-  files, CSS classes and keyframes, in tests and scripts too: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`. No one- or two-letter names
-  and no cryptic short forms (`cfg`, `msg`, `res`, `idx`). Style: `camelCase`, components and types `PascalCase`,
-  constants `UPPER_CASE`. The few short names that are allowed (`id`, `ok`, `at`, `x`, `y`, ...) are listed in
-  `packages/config/eslint.js`, and ESLint checks the rule. CSS classes and
+- **Names say what they hold. This rule comes first: the owner must understand every name without asking.**
+  Variables, arguments, loop and callback names, fields, props, functions, types, files, import aliases, CSS classes
+  and keyframes; in the app, tests and scripts alike: `trade`, not `t`; `timeframe`, not `tf`; `startPoint`, not `p1`;
+  `setQuantity`, not `setQ`. No one- or two-letter names, no cryptic short forms (`cfg`, `msg`, `res`, `idx`), also not
+  as a part of a name (`orderMsg`), and no short alias because a library's docs use one. Style: `camelCase`, components
+  and types `PascalCase`, constants `UPPER_CASE`. The few short names that are allowed (`id`, `ok`, `at`, `x`, `y`, ...)
+  are listed in `packages/config/eslint.js`, and ESLint checks the rule on GitHub. CSS classes and
   keyframes are `kebab-case` in full words (`live-trade-name`, not `lv-who`); `src/test/cssNames.test.ts` checks them.
-  The colour variables (`--pos`, `--neg`, `--act`) keep the names of the Figma file. Keys of the API and the WebSocket keep their names.
+  The colour variables (`--pos`, `--neg`, `--act`) keep the names of the Figma file. Keys of the API and the WebSocket
+  keep their names. Before every commit follow the skill `clear-names`.
 
 ## Where things are
 

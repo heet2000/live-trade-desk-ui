@@ -6,7 +6,7 @@ import type { LiveInstrument, LivePrices, LiveTrade } from '@desk/live-stream'
 import { Ico } from '@desk/ui-kit'
 import { checkEdit, editFor, type Edit } from './edit'
 import { Side } from './InstrumentView'
-import { historyText, inr, pnl, pnlAt, price, qty, rMultiple, tone, when } from './model'
+import { historyText, inr, pnl, pnlAt, price, qty, riskMultiple, tone, when } from './model'
 
 /** Price of the instrument since the trade opened (GET /api/v1/live/trades/{key}/prices); optional: without it no line. */
 function usePrices(tradeKey: string, tick: number) {
@@ -52,7 +52,7 @@ export function SidePanel({
   }, [trade.tradeKey])
   const prices = usePrices(trade.tradeKey, tick)
   const value = pnl(instrument, trade)
-  const multiple = rMultiple(instrument, trade)
+  const multiple = riskMultiple(instrument, trade)
   const check = edit ? checkEdit(instrument, trade, edit) : null
   const stopLoss = check?.stopOk ? check.stop : trade.stop
   const takeProfit = check?.targetOk ? check.target : trade.target

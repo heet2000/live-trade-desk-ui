@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./clear-names": {
+      "types": "./clearNames.d.ts",
+      "default": "./clearNames.js"
+    },
     "./cryptic-names": "./crypticNames.json",
     "./eslint": "./eslint.js",
     "./tsconfig.json": "./tsconfig.json",
@@ -14,6 +18,8 @@
     "check-types": "echo no types"
   },
   "files": [
+    "clearNames.d.ts",
+    "clearNames.js",
     "crypticNames.json",
     "eslint.js",
     "tsconfig.json",
